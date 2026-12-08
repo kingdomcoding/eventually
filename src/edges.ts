@@ -28,14 +28,14 @@ export const ALLOWED_EDGES: Record<
   EdgeRelation,
   { fromTypes: string[]; toTypes: string[] } | null
 > = {
-  issues: { fromTypes: ["screen", "automation", "trigger"], toTypes: ["command"] },
+  issues: { fromTypes: ["screen", "bridge"], toTypes: ["command"] },
   produces: { fromTypes: ["command"], toTypes: ["event"] },
   updates: { fromTypes: ["event"], toTypes: ["dataTable"] },
-  rendersOn: { fromTypes: ["dataTable"], toTypes: ["screen", "trigger"] },
-  /** Read model drives a processor (data table → automation). */
-  observes: { fromTypes: ["dataTable"], toTypes: ["automation"] },
+  rendersOn: { fromTypes: ["dataTable"], toTypes: ["screen", "bridge"] },
+  /** Read model drives a processor (data table → bridge). */
+  observes: { fromTypes: ["dataTable"], toTypes: ["bridge"] },
   /** Automatic UI handoff (e.g. in-app page → hosted checkout). */
-  redirectsTo: { fromTypes: ["screen", "trigger"], toTypes: ["screen", "trigger"] },
+  redirectsTo: { fromTypes: ["screen", "bridge"], toTypes: ["screen", "bridge"] },
   ordersBefore: { fromTypes: ["event"], toTypes: ["event"] },
   loopsBack: { fromTypes: ["event"], toTypes: ["event"] },
 };

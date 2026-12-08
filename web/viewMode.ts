@@ -97,7 +97,7 @@ export function nodeDisplayTier(
   if (!n) return "hidden";
 
   if (state.diagramMode === "design") {
-    return n.type === "screen" || n.type === "automation" || n.type === "trigger" ? "full" : "hidden";
+    return n.type === "screen" || n.type === "bridge" ? "full" : "hidden";
   }
 
   if (state.diagramMode === "stream") {

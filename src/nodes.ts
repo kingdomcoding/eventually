@@ -29,13 +29,13 @@ export const EventFieldSchema = z.object({
 });
 
 /**
- * How a trigger field relates to the user.
- * presented = Data Presented (displayed); collected = Data Collected (entered by the user); metadata = sourced another way.
+ * How a bridge field relates to the far side.
+ * presented = Data Presented (shown to it); collected = Data Collected (received from it); metadata = sourced another way.
  */
-export const TriggerFieldCategorySchema = z.enum(["presented", "collected", "metadata"]);
+export const BridgeFieldCategorySchema = z.enum(["presented", "collected", "metadata"]);
 
-export const TriggerFieldSchema = EventFieldSchema.extend({
-  category: TriggerFieldCategorySchema,
+export const BridgeFieldSchema = EventFieldSchema.extend({
+  category: BridgeFieldCategorySchema,
 });
 
 /** One outcome shape returned by an API client (e.g. Paystack success vs error). */
@@ -83,35 +83,35 @@ export const DataTableNodeSchema = NodeBase.extend({
   fedBy: z.array(z.string().min(1)).default([]),
 });
 
-/** Background processor (event-modeling gear): watches a data table and issues commands. */
-export const AutomationNodeSchema = NodeBase.extend({
-  type: z.literal("automation"),
-  /** Data table ids this processor watches. */
-  observes: z.array(z.string().min(1)).default([]),
-  /**
-   * Outside system this processor calls. Shown as External: under the section line,
-   * not as a Who.
-   */
-  external: z.string().min(1).optional(),
-  /** Request fields shown under Data Presented. Same categories as trigger fields. */
-  fields: z.array(TriggerFieldSchema).optional(),
-  /** Shapes returned by that external API (success and error cases). */
-  apiClientResponse: z.array(ApiClientResponseCaseSchema).optional(),
-});
+/** Who or what sits on the far side of a bridge. */
+export const BridgeFacesSchema = z.enum(["person", "external", "internal"]);
 
-/** A UI control that issues a command (button, link). Lives on a ui-band stream. */
-export const TriggerNodeSchema = NodeBase.extend({
-  type: z.literal("trigger"),
-  actor: z.string().min(1),
-  /** Fields on this control, grouped as Data Presented, Data Collected, or Metadata. */
-  fields: z.array(TriggerFieldSchema).optional(),
-  /** Hosted outside the product (e.g. Paystack checkout). Kind label: External Web Page. */
-  external: z.boolean().optional(),
+/**
+ * A bridge connects the system to something outside it, or one part of the system to another.
+ * It does up to three things: presents information, collects information, and issues a command.
+ * Faces: person (a human using a page or app), external (another system's API or page),
+ * internal (another part of this system, reacting to events through a view).
+ */
+export const BridgeNodeSchema = NodeBase.extend({
+  type: z.literal("bridge"),
+  faces: BridgeFacesSchema,
+  /** The person on the far side (person bridges). */
+  actor: z.string().min(1).optional(),
+  /** Data table ids this bridge watches. Non-empty makes it react to events rather than wait for a person. */
+  observes: z.array(z.string().min(1)).default([]),
+  /** Name of the outside system called (external bridges that call out). Shown as External: under the section line. */
+  externalName: z.string().min(1).optional(),
+  /** Fields on this bridge, grouped as Data Presented, Data Collected, or Metadata. */
+  fields: z.array(BridgeFieldSchema).optional(),
+  /** Shapes returned by the external API (success and error cases). */
+  apiClientResponse: z.array(ApiClientResponseCaseSchema).optional(),
+  /** Hosted outside the product (e.g. Paystack checkout page). Kind label: External Web Page. */
+  hostedExternally: z.boolean().optional(),
   /** Paystack (or similar) auto-redirect URL. Kind label: Auto-Redirect URL. */
   autoRedirect: z.boolean().optional(),
   /**
    * Screen/page names this control sits on (display names).
-   * Grouped with the sticky kind in the header band. Array so a component can belong to multiple pages later.
+   * Array so a component can belong to multiple pages later.
    */
   parents: z.array(z.string().min(1)).optional(),
 });
@@ -137,8 +137,7 @@ export const BlueprintNodeSchema = z.discriminatedUnion("type", [
   CommandNodeSchema,
   DataTableNodeSchema,
   ScreenNodeSchema,
-  TriggerNodeSchema,
-  AutomationNodeSchema,
+  BridgeNodeSchema,
 ]);
 
 export type BlueprintNode = z.infer<typeof BlueprintNodeSchema>;

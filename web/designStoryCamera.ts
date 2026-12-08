@@ -7,7 +7,7 @@ export const DESIGN_BOARD_PADDING = 0.12;
 
 export function designScreenNodeIds(doc: BlueprintDocument): string[] {
   return doc.nodes
-    .filter((n) => n.type === "screen" || n.type === "automation" || n.type === "trigger")
+    .filter((n) => n.type === "screen" || n.type === "bridge")
     .map((n) => n.id);
 }
 

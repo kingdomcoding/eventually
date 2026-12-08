@@ -67,8 +67,7 @@ export type BlueprintDocument = z.infer<typeof BlueprintDocumentSchema>;
 /** Which band a node type must live in. */
 export const NODE_BAND: Record<string, StreamBand> = {
   screen: "ui",
-  trigger: "ui",
-  automation: "ui",
+  bridge: "ui",
   command: "commandView",
   dataTable: "commandView",
   event: "events",

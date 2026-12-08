@@ -4,7 +4,7 @@ import { storyById, storyEventIds } from "../src/stories.js";
 
 /**
  * Node ids that belong on screen when a story is the focus: its events plus the
- * commands, views, screens, triggers and automations that directly serve them.
+ * commands, views, screens and bridges that directly serve them.
  * Deliberately tighter than `eventDetailCluster`, which also pulls in every UI node of the same context.
  */
 export function storyNodeIds(doc: BlueprintDocument, eventIds: readonly string[]): Set<string> {
@@ -29,7 +29,7 @@ export function storyNodeIds(doc: BlueprintDocument, eventIds: readonly string[]
   }
   for (const id of tableIds) ids.add(id);
 
-  // Whatever issues those commands (screen, trigger, automation).
+  // Whatever issues those commands (screen or bridge).
   for (const e of doc.edges) {
     if (e.rel === "issues" && commandIds.has(e.to)) ids.add(e.from);
   }
@@ -52,7 +52,7 @@ export function storyNodeIds(doc: BlueprintDocument, eventIds: readonly string[]
   for (const e of doc.edges) {
     if (e.rel === "redirectsTo" && ids.has(e.to)) ids.add(e.from);
   }
-  // Commands issued by redirect-landing triggers (record the return).
+  // Commands issued by redirect-landing bridges (record the return).
   for (const e of doc.edges) {
     if (e.rel === "issues" && ids.has(e.from) && byId.get(e.to)?.type === "command") {
       const cmd = byId.get(e.to) as BlueprintNode & { type: "command" };

@@ -6,7 +6,7 @@ import type { DisplayTier, PreviewPhase } from "./viewMode";
 
 const PIN_CLICK_DELAY_MS = 280;
 
-const FOCUS_TOGGLE_KINDS = new Set(["command", "dataTable", "screen", "trigger"]);
+const FOCUS_TOGGLE_KINDS = new Set(["command", "dataTable", "screen", "bridge"]);
 
 export function useStickyClickDispatch(options: {
   previewPhase: PreviewPhase;
@@ -33,7 +33,8 @@ export function useStickyClickDispatch(options: {
         onEventClick(node.id);
         return;
       }
-      if (FOCUS_TOGGLE_KINDS.has(data.kind)) {
+      // Reactive bridges (formerly automations) never toggled focus; person-facing ones (formerly triggers) do.
+      if (FOCUS_TOGGLE_KINDS.has(data.kind) && !(data.kind === "bridge" && data.reactive)) {
         onFocusAnchorToggle(node.id);
       }
     },

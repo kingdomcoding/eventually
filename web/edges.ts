@@ -3,15 +3,14 @@ import type { BlueprintDocument } from "@schema/document.js";
 import { NODE_W, type NodePosition } from "./layout.js";
 
 /** Face color of each sticky, so an arrow can match the element it leaves. */
-const TRIGGER_FACE = "#e7eef6";
+const BRIDGE_FACE = "#e7eef6";
 
 export const SOURCE_STROKE: Record<string, string> = {
   event: "#f8d04d",
   command: "#5ba3e8",
   dataTable: "#6fd06f",
   screen: "#f4f6fa",
-  trigger: TRIGGER_FACE,
-  automation: TRIGGER_FACE,
+  bridge: BRIDGE_FACE,
 };
 
 const REL_LABEL: Record<string, string> = {
@@ -25,7 +24,7 @@ function handlesFor(rel: string): { sourceHandle: string; targetHandle: string }
   if (rel === "ordersBefore") return { sourceHandle: "r-out", targetHandle: "l-in" };
   if (rel === "updates") return { sourceHandle: "t-out", targetHandle: "b-in" };
   if (rel === "rendersOn") return { sourceHandle: "t-out", targetHandle: "b-in" };
-  // Data table (mid) → automation (UI): leave top of table, enter bottom of gear.
+  // Data table (mid) → bridge (UI): leave top of table, enter bottom of gear.
   if (rel === "observes") return { sourceHandle: "t-out", targetHandle: "b-in" };
   return { sourceHandle: "b-out", targetHandle: "t-in" };
 }

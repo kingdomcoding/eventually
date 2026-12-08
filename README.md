@@ -12,6 +12,7 @@ Minimal **Event Modeling** document schema (TypeScript + Zod). JSON on disk; no 
 ## Stories
 
 The timeline can focus on one named path through the model (a *story*) instead of the whole thing; one event can sit in many stories. See `docs/stories.md`.
+Triggers and automations are now one card type, the *bridge* (person, external or internal). See `docs/bridges.md`.
 
 ## Commands
 

@@ -142,7 +142,7 @@ function maxScreensPerTimeline(
 ): Map<number, number> {
   const perLaneTi = new Map<string, number>();
   for (const n of doc.nodes) {
-    if (n.type !== "screen" && n.type !== "automation" && n.type !== "trigger") continue;
+    if (n.type !== "screen" && n.type !== "bridge") continue;
     const ti = screenTimelineIndex(doc, n, events);
     const k = `${n.streamId}|${ti}`;
     perLaneTi.set(k, (perLaneTi.get(k) ?? 0) + 1);
@@ -321,7 +321,7 @@ function computeStreamLayout(doc: BlueprintDocument): LayoutResult {
       positions.set(n.id, n.layout);
       continue;
     }
-    if (n.type === "screen" || n.type === "automation" || n.type === "trigger") {
+    if (n.type === "screen" || n.type === "bridge") {
       const laneTop = rowY(n.streamId, "ui");
       const issue = doc.edges.find((e) => e.rel === "issues" && e.from === n.id);
       if (issue) {

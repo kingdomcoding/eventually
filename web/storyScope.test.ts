@@ -48,8 +48,8 @@ test("a sub-story knows who calls it and can be viewed alone", () => {
   const eventIds = alone.nodes.filter((n) => n.type === "event").map((n) => n.id);
   assert.equal(eventIds.length, 5);
   assert.ok(!eventIds.includes("evt-user-registered"));
-  assert.ok(alone.nodes.some((n) => n.id === "auto-subscription-charge"), "initiator automation comes along");
-  assert.ok(alone.nodes.some((n) => n.id === "trg-paystack-checkout"), "external checkout page comes along");
+  assert.ok(alone.nodes.some((n) => n.id === "bridge-subscription-charge"), "initiator bridge comes along");
+  assert.ok(alone.nodes.some((n) => n.id === "bridge-paystack-checkout"), "external checkout page comes along");
 });
 
 test("scoping narrows the model without copying it", () => {
@@ -93,7 +93,7 @@ test("a looping story does not hang event expansion", () => {
 test("suggesting a story from one event follows causes across streams", async () => {
   const { suggestStoryEvents } = await import("./storyDraft.js");
   const ids = suggestStoryEvents(sample, "evt-single-charge-initiated");
-  // Reaches back through the automation's views to the events that feed it.
+  // Reaches back through the bridge's views to the events that feed it.
   for (const id of ["evt-user-registered", "evt-cohort-window-opened", "evt-license-purchase-initiated"]) {
     assert.ok(ids.includes(id), `${id} should be suggested`);
   }
@@ -114,6 +114,6 @@ test("status pills: version for built events, Live for other built cards, Dev wh
   assert.equal(statusPill(byId("evt-device-registered")), "V1");
   assert.equal(statusPill(byId("evt-user-registered")), "Dev");
   assert.equal(statusPill(byId("cmd-register-device")), "Live");
-  assert.equal(statusPill(byId("trg-paystack-checkout")), "Dev");
+  assert.equal(statusPill(byId("bridge-paystack-checkout")), "Dev");
   assert.equal(statusPill({ type: "screen", name: "x", status: undefined }), null);
 });

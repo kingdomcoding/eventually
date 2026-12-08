@@ -1,4 +1,5 @@
 import type { BlueprintDocument } from "@schema/document.js";
+import { isReactiveBridge } from "../src/bridges.js";
 
 export const DETAIL_EDGE_RELS = new Set([
   "issues",
@@ -83,7 +84,7 @@ export function eventDetailCluster(doc: BlueprintDocument, eventId: string): Set
   }
   for (const n of doc.nodes) {
     if (!n.contextId || !contextIds.has(n.contextId)) continue;
-    if (n.type === "screen" || n.type === "trigger" || n.type === "automation") {
+    if (n.type === "screen" || n.type === "bridge") {
       ids.add(n.id);
     }
   }
@@ -141,8 +142,9 @@ export function focusEmphasisClosure(doc: BlueprintDocument, anchorId: string): 
     case "dataTable":
       return dataTableEmphasisClosure(doc, anchorId);
     case "screen":
-    case "trigger":
       return screenEmphasisClosure(doc, anchorId);
+    case "bridge":
+      return isReactiveBridge(node) ? new Set([anchorId]) : screenEmphasisClosure(doc, anchorId);
     default:
       return new Set([anchorId]);
   }
@@ -190,8 +192,9 @@ export function focusFitClosure(doc: BlueprintDocument, anchorId: string): Set<s
       return focusFitClosureFromEvent(doc, anchorId);
     case "command":
     case "screen":
-    case "trigger":
       return focusEmphasisClosure(doc, anchorId);
+    case "bridge":
+      return isReactiveBridge(node) ? new Set([anchorId]) : focusEmphasisClosure(doc, anchorId);
     default:
       return new Set([anchorId]);
   }

@@ -582,7 +582,7 @@ body,
   opacity: 0.82;
 }
 
-/* Who on automations sits in the header band; drop the below-name top margin only. */
+/* Who on reactive bridges sits in the header band; drop the below-name top margin only. */
 .sticky-header .sticky-lane {
   margin-top: 0;
 }
@@ -610,7 +610,7 @@ body,
   margin-top: 0.35rem;
 }
 
-/* Trigger Who sits under the section line; field groups stay below it. */
+/* Person-bridge Who sits under the section line; field groups stay below it. */
 .sticky-who-below-line {
   margin-top: 0;
 }
@@ -867,15 +867,14 @@ body,
   border-color: #8fa3bc;
 }
 
-.sticky.trigger,
-.sticky.automation {
+.sticky.bridge {
   background: linear-gradient(165deg, #e7eef6, #c5d4e8);
   color: #1a2332;
   border-color: #6b829c;
 }
 
 /* Location label for parent page(s); quieter than Who: (italic + lower opacity).
-   Also used for faint Who on triggers/screens (flipped vs data tables). */
+   Also used for faint Who on bridges/screens (flipped vs data tables). */
 .sticky-parents {
   margin: 0;
   font-size: 0.62rem;
@@ -886,13 +885,13 @@ body,
   opacity: 0.62;
 }
 
-/* Who below the name on triggers/screens keeps the same top gap as sticky-lane. */
+/* Who below the name on bridges/screens keeps the same top gap as sticky-lane. */
 .sticky .name + .sticky-parents {
   margin-top: 0.4rem;
 }
 
-/* Triggers/screens: Location value stays bold; only the prefix is weak italic. */
-.sticky-trigger-location {
+/* Bridges/screens: Location value stays bold; only the prefix is weak italic. */
+.sticky-bridge-location {
   margin: 0;
   font-size: 0.68rem;
   font-weight: 800;
@@ -939,7 +938,7 @@ body,
   font-style: normal;
 }
 
-.sticky.automation {
+.sticky.bridge--reactive {
   border-style: dashed;
 }
 

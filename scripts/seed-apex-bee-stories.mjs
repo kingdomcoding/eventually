@@ -26,16 +26,16 @@ const NEW_EVENTS = new Set([
   "evt-charge-succeeded",
 ]);
 
-// New UI / automation pieces of the license-purchase flow (no route or module in ApexBee yet).
+// New UI / bridge pieces of the license-purchase flow (no route or module in ApexBee yet).
 const NEW_OTHER = new Set([
-  "trg-window-opening-form",
-  "trg-open-window-list",
-  "trg-license-checkout-modal",
-  "trg-available-license-cards",
-  "trg-paystack-checkout",
-  "trg-auto-redirect-success",
-  "trg-auto-redirect-failure",
-  "auto-subscription-charge",
+  "bridge-window-opening-form",
+  "bridge-open-window-list",
+  "bridge-license-checkout-modal",
+  "bridge-available-license-cards",
+  "bridge-paystack-checkout",
+  "bridge-auto-redirect-success",
+  "bridge-auto-redirect-failure",
+  "bridge-subscription-charge",
 ]);
 
 const screenByName = new Map(doc.nodes.filter((n) => n.type === "screen").map((n) => [n.name, n.id]));

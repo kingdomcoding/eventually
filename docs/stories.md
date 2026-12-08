@@ -8,7 +8,7 @@ The model holds every event, command, view and screen once; a story only **refer
   story can still be opened on its own.
 - Each story has its own order. `meta.narrativeOrder` is only the default order for the whole model.
 
-Vocabulary: a **slice** is one command + events + trigger/view; a **story** is a path of events through the
+Vocabulary: a **slice** is one command + events + bridge/view; a **story** is a path of events through the
 model; a **context** (`contextId` on a node) is a business area such as billing.
 
 ## Schema (`src/document.ts`)
@@ -33,7 +33,7 @@ non-event ids, duplicate story ids and stories that call each other in a loop.
 
 Nodes also have an optional `status`: `exists` or `new` (in ApexBee yet?). Each card shows it as a small pill
 (`web/statusPill.ts`): a built event shows its version (read from the `V1` suffix of its name, ApexBee's existing
-event versioning); a built command, view, screen, trigger or automation shows **Live**; anything not built yet
+event versioning); a built command, view, screen or bridge shows **Live**; anything not built yet
 shows **Dev**; unset status shows no pill.
 
 ## In the app
@@ -41,7 +41,7 @@ shows **Dev**; unset status shows no pill.
 Timeline mode has a **Story** bar: *Whole model*, one chip per story, and **+ New story**.
 
 - Picking a story **scopes the document** (`web/storyScope.ts`): its events plus the commands, views, screens,
-  triggers and automations that directly serve them, laid out in the story's own order. Streams and Design
+  bridges that directly serve them, laid out in the story's own order. Streams and Design
   always show the whole model.
 - Events that are also in other stories show **Also in: …**.
 - The chosen story is saved in the session (`activeStoryId`). A saved id that no longer exists falls back to the

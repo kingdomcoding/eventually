@@ -12,35 +12,37 @@ import {
 } from "lucide-react";
 import type { DisplayTier } from "./viewMode";
 
-export type TriggerFieldCategory = "presented" | "collected" | "metadata";
+export type BridgeFaces = "person" | "external" | "internal";
+
+export type BridgeFieldCategory = "presented" | "collected" | "metadata";
 
 export type StickyField = {
   name: string;
   type: string;
   description: string;
-  category?: TriggerFieldCategory;
+  category?: BridgeFieldCategory;
 };
 
-const TRIGGER_FIELD_GROUP_ORDER: TriggerFieldCategory[] = ["presented", "collected", "metadata"];
+const BRIDGE_FIELD_GROUP_ORDER: BridgeFieldCategory[] = ["presented", "collected", "metadata"];
 
-const TRIGGER_FIELD_GROUP_LABEL: Record<TriggerFieldCategory, string> = {
+const BRIDGE_FIELD_GROUP_LABEL: Record<BridgeFieldCategory, string> = {
   presented: "Data Presented",
   collected: "Data Collected",
   metadata: "Metadata",
 };
 
-export function formatTriggerFieldGroupLabel(category: TriggerFieldCategory): string {
-  return TRIGGER_FIELD_GROUP_LABEL[category];
+export function formatBridgeFieldGroupLabel(category: BridgeFieldCategory): string {
+  return BRIDGE_FIELD_GROUP_LABEL[category];
 }
 
-/** Trigger fields grouped for display. Uncategorized fields stay under Fields. */
-export function groupTriggerFields(
+/** Bridge fields grouped for display. Uncategorized fields stay under Fields. */
+export function groupBridgeFields(
   fields: StickyField[],
 ): { label: string; fields: StickyField[] }[] {
-  const groups = TRIGGER_FIELD_GROUP_ORDER.flatMap((category) => {
+  const groups = BRIDGE_FIELD_GROUP_ORDER.flatMap((category) => {
     const grouped = fields.filter((field) => field.category === category);
     return grouped.length
-      ? [{ label: formatTriggerFieldGroupLabel(category), fields: grouped }]
+      ? [{ label: formatBridgeFieldGroupLabel(category), fields: grouped }]
       : [];
   });
   const uncategorized = fields.filter((field) => !field.category);
@@ -70,9 +72,9 @@ export type StickyData = {
   /** Command/event: "Stream:" subtag under the name. */
   streamTag?: string;
   fields?: StickyField[];
-  /** Timeline: success/error shapes from an API client (command or automation). */
+  /** Timeline: success/error shapes from an API client (command or bridge). */
   apiClientResponse?: StickyApiCase[];
-  /** Automation: outside system called, shown as External: under the section line. */
+  /** Bridge: outside system called, shown as External: under the section line. */
   externalName?: string;
   /** Report sticky box size so lane packing can clear expansions. */
   onMeasuredSize?: (nodeId: string, size: { width: number; height: number }) => void;
@@ -86,13 +88,17 @@ export type StickyData = {
   previewPhase?: string;
   /** Outside the product boundary — drives External Web Page kind label (no separate badge). */
   external?: boolean;
-  /** Auto-redirect URL trigger — drives Auto-Redirect URL kind label. */
+  /** Bridges: who or what sits on the far side. */
+  faces?: BridgeFaces;
+  /** Bridges: reacts to events rather than waiting for a person. Formerly called automations. */
+  reactive?: boolean;
+  /** Auto-redirect URL bridge — drives Auto-Redirect URL kind label. */
   autoRedirect?: boolean;
   /** Screen/page names this control sits on; grouped with kind in the sticky header band. */
   parents?: string[];
 };
 
-/** Automation line under the section divider. Not a Who. */
+/** External line under the section divider. Not a Who. */
 export function formatExternalLabel(name: string): string {
   return `External: ${name}`;
 }
@@ -113,12 +119,10 @@ export function formatKindLabel(kind: string): string {
       return "Event";
     case "command":
       return "Command";
-    case "trigger":
-      return "Trigger";
+    case "bridge":
+      return "Bridge";
     case "screen":
       return "Screen";
-    case "automation":
-      return "Automation";
     default:
       return kind;
   }
@@ -127,6 +131,10 @@ export function formatKindLabel(kind: string): string {
 export type StickyKindSource = {
   kind: string;
   name: string;
+  /** Bridges: who or what sits on the far side. */
+  faces?: BridgeFaces;
+  /** Bridges: reacts to events (watches a view, or faces the inside of the system). */
+  reactive?: boolean;
   external?: boolean;
   autoRedirect?: boolean;
   parents?: string[];
@@ -137,17 +145,17 @@ function isMobileUiName(name: string): boolean {
 }
 
 /**
- * UI-band category for screen / trigger / automation stickies.
+ * UI-band category for screen / bridge stickies.
  * Singular taxonomy: web page, mobile app screen, webpage components, element on mobile, external web page,
- * auto-redirect URL, automation.
+ * auto-redirect URL, internal bridge, external bridge.
  */
 export function formatUiCategoryLabel(source: StickyKindSource): string | undefined {
-  const { kind, name, external, autoRedirect, parents } = source;
-  if (kind === "automation") return "Automation";
+  const { kind, name, faces, reactive, external, autoRedirect, parents } = source;
   if (kind === "screen") {
     return isMobileUiName(name) ? "Mobile App Screen" : "Web Page";
   }
-  if (kind === "trigger") {
+  if (kind === "bridge") {
+    if (reactive) return faces === "internal" ? "Internal Bridge" : "External Bridge";
     if (external) return "External Web Page";
     if (autoRedirect) return "Auto-Redirect URL";
     if (parents && parents.length > 0) {
@@ -166,11 +174,11 @@ export function formatStickyKindLabel(source: StickyKindSource): string {
 }
 
 /**
- * Icon key for UI-band stickies (screens, triggers, automations).
+ * Icon key for UI-band stickies (screens and bridges).
  * Auto-Redirect URLs split success vs failure by name so each is recognizable.
  */
 export type UiKindIconKey =
-  | "automation"
+  | "reactiveBridge"
   | "externalWebPage"
   | "autoRedirect"
   | "componentInWebPage"
@@ -182,8 +190,9 @@ export function resolveUiKindIconKey(source: StickyKindSource): UiKindIconKey | 
   const category = formatUiCategoryLabel(source);
   if (!category) return null;
   switch (category) {
-    case "Automation":
-      return "automation";
+    case "Internal Bridge":
+    case "External Bridge":
+      return "reactiveBridge";
     case "External Web Page":
       return "externalWebPage";
     case "Auto-Redirect URL":
@@ -203,7 +212,7 @@ export function resolveUiKindIconKey(source: StickyKindSource): UiKindIconKey | 
 
 /** Lucide icon names used for each UI kind (for docs/tests). */
 export const UI_KIND_LUCIDE_ICONS: Record<UiKindIconKey, string> = {
-  automation: "Cog",
+  reactiveBridge: "Cog",
   externalWebPage: "Globe",
   /** Outbound corner arrow — shared by success and failure auto-redirect URLs. */
   autoRedirect: "SquareArrowOutUpRight",
@@ -225,7 +234,7 @@ function KindIcon({ iconKey }: { iconKey: UiKindIconKey }) {
     "aria-hidden": true as const,
   };
   switch (iconKey) {
-    case "automation":
+    case "reactiveBridge":
       return <Cog {...props} />;
     case "externalWebPage":
       return <Globe {...props} />;
@@ -358,7 +367,7 @@ function StickyApiClientResponse({ cases }: { cases: StickyApiCase[] }) {
       onClick={stopCardClick}
       onDoubleClick={stopCardClick}
     >
-      <summary>{TRIGGER_FIELD_GROUP_LABEL.collected}</summary>
+      <summary>{BRIDGE_FIELD_GROUP_LABEL.collected}</summary>
       <div className="sticky-fields__panel">
         <div className="sticky-api-cases">
           {cases.map((responseCase) => (
@@ -382,32 +391,37 @@ function StickyApiClientResponse({ cases }: { cases: StickyApiCase[] }) {
 
 function StickySections({
   kind,
+  reactive,
   fields,
   apiClientResponse,
   whoLabel,
   externalLabel,
 }: {
   kind?: string;
+  /** Bridges only: reacts to events (shows External under the line) instead of facing a person. */
+  reactive?: boolean;
   fields?: StickyField[];
   apiClientResponse?: StickyApiCase[];
-  /** Triggers: Who sits under the section divider, above the field groups. */
+  /** Person bridges: Who sits under the section divider, above the field groups. */
   whoLabel?: string;
-  /** Automations: External sits under the section divider, above the API response. */
+  /** Reactive bridges: External sits under the section divider, above the API response. */
   externalLabel?: string;
 }) {
+  const reactiveBridge = kind === "bridge" && Boolean(reactive);
+  const personBridge = kind === "bridge" && !reactive;
   const presentedFields =
-    kind === "automation" ? (fields ?? []).filter((field) => field.category === "presented") : [];
+    reactiveBridge ? (fields ?? []).filter((field) => field.category === "presented") : [];
   const groupedFields =
-    kind === "automation" ? (fields ?? []).filter((field) => field.category !== "presented") : fields;
+    reactiveBridge ? (fields ?? []).filter((field) => field.category !== "presented") : fields;
   const fieldGroups =
-    kind === "trigger" && groupedFields?.length
-      ? groupTriggerFields(groupedFields)
+    personBridge && groupedFields?.length
+      ? groupBridgeFields(groupedFields)
       : groupedFields?.length
         ? [{ label: "Fields", fields: groupedFields }]
         : [];
   const hasApi = Boolean(apiClientResponse && apiClientResponse.length > 0);
-  const whoBelowLine = Boolean(kind === "trigger" && whoLabel);
-  const externalBelowLine = Boolean(kind === "automation" && externalLabel);
+  const whoBelowLine = Boolean(personBridge && whoLabel);
+  const externalBelowLine = Boolean(reactiveBridge && externalLabel);
   if (!fieldGroups.length && !hasApi && !whoBelowLine && !externalBelowLine && !presentedFields.length) {
     return null;
   }
@@ -418,7 +432,7 @@ function StickySections({
         <div className="sticky-parents sticky-who-below-line">{externalLabel}</div>
       ) : null}
       {presentedFields.length ? (
-        <StickyFields fields={presentedFields} label={TRIGGER_FIELD_GROUP_LABEL.presented} />
+        <StickyFields fields={presentedFields} label={BRIDGE_FIELD_GROUP_LABEL.presented} />
       ) : null}
       {fieldGroups.map((group) => (
         <StickyFields key={group.label} fields={group.fields} label={group.label} />
@@ -474,11 +488,12 @@ function StickyNodeComponent({ id, data }: NodeProps) {
     return () => ro.disconnect();
   }, [id, showRing]);
 
-  const wrapClass = ["sticky-wrap", d.kind, showRing ? "sticky-wrap--focus-anchor" : ""]
+  const wrapClass = ["sticky-wrap", d.kind, d.kind === "bridge" && d.reactive ? "bridge--reactive" : "", showRing ? "sticky-wrap--focus-anchor" : ""]
     .filter(Boolean)
     .join(" ");
 
   const classNames = ["sticky", d.kind];
+  if (d.kind === "bridge" && d.reactive) classNames.push("bridge--reactive");
   if (d.selected && tier !== "hidden") classNames.push("sticky--selected");
   if (tier === "hidden") classNames.push("sticky--hidden");
   if (tier === "context") classNames.push("sticky--context");
@@ -493,30 +508,32 @@ function StickyNodeComponent({ id, data }: NodeProps) {
       externalLabel,
   );
   const kindIconKey = resolveUiKindIconKey(d);
-  // Commands/events: Context: in header (quiet meta). Automations: Who in header
+  // Commands/events: Context: in header (quiet meta). Reactive bridges: Who in header
   // under the kind tag. Data tables: For: under the name. No Who line.
-  // Triggers: Location in the header; Who under the section line. Screens: Who below the name.
+  // Person bridges: Location in the header; Who under the section line. Screens: Who below the name.
   const contextInHeader = Boolean(
     d.laneLabel && (d.kind === "command" || d.kind === "event"),
   );
-  const whoInHeader = Boolean(d.laneLabel && d.kind === "automation");
+  const reactiveBridge = d.kind === "bridge" && Boolean(d.reactive);
+  const personBridge = d.kind === "bridge" && !d.reactive;
+  const whoInHeader = Boolean(d.laneLabel && reactiveBridge);
   const dataTableMetaBelow = Boolean(d.kind === "dataTable" && d.contextLabel);
-  const isTriggerUi = d.kind === "trigger" || d.kind === "screen";
-  const whoBelowLine = Boolean(d.kind === "trigger" && d.laneLabel);
+  const isPersonUi = personBridge || d.kind === "screen";
+  const whoBelowLine = Boolean(personBridge && d.laneLabel);
   const whoBelowName = Boolean(
     d.laneLabel && !contextInHeader && !whoInHeader && !dataTableMetaBelow && !whoBelowLine,
   );
-  // Automations show the actor name only — no "Who:" prefix (Location-like placement).
-  const automationWhoLabel = whoInHeader
+  // Reactive bridges show the actor name only — no "Who:" prefix (Location-like placement).
+  const reactiveWhoLabel = whoInHeader
     ? d.laneLabel!.replace(/^Who:\s*/i, "")
     : null;
   const whoLaneClass = [
-    isTriggerUi ? "sticky-parents" : "sticky-lane",
+    isPersonUi ? "sticky-parents" : "sticky-lane",
     whoBelowName && hasSections ? "sticky-lane--before-divider" : "",
   ]
     .filter(Boolean)
     .join(" ");
-  const parentsClass = isTriggerUi ? "sticky-trigger-location" : "sticky-parents";
+  const parentsClass = isPersonUi ? "sticky-bridge-location" : "sticky-parents";
   const dataTableMetaClass = [
     "sticky-data-table-meta",
     hasSections ? "sticky-data-table-meta--before-divider" : "",
@@ -549,9 +566,9 @@ function StickyNodeComponent({ id, data }: NodeProps) {
             ) : null}
           </div>
           {contextInHeader ? <div className="sticky-parents">{d.laneLabel}</div> : null}
-          {automationWhoLabel ? <div className="sticky-lane">{automationWhoLabel}</div> : null}
+          {reactiveWhoLabel ? <div className="sticky-lane">{reactiveWhoLabel}</div> : null}
           {parentsLabel ? (
-            isTriggerUi ? (
+            isPersonUi ? (
               <MetaPrefixLine className={parentsClass} label={parentsLabel} />
             ) : (
               <div className={parentsClass}>{parentsLabel}</div>
@@ -583,10 +600,11 @@ function StickyNodeComponent({ id, data }: NodeProps) {
         ) : null}
         <StickySections
           kind={d.kind}
+          reactive={d.reactive}
           fields={d.fields}
           apiClientResponse={d.apiClientResponse}
           whoLabel={whoBelowLine ? d.laneLabel : undefined}
-          externalLabel={d.kind === "automation" ? externalLabel : undefined}
+          externalLabel={reactiveBridge ? externalLabel : undefined}
         />
       </div>
       {showRing && ringSize.w > 0 && ringSize.h > 0 && ringW > 0 && ringH > 0 ? (

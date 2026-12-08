@@ -10,7 +10,7 @@ import { buildEdges, SOURCE_STROKE, VERTICAL_ENTRY_EDGE_TYPE } from "./edges.js"
 import { computeLayout } from "./layout.js";
 import { NODE_H } from "./layoutMetrics.js";
 import {
-  automationActorLabel,
+  reactiveBridgeActorLabel,
   dataTableWhoStreamId,
   formatDataTableLaneLabel,
   formatLaneLabel,
@@ -20,9 +20,9 @@ import {
   formatExternalLabel,
   formatParentsLabel,
   formatStickyKindLabel,
-  formatTriggerFieldGroupLabel,
+  formatBridgeFieldGroupLabel,
   formatUiCategoryLabel,
-  groupTriggerFields,
+  groupBridgeFields,
   resolveUiKindIconKey,
   UI_KIND_LUCIDE_ICONS,
 } from "./StickyNode.js";
@@ -44,11 +44,11 @@ test("timeline mode places all events on one horizontal row", () => {
   assert.equal(layout.streamRows.filter((r) => r.band === "events").length, 1);
 });
 
-test("timeline mode collapses user categories into one Triggers row", () => {
+test("timeline mode collapses user categories into one Bridges row", () => {
   const layout = computeLayout(apex, "timeline");
   const uiRows = layout.streamRows.filter((r) => r.band === "ui");
   assert.equal(uiRows.length, 1);
-  assert.equal(uiRows[0]!.name, "Triggers");
+  assert.equal(uiRows[0]!.name, "Bridges");
   const screens = apex.nodes.filter((n) => n.type === "screen");
   const screenYs = screens.map((s) => layout.positions.get(s.id)!.y);
   assert.equal(new Set(screenYs).size, 1);
@@ -65,7 +65,7 @@ test("timeline layout keeps every event when a range is selected", () => {
 
 test("timeline gutter rows use main labels only", () => {
   const layout = computeLayout(apex, "timeline");
-  assert.equal(layout.streamRows.find((r) => r.band === "ui")?.name, "Triggers");
+  assert.equal(layout.streamRows.find((r) => r.band === "ui")?.name, "Bridges");
   assert.equal(layout.streamRows.find((r) => r.band === "commandView")?.name, "Commands · Data Tables");
   assert.equal(layout.streamRows.find((r) => r.band === "events")?.name, "Events");
   assert.equal(layout.streamRows.length, 3);
@@ -114,7 +114,7 @@ test("apex timeline includes commands and screens from enriched model", () => {
   const layout = computeLayout(apex, "timeline");
   assert.equal(apex.meta.modelVersion, 10);
   assert.ok(apex.nodes.some((n) => n.type === "dataTable"));
-  assert.ok(apex.nodes.some((n) => n.type === "automation"));
+  assert.ok(apex.nodes.some((n) => n.type === "bridge" && n.faces !== "person"));
   assert.ok(apex.nodes.some((n) => n.type === "command"));
   assert.ok(apex.nodes.some((n) => n.type === "screen"));
   assert.ok(layout.positions.has("cmd-register-device"));
@@ -127,12 +127,12 @@ test("apex timeline includes commands and screens from enriched model", () => {
 
 test("apex timeline places external Paystack checkout with the payment page column", () => {
   const layout = computeLayout(apex, "timeline");
-  const checkout = layout.positions.get("trg-paystack-checkout");
+  const checkout = layout.positions.get("bridge-paystack-checkout");
   const payment = layout.positions.get("scr-payment-page");
   const statusPage = layout.positions.get("scr-transaction-status");
-  const successAutoRedirectPos = layout.positions.get("trg-auto-redirect-success");
-  const failureAutoRedirectPos = layout.positions.get("trg-auto-redirect-failure");
-  const payButton = layout.positions.get("trg-license-checkout-modal");
+  const successAutoRedirectPos = layout.positions.get("bridge-auto-redirect-success");
+  const failureAutoRedirectPos = layout.positions.get("bridge-auto-redirect-failure");
+  const payButton = layout.positions.get("bridge-license-checkout-modal");
   assert.ok(checkout, "Paystack checkout missing from timeline layout");
   assert.ok(payment);
   assert.ok(statusPage);
@@ -152,15 +152,15 @@ test("apex timeline places external Paystack checkout with the payment page colu
     "Transaction Status Page should sit after Failure Auto-Redirect URL",
   );
   assert.equal(statusPage.y, failureAutoRedirectPos.y);
-  const external = apex.nodes.find((n) => n.id === "trg-paystack-checkout");
-  assert.ok(external?.type === "trigger" && external.external === true);
+  const external = apex.nodes.find((n) => n.id === "bridge-paystack-checkout");
+  assert.ok(external?.type === "bridge" && external.hostedExternally === true);
   assert.equal(external.name, "Paystack Checkout Page");
   assert.equal(
     apex.nodes.find((n) => n.id === "scr-transaction-status")?.name,
     "Transaction Status Page",
   );
-  assert.equal(apex.nodes.find((n) => n.id === "trg-success-page"), undefined);
-  assert.equal(apex.nodes.find((n) => n.id === "trg-cancel-page"), undefined);
+  assert.equal(apex.nodes.find((n) => n.id === "bridge-success-page"), undefined);
+  assert.equal(apex.nodes.find((n) => n.id === "bridge-cancel-page"), undefined);
   assert.equal(
     apex.nodes.find((n) => n.id === "evt-customer-redirected-to-success")?.name,
     "Customer Redirected From Checkout Page To Success URL",
@@ -170,15 +170,15 @@ test("apex timeline places external Paystack checkout with the payment page colu
     "Customer Redirected From Checkout Page To Cancel URL",
   );
   assert.equal(apex.nodes.find((n) => n.id === "cmd-record-customer-redirect"), undefined);
-  const successAutoRedirect = apex.nodes.find((n) => n.id === "trg-auto-redirect-success");
-  const failureAutoRedirect = apex.nodes.find((n) => n.id === "trg-auto-redirect-failure");
-  assert.ok(successAutoRedirect?.type === "trigger" && successAutoRedirect.autoRedirect === true);
-  assert.ok(failureAutoRedirect?.type === "trigger" && failureAutoRedirect.autoRedirect === true);
+  const successAutoRedirect = apex.nodes.find((n) => n.id === "bridge-auto-redirect-success");
+  const failureAutoRedirect = apex.nodes.find((n) => n.id === "bridge-auto-redirect-failure");
+  assert.ok(successAutoRedirect?.type === "bridge" && successAutoRedirect.autoRedirect === true);
+  assert.ok(failureAutoRedirect?.type === "bridge" && failureAutoRedirect.autoRedirect === true);
   assert.equal(successAutoRedirect.name, "Success Auto-Redirect URL");
   assert.equal(failureAutoRedirect.name, "Failure Auto-Redirect URL");
   assert.equal(
     formatUiCategoryLabel({
-      kind: "trigger",
+      kind: "bridge",
       name: successAutoRedirect.name,
       autoRedirect: true,
     }),
@@ -209,7 +209,7 @@ test("apex timeline places external Paystack checkout with the payment page colu
     apex.edges.some(
       (e) =>
         e.rel === "issues" &&
-        e.from === "trg-auto-redirect-success" &&
+        e.from === "bridge-auto-redirect-success" &&
         e.to === "cmd-record-customer-redirect-success",
     ),
   );
@@ -217,32 +217,32 @@ test("apex timeline places external Paystack checkout with the payment page colu
     apex.edges.some(
       (e) =>
         e.rel === "issues" &&
-        e.from === "trg-auto-redirect-failure" &&
+        e.from === "bridge-auto-redirect-failure" &&
         e.to === "cmd-record-customer-redirect-failure",
     ),
   );
-  const payTrigger = apex.nodes.find((n) => n.id === "trg-license-checkout-modal");
-  assert.ok(payTrigger?.type === "trigger");
-  assert.deepEqual(payTrigger.parents, ["License Purchase Page"]);
+  const payBridge = apex.nodes.find((n) => n.id === "bridge-license-checkout-modal");
+  assert.ok(payBridge?.type === "bridge");
+  assert.deepEqual(payBridge.parents, ["License Purchase Page"]);
   assert.deepEqual(
-    payTrigger.fields?.map((f) => f.name),
+    payBridge.fields?.map((f) => f.name),
     ["cohort_window_id", "name", "price_in_kobo", "payment_method", "user_id"],
   );
   assert.deepEqual(
-    payTrigger.fields?.map((f) => f.category),
+    payBridge.fields?.map((f) => f.category),
     ["presented", "presented", "presented", "collected", "metadata"],
     "License Checkout Modal groups Data Presented, then Data Collected, then Metadata",
   );
   assert.equal(
-    payTrigger.fields?.find((f) => f.name === "payment_method")?.type,
+    payBridge.fields?.find((f) => f.name === "payment_method")?.type,
     "atom",
   );
   assert.match(
-    String(payTrigger.fields?.find((f) => f.name === "payment_method")?.description),
+    String(payBridge.fields?.find((f) => f.name === "payment_method")?.description),
     /Payment method collected from the learner at checkout\. One of either Paystack or Monnify\./,
   );
   assert.deepEqual(
-    groupTriggerFields(payTrigger.fields ?? []).map((group) => group.label),
+    groupBridgeFields(payBridge.fields ?? []).map((group) => group.label),
     ["Data Presented", "Data Collected", "Metadata"],
   );
   const initiateLicense = apex.nodes.find((n) => n.id === "cmd-initiate-license-purchase");
@@ -342,8 +342,8 @@ test("apex timeline places external Paystack checkout with the payment page colu
     false,
     "Open Cohort Windows must not include program",
   );
-  const availableLicenseCards = apex.nodes.find((n) => n.id === "trg-available-license-cards");
-  assert.ok(availableLicenseCards?.type === "trigger");
+  const availableLicenseCards = apex.nodes.find((n) => n.id === "bridge-available-license-cards");
+  assert.ok(availableLicenseCards?.type === "bridge");
   assert.equal(availableLicenseCards.name, "Available License Cards");
   assert.equal(availableLicenseCards.contextId, "slice-available-license-cards");
   assert.deepEqual(availableLicenseCards.parents, ["License Purchase Page"]);
@@ -363,12 +363,12 @@ test("apex timeline places external Paystack checkout with the payment page colu
   );
   assert.notEqual(
     availableLicenseCards.contextId,
-    apex.nodes.find((n) => n.id === "trg-license-checkout-modal")?.contextId,
+    apex.nodes.find((n) => n.id === "bridge-license-checkout-modal")?.contextId,
     "Available License Cards is a different slice from License Checkout Modal",
   );
-  assert.equal(apex.nodes.find((n) => n.id === "trg-available-licenses"), undefined);
-  assert.equal(apex.nodes.find((n) => n.id === "trg-pay-with-paystack"), undefined);
-  assert.equal(apex.nodes.find((n) => n.id === "trg-license-checkout-page"), undefined);
+  assert.equal(apex.nodes.find((n) => n.id === "bridge-available-licenses"), undefined);
+  assert.equal(apex.nodes.find((n) => n.id === "bridge-pay-with-paystack"), undefined);
+  assert.equal(apex.nodes.find((n) => n.id === "bridge-license-checkout-page"), undefined);
   
   const cohortOpened = apex.nodes.find((n) => n.id === "evt-cohort-window-opened");
   assert.ok(cohortOpened?.type === "event");
@@ -432,7 +432,7 @@ test("apex timeline places external Paystack checkout with the payment page colu
       (e) =>
         e.rel === "rendersOn" &&
         e.from === "data-table-open-cohort-windows" &&
-        e.to === "trg-available-license-cards",
+        e.to === "bridge-available-license-cards",
     ),
     "Open Cohort Windows should feed Available License Cards",
   );
@@ -441,7 +441,7 @@ test("apex timeline places external Paystack checkout with the payment page colu
       (e) =>
         e.rel === "rendersOn" &&
         e.from === "data-table-open-cohort-windows" &&
-        e.to === "trg-license-checkout-modal",
+        e.to === "bridge-license-checkout-modal",
     ),
     "Open Cohort Windows should feed License Checkout Modal",
   );
@@ -454,16 +454,16 @@ test("apex timeline places external Paystack checkout with the payment page colu
     apex.edges.some(
       (e) =>
         e.rel === "issues" &&
-        e.from === "trg-available-license-cards" &&
+        e.from === "bridge-available-license-cards" &&
         e.to === "cmd-initiate-license-purchase",
     ),
     false,
     "Available License Cards must not issue Initiate License Purchase",
   );
   const openCohortWindowsPos = layout.positions.get("data-table-open-cohort-windows");
-  const availableLicenseCardsPos = layout.positions.get("trg-available-license-cards");
+  const availableLicenseCardsPos = layout.positions.get("bridge-available-license-cards");
   const initiateLicensePosForCatalog = layout.positions.get("cmd-initiate-license-purchase");
-  const licenseCheckoutModalPos = layout.positions.get("trg-license-checkout-modal");
+  const licenseCheckoutModalPos = layout.positions.get("bridge-license-checkout-modal");
   assert.ok(
     openCohortWindowsPos && availableLicenseCardsPos && initiateLicensePosForCatalog && licenseCheckoutModalPos,
   );
@@ -484,12 +484,12 @@ test("apex timeline places external Paystack checkout with the payment page colu
     availableLicenseCardsPos.x < licenseCheckoutModalPos.x,
     "Available License Cards should sit left of License Checkout Modal",
   );
-  const subChargeAuto = apex.nodes.find((n) => n.id === "auto-subscription-charge");
-  assert.ok(subChargeAuto?.type === "automation");
+  const subChargeAuto = apex.nodes.find((n) => n.id === "bridge-subscription-charge");
+  assert.ok(subChargeAuto?.type === "bridge");
   assert.equal(subChargeAuto.name, "Paystack Payment Initiator");
   assert.equal(subChargeAuto.streamId, "lane-authenticated-learner");
   assert.equal(
-    automationActorLabel(subChargeAuto.id, "Who: Authenticated Learner"),
+    reactiveBridgeActorLabel(subChargeAuto.id, "Who: Authenticated Learner"),
     undefined,
     "Paystack Payment Initiator has no separate actor line",
   );
@@ -506,7 +506,7 @@ test("apex timeline places external Paystack checkout with the payment page colu
     "data-table-registered-emails",
     "data-table-cohort-window-prices",
   ]);
-  assert.equal(subChargeAuto.external, "Paystack's Initiate Payment API Endpoint");
+  assert.equal(subChargeAuto.externalName, "Paystack's Initiate Payment API Endpoint");
   assert.deepEqual(
     subChargeAuto.fields?.map((field) => [field.name, field.type, field.category]),
     [
@@ -522,7 +522,7 @@ test("apex timeline places external Paystack checkout with the payment page colu
   assert.match(String(subChargeAuto.fields?.find((field) => field.name === "success_url")?.description), /callback_url/);
   assert.match(String(subChargeAuto.fields?.find((field) => field.name === "failure_url")?.description), /Derived from the same license purchase ID on Initiated License Purchases/);
   assert.match(String(subChargeAuto.fields?.find((field) => field.name === "failure_url")?.description), /cancel_action/);
-  assert.equal(formatExternalLabel(subChargeAuto.external), "External: Paystack's Initiate Payment API Endpoint");
+  assert.equal(formatExternalLabel(subChargeAuto.externalName), "External: Paystack's Initiate Payment API Endpoint");
   assert.deepEqual(
     subChargeAuto.apiClientResponse?.map((responseCase) => responseCase.label),
     ["Success", "Error"],
@@ -534,7 +534,7 @@ test("apex timeline places external Paystack checkout with the payment page colu
     apex.edges.some(
       (e) =>
         e.rel === "issues" &&
-        e.from === "trg-license-checkout-modal" &&
+        e.from === "bridge-license-checkout-modal" &&
         e.to === "cmd-initiate-license-purchase",
     ),
     "License Checkout Modal should issue Initiate License Purchase",
@@ -543,7 +543,7 @@ test("apex timeline places external Paystack checkout with the payment page colu
     apex.edges.some(
       (e) =>
         e.rel === "issues" &&
-        e.from === "trg-license-checkout-modal" &&
+        e.from === "bridge-license-checkout-modal" &&
         e.to === "cmd-initiate-single-charge",
     ),
     false,
@@ -552,7 +552,7 @@ test("apex timeline places external Paystack checkout with the payment page colu
     apex.edges.some(
       (e) =>
         e.rel === "issues" &&
-        e.from === "auto-subscription-charge" &&
+        e.from === "bridge-subscription-charge" &&
         e.to === "cmd-initiate-single-charge",
     ),
     "Paystack Payment Initiator should issue Initiate Single Charge",
@@ -561,7 +561,7 @@ test("apex timeline places external Paystack checkout with the payment page colu
     (e) =>
       e.rel === "observes" &&
       e.from === "data-table-initiated-license-purchases" &&
-      e.to === "auto-subscription-charge",
+      e.to === "bridge-subscription-charge",
   );
   assert.ok(
     observeEdge,
@@ -586,7 +586,7 @@ test("apex timeline places external Paystack checkout with the payment page colu
       (e) =>
         e.rel === "observes" &&
         e.from === "data-table-registered-emails" &&
-        e.to === "auto-subscription-charge",
+        e.to === "bridge-subscription-charge",
     ),
     "Registered Emails should connect into Paystack Payment Initiator",
   );
@@ -600,7 +600,7 @@ test("apex timeline places external Paystack checkout with the payment page colu
   const licenseInitiatedPos = layout.positions.get("evt-license-purchase-initiated");
   const initiatedLicensePos = layout.positions.get("data-table-initiated-license-purchases");
   const registeredEmailsPos = layout.positions.get("data-table-registered-emails");
-  const subChargePos = layout.positions.get("auto-subscription-charge");
+  const subChargePos = layout.positions.get("bridge-subscription-charge");
   const singleChargePos = layout.positions.get("cmd-initiate-single-charge");
   assert.ok(
     initiateLicensePos &&
@@ -676,7 +676,7 @@ test("apex timeline places external Paystack checkout with the payment page colu
       (e) =>
         e.rel === "observes" &&
         e.from === "data-table-cohort-window-prices" &&
-        e.to === "auto-subscription-charge",
+        e.to === "bridge-subscription-charge",
     ),
     "Cohort Window Prices should connect into Paystack Payment Initiator",
   );
@@ -703,14 +703,14 @@ test("apex timeline places external Paystack checkout with the payment page colu
   assert.ok(openCohortWindowPos);
   assert.equal(openCohortWindowPos.x, cohortOpenedPos.x);
   assert.ok(openCohortWindowPos.y < cohortOpenedPos.y);
-  const windowOpeningForm = apex.nodes.find((n) => n.id === "trg-window-opening-form");
-  assert.ok(windowOpeningForm?.type === "trigger");
+  const windowOpeningForm = apex.nodes.find((n) => n.id === "bridge-window-opening-form");
+  assert.ok(windowOpeningForm?.type === "bridge");
   assert.equal(windowOpeningForm.name, "Window Opening Form");
   assert.equal(windowOpeningForm.notes, undefined);
   assert.deepEqual(windowOpeningForm.parents, ["Cohort Window Page"]);
   assert.equal(windowOpeningForm.actor, "Product admin");
   assert.deepEqual(
-    groupTriggerFields(windowOpeningForm.fields ?? []).map((group) => [group.label, group.fields.map((field) => [field.name, field.type])]),
+    groupBridgeFields(windowOpeningForm.fields ?? []).map((group) => [group.label, group.fields.map((field) => [field.name, field.type])]),
     [["Data Collected", [
       ["program", "atom"],
       ["name", "string"],
@@ -727,16 +727,16 @@ test("apex timeline places external Paystack checkout with the payment page colu
   );
   assert.ok(
     apex.edges.some(
-      (e) => e.rel === "issues" && e.from === "trg-window-opening-form" && e.to === "cmd-open-cohort-window",
+      (e) => e.rel === "issues" && e.from === "bridge-window-opening-form" && e.to === "cmd-open-cohort-window",
     ),
     "Window Opening Form should issue Open Cohort Window",
   );
-  const windowOpeningFormPos = layout.positions.get("trg-window-opening-form");
+  const windowOpeningFormPos = layout.positions.get("bridge-window-opening-form");
   assert.ok(windowOpeningFormPos);
   assert.equal(windowOpeningFormPos.x, openCohortWindowPos.x);
   assert.ok(windowOpeningFormPos.y < openCohortWindowPos.y);
-  const openWindowList = apex.nodes.find((n) => n.id === "trg-open-window-list");
-  assert.ok(openWindowList?.type === "trigger");
+  const openWindowList = apex.nodes.find((n) => n.id === "bridge-open-window-list");
+  assert.ok(openWindowList?.type === "bridge");
   assert.equal(openWindowList.name, "Open Window List");
   assert.equal(openWindowList.actor, "Product admin");
   assert.deepEqual(openWindowList.parents, ["Cohort Window Page"]);
@@ -772,12 +772,12 @@ test("apex timeline places external Paystack checkout with the payment page colu
       (e) =>
         e.rel === "rendersOn" &&
         e.from === "data-table-open-windows" &&
-        e.to === "trg-open-window-list",
+        e.to === "bridge-open-window-list",
     ),
     "Open Windows should feed Open Window List",
   );
   const openWindowsPos = layout.positions.get("data-table-open-windows");
-  const openWindowListPos = layout.positions.get("trg-open-window-list");
+  const openWindowListPos = layout.positions.get("bridge-open-window-list");
   assert.ok(openWindowsPos && openWindowListPos);
   assert.ok(openWindowsPos.x > windowOpeningFormPos.x);
   assert.equal(openWindowListPos.x, openWindowsPos.x);
@@ -795,33 +795,33 @@ test("apex timeline places external Paystack checkout with the payment page colu
     (e) =>
       e.rel === "redirectsTo" &&
       e.from === "scr-payment-page" &&
-      e.to === "trg-paystack-checkout",
+      e.to === "bridge-paystack-checkout",
   );
   assert.ok(redirect, "License Purchase Page should redirect to Paystack Checkout Page");
   const checkoutToSuccess = apex.edges.find(
     (e) =>
       e.rel === "redirectsTo" &&
-      e.from === "trg-paystack-checkout" &&
-      e.to === "trg-auto-redirect-success",
+      e.from === "bridge-paystack-checkout" &&
+      e.to === "bridge-auto-redirect-success",
   );
   const checkoutToFailure = apex.edges.find(
     (e) =>
       e.rel === "redirectsTo" &&
-      e.from === "trg-paystack-checkout" &&
-      e.to === "trg-auto-redirect-failure",
+      e.from === "bridge-paystack-checkout" &&
+      e.to === "bridge-auto-redirect-failure",
   );
   assert.ok(checkoutToSuccess, "Paystack Checkout Page should redirect to Success Auto-Redirect URL");
   assert.ok(checkoutToFailure, "Paystack Checkout Page should redirect to Failure Auto-Redirect URL");
   const successToStatus = apex.edges.find(
     (e) =>
       e.rel === "redirectsTo" &&
-      e.from === "trg-auto-redirect-success" &&
+      e.from === "bridge-auto-redirect-success" &&
       e.to === "scr-transaction-status",
   );
   const failureToStatus = apex.edges.find(
     (e) =>
       e.rel === "redirectsTo" &&
-      e.from === "trg-auto-redirect-failure" &&
+      e.from === "bridge-auto-redirect-failure" &&
       e.to === "scr-transaction-status",
   );
   assert.ok(successToStatus, "Success Auto-Redirect URL should redirect to Transaction Status Page");
@@ -830,7 +830,7 @@ test("apex timeline places external Paystack checkout with the payment page colu
     apex.edges.filter(
       (e) =>
         e.rel === "redirectsTo" &&
-        e.from === "trg-paystack-checkout" &&
+        e.from === "bridge-paystack-checkout" &&
         e.to === "scr-transaction-status",
     ).length,
     0,
@@ -861,19 +861,19 @@ test("apex timeline places external Paystack checkout with the payment page colu
   assert.equal(
     flowObserve.style?.stroke,
     flowRendersOn.style?.stroke,
-    "observes (data table→automation) should match data table→UI (rendersOn) stroke color",
+    "observes (data table→bridge) should match data table→UI (rendersOn) stroke color",
   );
   assert.equal(flowObserve.style?.stroke, SOURCE_STROKE.dataTable);
-  assert.equal(SOURCE_STROKE.automation, SOURCE_STROKE.trigger);
+  assert.equal(SOURCE_STROKE.bridge, SOURCE_STROKE.bridge);
   assert.equal(SOURCE_STROKE.event, "#f8d04d");
-  const issueFromAutomation = flowEdges.find((e) => e.id === "em-issue-10");
-  assert.equal(issueFromAutomation?.style?.stroke, SOURCE_STROKE.trigger);
+  const issueFromBridge = flowEdges.find((e) => e.id === "em-issue-10");
+  assert.equal(issueFromBridge?.style?.stroke, SOURCE_STROKE.bridge);
   const strokeById = new Map(flowEdges.map((e) => [e.id, e.style?.stroke]));
   const sourceType = new Map(apex.nodes.map((n) => [n.id, n.type]));
   assert.equal(
     strokeById.get("em-issue-9"),
-    SOURCE_STROKE.trigger,
-    "trigger → command arrow matches the trigger",
+    SOURCE_STROKE.bridge,
+    "bridge → command arrow matches the bridge",
   );
   assert.equal(
     strokeById.get("em-produce-cmd-initiate-license-purchase-evt-license-purchase-initiated"),
@@ -886,9 +886,9 @@ test("apex timeline places external Paystack checkout with the payment page colu
     "event → data table arrow matches the event",
   );
   assert.equal(
-    strokeById.get("em-render-data-table-open-cohort-windows-trg-license-checkout-modal"),
+    strokeById.get("em-render-data-table-open-cohort-windows-bridge-license-checkout-modal"),
     SOURCE_STROKE.dataTable,
-    "data table → trigger arrow matches the data table",
+    "data table → bridge arrow matches the data table",
   );
   for (const edge of apex.edges) {
     const flow = strokeById.get(edge.id);
@@ -1001,7 +1001,7 @@ test("sticky markup groups kind and parent in a header band with group spacing i
     stickySrc,
     /dataTableMetaBelow[\s\S]*sticky-data-table-context[\s\S]{0,240}d\.whoLabel/,
   );
-  assert.match(stickySrc, /whoInHeader[\s\S]*kind === "automation"/);
+  assert.match(stickySrc, /whoInHeader[\s\S]*reactiveBridge/);
   assert.match(cssSrc, /\.sticky-header\s*\{[^}]*gap:\s*0\.1rem/s);
   assert.match(cssSrc, /\.sticky-header\s*\{[^}]*margin-bottom:\s*0\.42rem/s);
   assert.match(cssSrc, /\.sticky-lane\s*\{[^}]*margin-top:\s*0\.4rem/s);
@@ -1009,25 +1009,25 @@ test("sticky markup groups kind and parent in a header band with group spacing i
   assert.match(cssSrc, /\.sticky\s*\{[^}]*padding:\s*0\.72rem 0\.8rem/s);
 });
 
-test("automations use the trigger card color and events stay yellow", () => {
+test("bridges use one card color and events stay yellow", () => {
   const cssSrc = readFileSync(join(here, "styles.css"), "utf8");
-  const shared = cssSrc.match(/\.sticky\.trigger,\s*\.sticky\.automation\s*\{[^}]+\}/s)?.[0] ?? "";
+  const shared = cssSrc.match(/\.sticky\.bridge\s*\{[^}]+\}/s)?.[0] ?? "";
   assert.match(shared, /#e7eef6/);
   assert.match(shared, /#c5d4e8/);
   assert.doesNotMatch(cssSrc, /#f7f1e4|#e7dcc6|#b08968/);
   assert.match(cssSrc, /\.sticky\.event\s*\{[^}]*#f8d04d/s);
   const canvasSrc = readFileSync(join(here, "BlueprintCanvas.tsx"), "utf8");
-  assert.match(canvasSrc, /k === "trigger" \|\| k === "automation"/);
+  assert.match(canvasSrc, /k === "bridge"/);
   assert.doesNotMatch(canvasSrc, /#e7dcc6/);
 });
 
-test("Location (parent) and Context share quieter meta style vs Who lane, except triggers flip", () => {
+test("Location (parent) and Context share quieter meta style vs Who lane, except bridges flip", () => {
   const stickySrc = readFileSync(join(here, "StickyNode.tsx"), "utf8");
   const cssSrc = readFileSync(join(here, "styles.css"), "utf8");
   const parentsBlock = cssSrc.match(/\.sticky-parents\s*\{[^}]+\}/s)?.[0] ?? "";
   const laneBlock = cssSrc.match(/\.sticky-lane\s*\{[^}]+\}/s)?.[0] ?? "";
-  const triggerLocationBlock =
-    cssSrc.match(/\.sticky-trigger-location\s*\{[^}]+\}/s)?.[0] ?? "";
+  const bridgeLocationBlock =
+    cssSrc.match(/\.sticky-bridge-location\s*\{[^}]+\}/s)?.[0] ?? "";
   assert.match(parentsBlock, /font-style:\s*italic/);
   assert.match(parentsBlock, /opacity:\s*0\.62/);
   assert.match(parentsBlock, /font-weight:\s*500/);
@@ -1038,9 +1038,9 @@ test("Location (parent) and Context share quieter meta style vs Who lane, except
   const forBlock = cssSrc.match(/\.sticky-data-table-context\s*\{[^}]+\}/s)?.[0] ?? "";
   const prefixBlock = cssSrc.match(/\.sticky-meta-prefix\s*\{[^}]+\}/s)?.[0] ?? "";
   const valueBlock = cssSrc.match(/\.sticky-meta-value\s*\{[^}]+\}/s)?.[0] ?? "";
-  assert.match(triggerLocationBlock, /font-weight:\s*800/);
-  assert.match(triggerLocationBlock, /font-style:\s*normal/);
-  assert.match(triggerLocationBlock, /opacity:\s*1/);
+  assert.match(bridgeLocationBlock, /font-weight:\s*800/);
+  assert.match(bridgeLocationBlock, /font-style:\s*normal/);
+  assert.match(bridgeLocationBlock, /opacity:\s*1/);
   assert.match(forBlock, /font-weight:\s*800/);
   assert.match(forBlock, /font-style:\s*normal/);
   assert.match(prefixBlock, /font-weight:\s*500/);
@@ -1050,18 +1050,18 @@ test("Location (parent) and Context share quieter meta style vs Who lane, except
   assert.match(valueBlock, /font-style:\s*normal/);
   assert.match(stickySrc, /sticky-meta-prefix/);
   assert.match(stickySrc, /sticky-meta-value/);
-  assert.match(stickySrc, /isTriggerUi \? "sticky-trigger-location" : "sticky-parents"/);
-  assert.match(stickySrc, /isTriggerUi \? "sticky-parents" : "sticky-lane"/);
+  assert.match(stickySrc, /isPersonUi \? "sticky-bridge-location" : "sticky-parents"/);
+  assert.match(stickySrc, /isPersonUi \? "sticky-parents" : "sticky-lane"/);
   assert.match(stickySrc, /whoBelowLine \? d\.laneLabel : undefined/);
   assert.match(
     stickySrc,
-    /externalBelowLine[\s\S]*StickyFields fields=\{presentedFields\} label=\{TRIGGER_FIELD_GROUP_LABEL\.presented\}[\s\S]*StickyApiClientResponse/,
+    /externalBelowLine[\s\S]*StickyFields fields=\{presentedFields\} label=\{BRIDGE_FIELD_GROUP_LABEL\.presented\}[\s\S]*StickyApiClientResponse/,
   );
   assert.doesNotMatch(stickySrc, /sticky-presented-line/);
   assert.match(stickySrc, /sticky-fields__name/);
   assert.match(stickySrc, /sticky-fields__type/);
   assert.match(stickySrc, /sticky-fields__info/);
-  assert.match(stickySrc, /<summary>\{TRIGGER_FIELD_GROUP_LABEL\.collected\}<\/summary>/);
+  assert.match(stickySrc, /<summary>\{BRIDGE_FIELD_GROUP_LABEL\.collected\}<\/summary>/);
   assert.doesNotMatch(stickySrc, /API Client Response/);
   assert.match(stickySrc, /formatExternalLabel/);
   assert.match(
@@ -1078,31 +1078,31 @@ test("Location (parent) and Context share quieter meta style vs Who lane, except
     stickySrc,
     /contextInHeader \? <div className="sticky-parents">\{d\.laneLabel\}<\/div>/,
   );
-  // Automation Who sits in the header (no "Who:" prefix) with sticky-lane styling.
-  assert.match(stickySrc, /automationWhoLabel/);
+  // Reactive-bridge Who sits in the header (no "Who:" prefix) with sticky-lane styling.
+  assert.match(stickySrc, /reactiveWhoLabel/);
   assert.match(stickySrc, /replace\(\/\^Who:\\s\*\/i/);
   assert.match(
     stickySrc,
-    /automationWhoLabel \? <div className="sticky-lane">\{automationWhoLabel\}<\/div>/,
+    /reactiveWhoLabel \? <div className="sticky-lane">\{reactiveWhoLabel\}<\/div>/,
   );
 });
 
 test("external checkout uses External Web Page kind with no separate External badge signal in data", () => {
-  const checkout = apex.nodes.find((n) => n.id === "trg-paystack-checkout");
-  assert.ok(checkout?.type === "trigger" && checkout.external === true);
+  const checkout = apex.nodes.find((n) => n.id === "bridge-paystack-checkout");
+  assert.ok(checkout?.type === "bridge" && checkout.hostedExternally === true);
   assert.equal(
     formatUiCategoryLabel({
-      kind: "trigger",
+      kind: "bridge",
       name: checkout.name,
       external: true,
     }),
     "External Web Page",
   );
-  const payButton = apex.nodes.find((n) => n.id === "trg-license-checkout-modal");
-  assert.ok(payButton?.type === "trigger");
+  const payButton = apex.nodes.find((n) => n.id === "bridge-license-checkout-modal");
+  assert.ok(payButton?.type === "bridge");
   assert.equal(
     formatUiCategoryLabel({
-      kind: "trigger",
+      kind: "bridge",
       name: payButton.name,
       parents: payButton.parents,
     }),
@@ -1114,12 +1114,12 @@ test("external checkout uses External Web Page kind with no separate External ba
   );
 });
 
-test("trigger fields group as Data Presented, Data Collected, and Metadata", () => {
-  assert.equal(formatTriggerFieldGroupLabel("presented"), "Data Presented");
-  assert.equal(formatTriggerFieldGroupLabel("collected"), "Data Collected");
-  assert.equal(formatTriggerFieldGroupLabel("metadata"), "Metadata");
+test("bridge fields group as Data Presented, Data Collected, and Metadata", () => {
+  assert.equal(formatBridgeFieldGroupLabel("presented"), "Data Presented");
+  assert.equal(formatBridgeFieldGroupLabel("collected"), "Data Collected");
+  assert.equal(formatBridgeFieldGroupLabel("metadata"), "Metadata");
   assert.deepEqual(
-    groupTriggerFields([
+    groupBridgeFields([
       { name: "price_in_kobo", type: "integer", description: "Shown.", category: "presented" },
       { name: "email", type: "string", description: "Entered.", category: "collected" },
       { name: "user_id", type: "uuid", description: "Known.", category: "metadata" },
@@ -1127,18 +1127,18 @@ test("trigger fields group as Data Presented, Data Collected, and Metadata", () 
     ["Data Presented", "Data Collected", "Metadata"],
   );
   const stickySrc = readFileSync(join(here, "StickyNode.tsx"), "utf8");
-  assert.match(stickySrc, /kind === "trigger"/);
-  assert.match(stickySrc, /groupTriggerFields/);
+  assert.match(stickySrc, /personBridge/);
+  assert.match(stickySrc, /groupBridgeFields/);
 });
 
 test("formatKindLabel restores object names including Data Table", () => {
   assert.equal(formatKindLabel("dataTable"), "Data Table");
   assert.equal(formatKindLabel("event"), "Event");
   assert.equal(formatKindLabel("command"), "Command");
-  assert.equal(formatKindLabel("trigger"), "Trigger");
+  assert.equal(formatKindLabel("bridge"), "Bridge");
 });
 
-test("formatUiCategoryLabel maps UI stickies to singular trigger-lane categories", () => {
+test("formatUiCategoryLabel maps UI stickies to singular bridge-lane categories", () => {
   assert.equal(
     formatUiCategoryLabel({ kind: "screen", name: "License Purchase Page" }),
     "Web Page",
@@ -1149,7 +1149,7 @@ test("formatUiCategoryLabel maps UI stickies to singular trigger-lane categories
   );
   assert.equal(
     formatUiCategoryLabel({
-      kind: "trigger",
+      kind: "bridge",
       name: "License Checkout Modal",
       parents: ["License Purchase Page"],
     }),
@@ -1157,7 +1157,7 @@ test("formatUiCategoryLabel maps UI stickies to singular trigger-lane categories
   );
   assert.equal(
     formatUiCategoryLabel({
-      kind: "trigger",
+      kind: "bridge",
       name: "Paystack Checkout Page",
       external: true,
     }),
@@ -1165,7 +1165,7 @@ test("formatUiCategoryLabel maps UI stickies to singular trigger-lane categories
   );
   assert.equal(
     formatUiCategoryLabel({
-      kind: "trigger",
+      kind: "bridge",
       name: "Success Auto-Redirect URL",
       autoRedirect: true,
     }),
@@ -1176,8 +1176,8 @@ test("formatUiCategoryLabel maps UI stickies to singular trigger-lane categories
     "Web Page",
   );
   assert.equal(
-    formatUiCategoryLabel({ kind: "automation", name: "Paystack webhook" }),
-    "Automation",
+    formatUiCategoryLabel({ kind: "bridge", faces: "external", reactive: true, name: "Paystack webhook" }),
+    "External Bridge",
   );
   assert.equal(formatUiCategoryLabel({ kind: "event", name: "Paid" }), undefined);
   assert.equal(
@@ -1186,14 +1186,14 @@ test("formatUiCategoryLabel maps UI stickies to singular trigger-lane categories
   );
 });
 
-test("resolveUiKindIconKey maps each UI trigger/screen category to a distinct icon", () => {
+test("resolveUiKindIconKey maps each UI bridge/screen category to a distinct icon", () => {
   assert.equal(
-    resolveUiKindIconKey({ kind: "automation", name: "Paystack webhook" }),
-    "automation",
+    resolveUiKindIconKey({ kind: "bridge", faces: "external", reactive: true, name: "Paystack webhook" }),
+    "reactiveBridge",
   );
   assert.equal(
     resolveUiKindIconKey({
-      kind: "trigger",
+      kind: "bridge",
       name: "Paystack Checkout Page",
       external: true,
     }),
@@ -1201,7 +1201,7 @@ test("resolveUiKindIconKey maps each UI trigger/screen category to a distinct ic
   );
   assert.equal(
     resolveUiKindIconKey({
-      kind: "trigger",
+      kind: "bridge",
       name: "Success Auto-Redirect URL",
       autoRedirect: true,
     }),
@@ -1209,7 +1209,7 @@ test("resolveUiKindIconKey maps each UI trigger/screen category to a distinct ic
   );
   assert.equal(
     resolveUiKindIconKey({
-      kind: "trigger",
+      kind: "bridge",
       name: "Failure Auto-Redirect URL",
       autoRedirect: true,
     }),
@@ -1217,7 +1217,7 @@ test("resolveUiKindIconKey maps each UI trigger/screen category to a distinct ic
   );
   assert.equal(
     resolveUiKindIconKey({
-      kind: "trigger",
+      kind: "bridge",
       name: "License Checkout Modal",
       parents: ["License Purchase Page"],
     }),
@@ -1225,7 +1225,7 @@ test("resolveUiKindIconKey maps each UI trigger/screen category to a distinct ic
   );
   assert.equal(
     resolveUiKindIconKey({
-      kind: "trigger",
+      kind: "bridge",
       name: "Mobile · Pay",
       parents: ["Mobile billing"],
     }),
@@ -1240,7 +1240,7 @@ test("resolveUiKindIconKey maps each UI trigger/screen category to a distinct ic
     "mobileAppScreen",
   );
   assert.equal(resolveUiKindIconKey({ kind: "event", name: "Paid" }), null);
-  assert.equal(UI_KIND_LUCIDE_ICONS.automation, "Cog");
+  assert.equal(UI_KIND_LUCIDE_ICONS.reactiveBridge, "Cog");
   assert.equal(UI_KIND_LUCIDE_ICONS.externalWebPage, "Globe");
   assert.equal(UI_KIND_LUCIDE_ICONS.autoRedirect, "SquareArrowOutUpRight");
   assert.equal(UI_KIND_LUCIDE_ICONS.componentInWebPage, "MousePointer2");
@@ -1272,9 +1272,9 @@ test("timeline stickies carry Who:/For:/Context: lane labels on every item type"
     return streamIds.size === 1 ? [...streamIds][0] : undefined;
   };
 
-  const payTrigger = apex.nodes.find((n) => n.id === "trg-license-checkout-modal");
-  assert.ok(payTrigger && payTrigger.type === "trigger");
-  assert.match(String(laneFor(payTrigger.streamId)), /^Who: /);
+  const payBridge = apex.nodes.find((n) => n.id === "bridge-license-checkout-modal");
+  assert.ok(payBridge && payBridge.type === "bridge");
+  assert.match(String(laneFor(payBridge.streamId)), /^Who: /);
 
   const openCohortWindowsTable = apex.nodes.find((n) => n.id === "data-table-open-cohort-windows");
   assert.ok(openCohortWindowsTable && openCohortWindowsTable.type === "dataTable");
@@ -1301,8 +1301,8 @@ test("timeline stickies carry Who:/For:/Context: lane labels on every item type"
   const initiatedLicensePurchases = apex.nodes.find(
     (n) => n.id === "data-table-initiated-license-purchases",
   );
-  const subCharge = apex.nodes.find((n) => n.id === "auto-subscription-charge");
-  assert.ok(initiatedLicensePurchases?.type === "dataTable" && subCharge?.type === "automation");
+  const subCharge = apex.nodes.find((n) => n.id === "bridge-subscription-charge");
+  assert.ok(initiatedLicensePurchases?.type === "dataTable" && subCharge?.type === "bridge");
   assert.equal(
     dataTableWhoStreamId(apex, initiatedLicensePurchases.id),
     subCharge.streamId,
@@ -1314,10 +1314,10 @@ test("timeline stickies carry Who:/For:/Context: lane labels on every item type"
   assert.equal(
     formatDataTableLaneLabel(apex, initiatedLicensePurchases.id),
     "For: Paystack Payment Initiator",
-    "Initiated License Purchases Context is the automation that consumes it",
+    "Initiated License Purchases Context is the bridge that consumes it",
   );
   assert.equal(laneFor(subCharge.streamId), "Who: Authenticated Learner");
-  assert.equal(automationActorLabel(subCharge.id, laneFor(subCharge.streamId)), undefined);
+  assert.equal(reactiveBridgeActorLabel(subCharge.id, laneFor(subCharge.streamId)), undefined);
 
   const chargeEvt = apex.nodes.find((n) => n.id === "evt-single-charge-initiated");
   assert.ok(chargeEvt && chargeEvt.type === "event");

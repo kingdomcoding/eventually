@@ -19,7 +19,7 @@ import {
 } from "./layoutMetrics.js";
 
 const TIMELINE_EVENTS_ROW_ID = "__timeline_events__";
-export const TIMELINE_TRIGGERS_ROW_ID = "__timeline_triggers__";
+export const TIMELINE_BRIDGES_ROW_ID = "__timeline_bridges__";
 
 const BAND_ORDER = ["ui", "commandView", "events"] as const;
 
@@ -44,8 +44,8 @@ function buildTimelineStreamRows(doc: BlueprintDocument): StreamRow[] {
 
     if (band === "ui") {
       rows.push({
-        id: TIMELINE_TRIGGERS_ROW_ID,
-        name: "Triggers",
+        id: TIMELINE_BRIDGES_ROW_ID,
+        name: "Bridges",
         band: "ui",
         order: 0,
         y,
@@ -94,14 +94,14 @@ function commandIssuedFromScreen(
   screen: BlueprintNode & { type: "screen" },
 ): string | undefined {
   for (const n of doc.nodes) {
-    if (n.type !== "trigger" || !n.parents?.includes(screen.name)) continue;
+    if (n.type !== "bridge" || !n.parents?.includes(screen.name)) continue;
     const issue = doc.edges.find((e) => e.rel === "issues" && e.from === n.id);
     if (issue) return issue.to;
   }
   return doc.edges.find((e) => e.rel === "issues" && e.from === screen.id)?.to;
 }
 
-/** Tables that feed a trigger issuing this command — sit immediately before it (e.g. Open Cohort Windows → Available License Cards). */
+/** Tables that feed a bridge issuing this command — sit immediately before it (e.g. Open Cohort Windows → Available License Cards). */
 function catalogViewsBeforeCommand(
   doc: BlueprintDocument,
   commandId: string,
@@ -109,15 +109,15 @@ function catalogViewsBeforeCommand(
   const out: Array<BlueprintNode & { type: "dataTable" }> = [];
   for (const view of doc.nodes) {
     if (view.type !== "dataTable") continue;
-    const feedsTrigger = doc.edges.some((e) => {
+    const feedsBridge = doc.edges.some((e) => {
       if (e.rel !== "rendersOn" || e.from !== view.id) return false;
       const target = doc.nodes.find((n) => n.id === e.to);
-      if (target?.type !== "trigger") return false;
+      if (target?.type !== "bridge") return false;
       return doc.edges.some(
         (issue) => issue.rel === "issues" && issue.from === target.id && issue.to === commandId,
       );
     });
-    if (feedsTrigger) out.push(view);
+    if (feedsBridge) out.push(view);
   }
   return out;
 }
@@ -154,7 +154,7 @@ function storyIndexForCatalogView(
     if (edge.rel !== "rendersOn" || edge.from !== view.id) continue;
     const target = doc.nodes.find((n) => n.id === edge.to);
     let cmdId: string | undefined;
-    if (target?.type === "trigger") {
+    if (target?.type === "bridge") {
       cmdId = doc.edges.find((e) => e.rel === "issues" && e.from === target.id)?.to;
     } else if (target?.type === "screen") {
       cmdId = commandIssuedFromScreen(doc, target);
@@ -274,7 +274,7 @@ function maxScreensPerStoryIndex(
 ): Map<number, number> {
   const countAtSi = new Map<number, number>();
   for (const n of doc.nodes) {
-    if (n.type !== "screen" && n.type !== "automation" && n.type !== "trigger") continue;
+    if (n.type !== "screen" && n.type !== "bridge") continue;
     const si = screenStoryIndex(doc, n, events);
     countAtSi.set(si, (countAtSi.get(si) ?? 0) + 1);
   }
@@ -308,13 +308,13 @@ export function computeTimelineLayout(doc: BlueprintDocument): LayoutResult {
     // UI-fed tables sit before their command; don't also fan them after a fedBy event.
     if (precedingViewIds.has(view.id)) continue;
     const anchor = anchorEventForDataTable(doc, view, events);
-    // A table fed only by a parked event sits with the other tables of its automation.
+    // A table fed only by a parked event sits with the other tables of its bridge.
     const key = !anchor || parkedEventIds.has(anchor.id) ? "orphan" : anchor.id;
     if (!viewsByAnchor.has(key)) viewsByAnchor.set(key, []);
     viewsByAnchor.get(key)!.push(view);
   }
 
-  // A table with no feeding event still sits beside a table that feeds the same automation.
+  // A table with no feeding event still sits beside a table that feeds the same bridge.
   const anchorOf = new Map<string, string>();
   for (const [key, list] of viewsByAnchor) {
     if (key === "orphan") continue;
@@ -370,7 +370,7 @@ export function computeTimelineLayout(doc: BlueprintDocument): LayoutResult {
 
   const screenSlot = new Map<string, number>();
 
-  const screensRowY = yByStream.get(TIMELINE_TRIGGERS_ROW_ID) ?? yUi;
+  const screensRowY = yByStream.get(TIMELINE_BRIDGES_ROW_ID) ?? yUi;
 
   function placeScreen(id: string, baseX: number, storyIndex: number) {
     const key = `${storyIndex}|${Math.round(baseX)}`;
@@ -440,7 +440,7 @@ export function computeTimelineLayout(doc: BlueprintDocument): LayoutResult {
       positions.set(n.id, n.layout);
       continue;
     }
-    if (n.type === "screen" || n.type === "automation" || n.type === "trigger") {
+    if (n.type === "screen" || n.type === "bridge") {
       const issue = doc.edges.find((e) => e.rel === "issues" && e.from === n.id);
       if (issue) {
         const cmdPos = positions.get(issue.to);

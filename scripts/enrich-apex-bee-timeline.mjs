@@ -298,7 +298,7 @@ const SCREENS = [
 /** Processors (gear). Same lanes as the user category they serve. */
 const AUTOMATIONS = [
   {
-    id: "auto-device-cap",
+    id: "bridge-device-cap",
     name: "Device cap",
     lane: "lane-visitor",
     slice: "slice-auth",
@@ -306,7 +306,7 @@ const AUTOMATIONS = [
     notes: "Accounts.register_device revokes the oldest device past the cap",
   },
   {
-    id: "auto-subscription-charge",
+    id: "bridge-subscription-charge",
     name: "Paystack Payment Initiator",
     lane: "lane-authenticated-learner",
     slice: "slice-billing",
@@ -319,7 +319,7 @@ const AUTOMATIONS = [
       "Watches Initiated License Purchases, Registered Emails, and Cohort Window Prices, and issues Initiate Single Charge to start Paystack checkout",
   },
   {
-    id: "auto-paystack-webhook",
+    id: "bridge-paystack-webhook",
     name: "Paystack webhook",
     lane: "lane-subscriber",
     slice: "slice-billing",
@@ -327,7 +327,7 @@ const AUTOMATIONS = [
     notes: "POST /webhooks/paystack — translation into billing commands",
   },
   {
-    id: "auto-monnify-webhook",
+    id: "bridge-monnify-webhook",
     name: "Monnify webhook",
     lane: "lane-subscriber",
     slice: "slice-billing",
@@ -335,7 +335,7 @@ const AUTOMATIONS = [
     notes: "POST /webhooks/monnify",
   },
   {
-    id: "auto-billing-reconcile",
+    id: "bridge-billing-reconcile",
     name: "Billing reconcile",
     lane: "lane-subscriber",
     slice: "slice-billing",
@@ -343,7 +343,7 @@ const AUTOMATIONS = [
     notes: "Billing.reconcile_reference on return URL",
   },
   {
-    id: "auto-billing-poll",
+    id: "bridge-billing-poll",
     name: "Billing poll",
     lane: "lane-subscriber",
     slice: "slice-billing",
@@ -351,7 +351,7 @@ const AUTOMATIONS = [
     notes: "Billing.Poller every 24h — poll_all, Monnify renewals",
   },
   {
-    id: "auto-ops-migration",
+    id: "bridge-ops-migration",
     name: "Ops migration",
     lane: "lane-product-admin",
     slice: "slice-ops",
@@ -492,7 +492,7 @@ const DATA_TABLES = [
     name: "Open Cohort Windows",
     slice: "slice-available-license-cards",
     fedBy: ["evt-cohort-window-opened"],
-    rendersOn: ["trg-available-license-cards", "trg-license-checkout-modal"],
+    rendersOn: ["bridge-available-license-cards", "bridge-license-checkout-modal"],
     fields: [
       {
         name: "cohort_window_id",
@@ -531,7 +531,7 @@ const DATA_TABLES = [
     name: "Open Windows",
     slice: "slice-billing",
     fedBy: ["evt-cohort-window-opened"],
-    rendersOn: ["trg-open-window-list"],
+    rendersOn: ["bridge-open-window-list"],
     fields: [
       {
         name: "cohort_window_id",
@@ -669,33 +669,33 @@ const ISSUES = [
   ["scr-mobile-auth", "cmd-start-trial"],
   ["scr-settings-devices", "cmd-revoke-device"],
   ["scr-mobile-settings", "cmd-revoke-device"],
-  ["auto-device-cap", "cmd-revoke-device"],
+  ["bridge-device-cap", "cmd-revoke-device"],
   ["scr-subscription", "cmd-initiate-payment"],
   ["scr-subscription", "cmd-cancel-subscription"],
-  ["trg-license-checkout-modal", "cmd-initiate-license-purchase"],
-  ["trg-window-opening-form", "cmd-open-cohort-window"],
-  ["auto-subscription-charge", "cmd-initiate-single-charge"],
-  ["trg-auto-redirect-success", "cmd-record-customer-redirect-success"],
-  ["trg-auto-redirect-failure", "cmd-record-customer-redirect-failure"],
+  ["bridge-license-checkout-modal", "cmd-initiate-license-purchase"],
+  ["bridge-window-opening-form", "cmd-open-cohort-window"],
+  ["bridge-subscription-charge", "cmd-initiate-single-charge"],
+  ["bridge-auto-redirect-success", "cmd-record-customer-redirect-success"],
+  ["bridge-auto-redirect-failure", "cmd-record-customer-redirect-failure"],
   ["scr-mobile-billing", "cmd-initiate-payment"],
   ["scr-mobile-billing", "cmd-cancel-subscription"],
   ["scr-mobile-billing", "cmd-activate-subscription"],
   ["scr-pay-return", "cmd-activate-subscription"],
-  ["auto-paystack-webhook", "cmd-confirm-payment"],
-  ["auto-paystack-webhook", "cmd-import-payment"],
-  ["auto-paystack-webhook", "cmd-activate-subscription"],
-  ["auto-paystack-webhook", "cmd-update-subscription"],
-  ["auto-paystack-webhook", "cmd-cancel-subscription"],
-  ["auto-monnify-webhook", "cmd-confirm-payment"],
-  ["auto-monnify-webhook", "cmd-import-payment"],
-  ["auto-monnify-webhook", "cmd-activate-subscription"],
-  ["auto-monnify-webhook", "cmd-update-subscription"],
-  ["auto-monnify-webhook", "cmd-cancel-subscription"],
-  ["auto-billing-reconcile", "cmd-confirm-payment"],
-  ["auto-billing-reconcile", "cmd-import-payment"],
-  ["auto-billing-reconcile", "cmd-activate-subscription"],
-  ["auto-billing-poll", "cmd-initiate-payment"],
-  ["auto-billing-poll", "cmd-update-subscription"],
+  ["bridge-paystack-webhook", "cmd-confirm-payment"],
+  ["bridge-paystack-webhook", "cmd-import-payment"],
+  ["bridge-paystack-webhook", "cmd-activate-subscription"],
+  ["bridge-paystack-webhook", "cmd-update-subscription"],
+  ["bridge-paystack-webhook", "cmd-cancel-subscription"],
+  ["bridge-monnify-webhook", "cmd-confirm-payment"],
+  ["bridge-monnify-webhook", "cmd-import-payment"],
+  ["bridge-monnify-webhook", "cmd-activate-subscription"],
+  ["bridge-monnify-webhook", "cmd-update-subscription"],
+  ["bridge-monnify-webhook", "cmd-cancel-subscription"],
+  ["bridge-billing-reconcile", "cmd-confirm-payment"],
+  ["bridge-billing-reconcile", "cmd-import-payment"],
+  ["bridge-billing-reconcile", "cmd-activate-subscription"],
+  ["bridge-billing-poll", "cmd-initiate-payment"],
+  ["bridge-billing-poll", "cmd-update-subscription"],
   ["scr-sys-grant-manual", "cmd-record-manual-payment"],
   ["scr-sys-grant-manual", "cmd-activate-subscription"],
   ["scr-sys-grant-manual", "cmd-update-subscription"],
@@ -718,12 +718,12 @@ const ISSUES = [
   ["scr-mobile-study-groups", "cmd-open-joint-exam"],
   ["scr-mobile-study-groups", "cmd-close-joint-exam"],
   ["scr-settings-admin", "cmd-resolve-flag"],
-  ["auto-ops-migration", "cmd-import-device"],
-  ["auto-ops-migration", "cmd-import-entitlement"],
-  ["auto-ops-migration", "cmd-import-payment"],
-  ["auto-ops-migration", "cmd-import-flag"],
-  ["auto-ops-migration", "cmd-create-group"],
-  ["auto-ops-migration", "cmd-update-group-settings"],
+  ["bridge-ops-migration", "cmd-import-device"],
+  ["bridge-ops-migration", "cmd-import-entitlement"],
+  ["bridge-ops-migration", "cmd-import-payment"],
+  ["bridge-ops-migration", "cmd-import-flag"],
+  ["bridge-ops-migration", "cmd-create-group"],
+  ["bridge-ops-migration", "cmd-update-group-settings"],
 ];
 
 const SINGLE_CHARGE_TRANSACTION_ID_FIELD = {
@@ -1000,10 +1000,12 @@ for (const [evtId, meta] of Object.entries(COMMAND_FOR_EVENT)) {
 }
 const commands = [...commandsById.values()];
 
-const triggers = [
+/** Bridges facing a person. */
+const personBridges = [
   {
-    type: "trigger",
-    id: "trg-window-opening-form",
+    type: "bridge",
+    faces: "person",
+    id: "bridge-window-opening-form",
     name: "Window Opening Form",
     streamId: "lane-product-admin",
     contextId: "slice-billing",
@@ -1031,8 +1033,9 @@ const triggers = [
     ],
   },
   {
-    type: "trigger",
-    id: "trg-open-window-list",
+    type: "bridge",
+    faces: "person",
+    id: "bridge-open-window-list",
     name: "Open Window List",
     streamId: "lane-product-admin",
     contextId: "slice-billing",
@@ -1040,8 +1043,9 @@ const triggers = [
     parents: ["Cohort Window Page"],
   },
   {
-    type: "trigger",
-    id: "trg-license-checkout-modal",
+    type: "bridge",
+    faces: "person",
+    id: "bridge-license-checkout-modal",
     name: "License Checkout Modal",
     streamId: "lane-authenticated-learner",
     contextId: "slice-billing",
@@ -1083,8 +1087,9 @@ const triggers = [
     ],
   },
   {
-    type: "trigger",
-    id: "trg-available-license-cards",
+    type: "bridge",
+    faces: "person",
+    id: "bridge-available-license-cards",
     name: "Available License Cards",
     streamId: "lane-authenticated-learner",
     contextId: "slice-available-license-cards",
@@ -1106,19 +1111,21 @@ const triggers = [
     ],
   },
   {
-    type: "trigger",
-    id: "trg-paystack-checkout",
+    type: "bridge",
+    faces: "person",
+    id: "bridge-paystack-checkout",
     name: "Paystack Checkout Page",
     streamId: "lane-authenticated-learner",
     contextId: "slice-paystack-checkout",
     actor: "Authenticated Learner",
-    external: true,
+    hostedExternally: true,
     notes:
       "EXTERNAL — Hosted Paystack checkout outside the product. Customer pays here, then hits a success or failure auto-redirect URL.",
   },
   {
-    type: "trigger",
-    id: "trg-auto-redirect-success",
+    type: "bridge",
+    faces: "person",
+    id: "bridge-auto-redirect-success",
     name: "Success Auto-Redirect URL",
     streamId: "lane-authenticated-learner",
     contextId: "slice-paystack-checkout",
@@ -1128,8 +1135,9 @@ const triggers = [
       "Paystack success return URL. Issues Record Customer Redirect From Checkout Page To Success URL, then redirects to the Transaction Status Page.",
   },
   {
-    type: "trigger",
-    id: "trg-auto-redirect-failure",
+    type: "bridge",
+    faces: "person",
+    id: "bridge-auto-redirect-failure",
     name: "Failure Auto-Redirect URL",
     streamId: "lane-authenticated-learner",
     contextId: "slice-paystack-checkout",
@@ -1140,17 +1148,20 @@ const triggers = [
   },
 ];
 
-const automations = AUTOMATIONS.map((a) => ({
-  type: "automation",
+/** Bridges that react to events. Facing outside systems (calls, webhooks) or inside the system. */
+const INTERNAL_BRIDGE_IDS = new Set(["bridge-device-cap", "bridge-billing-reconcile", "bridge-billing-poll", "bridge-ops-migration"]);
+const reactiveBridges = AUTOMATIONS.map((a) => ({
+  type: "bridge",
+  faces: INTERNAL_BRIDGE_IDS.has(a.id) ? "internal" : "external",
   id: a.id,
   name: a.name,
   streamId: a.lane,
   contextId: a.slice,
   observes: a.observes,
   notes: a.notes,
-  ...(a.id === "auto-subscription-charge"
+  ...(a.id === "bridge-subscription-charge"
     ? {
-        external: "Paystack's Initiate Payment API Endpoint",
+        externalName: "Paystack's Initiate Payment API Endpoint",
         fields: PAYSTACK_INITIALIZE_PRESENTED,
         apiClientResponse: INITIATE_SINGLE_CHARGE_API,
       }
@@ -1214,51 +1225,51 @@ for (const v of DATA_TABLES) {
 }
 
 emEdges.push({
-  id: "em-redirect-scr-payment-page-trg-paystack-checkout",
+  id: "em-redirect-scr-payment-page-bridge-paystack-checkout",
   from: "scr-payment-page",
-  to: "trg-paystack-checkout",
+  to: "bridge-paystack-checkout",
   rel: "redirectsTo",
 });
 emEdges.push({
-  id: "em-redirect-trg-paystack-checkout-trg-auto-redirect-success",
-  from: "trg-paystack-checkout",
-  to: "trg-auto-redirect-success",
+  id: "em-redirect-bridge-paystack-checkout-bridge-auto-redirect-success",
+  from: "bridge-paystack-checkout",
+  to: "bridge-auto-redirect-success",
   rel: "redirectsTo",
 });
 emEdges.push({
-  id: "em-redirect-trg-paystack-checkout-trg-auto-redirect-failure",
-  from: "trg-paystack-checkout",
-  to: "trg-auto-redirect-failure",
+  id: "em-redirect-bridge-paystack-checkout-bridge-auto-redirect-failure",
+  from: "bridge-paystack-checkout",
+  to: "bridge-auto-redirect-failure",
   rel: "redirectsTo",
 });
 emEdges.push({
-  id: "em-redirect-trg-auto-redirect-success-scr-transaction-status",
-  from: "trg-auto-redirect-success",
+  id: "em-redirect-bridge-auto-redirect-success-scr-transaction-status",
+  from: "bridge-auto-redirect-success",
   to: "scr-transaction-status",
   rel: "redirectsTo",
 });
 emEdges.push({
-  id: "em-redirect-trg-auto-redirect-failure-scr-transaction-status",
-  from: "trg-auto-redirect-failure",
+  id: "em-redirect-bridge-auto-redirect-failure-scr-transaction-status",
+  from: "bridge-auto-redirect-failure",
   to: "scr-transaction-status",
   rel: "redirectsTo",
 });
 emEdges.push({
   id: "em-observe-data-table-initiated-license-purchases-auto-subscription-charge",
   from: "data-table-initiated-license-purchases",
-  to: "auto-subscription-charge",
+  to: "bridge-subscription-charge",
   rel: "observes",
 });
 emEdges.push({
   id: "em-observe-data-table-registered-emails-auto-subscription-charge",
   from: "data-table-registered-emails",
-  to: "auto-subscription-charge",
+  to: "bridge-subscription-charge",
   rel: "observes",
 });
 emEdges.push({
   id: "em-observe-data-table-cohort-window-prices-auto-subscription-charge",
   from: "data-table-cohort-window-prices",
-  to: "auto-subscription-charge",
+  to: "bridge-subscription-charge",
   rel: "observes",
 });
 
@@ -1267,10 +1278,10 @@ const streamEdges = doc.edges.filter((e) => e.rel === "ordersBefore" || e.rel ==
 doc.meta.modelVersion = 10;
 doc.meta.name = "Apex Bee — EventStore streams + timeline stack";
 doc.streams = [...EXTRA_STREAMS, ...doc.streams.filter((s) => s.band === "events")];
-doc.nodes = [...events, ...commands, ...dataTables, ...screens, ...triggers, ...automations];
+doc.nodes = [...events, ...commands, ...dataTables, ...screens, ...personBridges, ...reactiveBridges];
 doc.edges = [...streamEdges, ...emEdges];
 
 writeFileSync(path, `${JSON.stringify(doc, null, 2)}\n`);
 console.log(
-  `Updated ${path}: ${commands.length} commands, ${dataTables.length} data tables, ${screens.length} screens, ${automations.length} automations, ${emEdges.length} EM edges`,
+  `Updated ${path}: ${commands.length} commands, ${dataTables.length} data tables, ${screens.length} screens, ${personBridges.length + reactiveBridges.length} bridges, ${emEdges.length} EM edges`,
 );

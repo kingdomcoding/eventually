@@ -37,7 +37,7 @@ export function computeDesignLayout(doc: BlueprintDocument): LayoutResult {
   const positions = new Map<string, NodePosition>();
 
   const screens = doc.nodes
-    .filter((n) => n.type === "screen" || n.type === "automation" || n.type === "trigger")
+    .filter((n) => n.type === "screen" || n.type === "bridge")
     .sort((a, b) => {
       const laneA = lanes.find((l) => l.id === a.streamId)?.order ?? 0;
       const laneB = lanes.find((l) => l.id === b.streamId)?.order ?? 0;

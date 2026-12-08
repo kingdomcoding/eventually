@@ -11,7 +11,7 @@ export const BAND_LABEL_DESIGN_UI = "Design";
 
 export const BAND_LABEL_TIMELINE: Record<StreamBand, string> = {
   ...BAND_LABEL,
-  ui: "Triggers",
+  ui: "Bridges",
   events: "Events",
 };
 

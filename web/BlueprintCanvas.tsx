@@ -1,3 +1,4 @@
+import { isReactiveBridge } from "../src/bridges.js";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import {
   Background,
@@ -46,7 +47,7 @@ import { nextDiagramMode } from "./diagramMode";
 import { streamViewportLooksStale } from "./streamStoryCamera";
 import { BAND_LABEL_DESIGN_UI } from "./streamLabels";
 import {
-  automationActorLabel,
+  reactiveBridgeActorLabel,
   formatDataTableLaneLabel,
   formatLaneLabel,
 } from "./laneLabel";
@@ -178,9 +179,11 @@ function formatFocusLabel(doc: ReturnType<typeof BlueprintDocumentSchema.parse>,
   const kind = formatStickyKindLabel({
     kind: node.type,
     name: node.name,
-    external: node.type === "trigger" ? Boolean(node.external) : undefined,
-    autoRedirect: node.type === "trigger" ? Boolean(node.autoRedirect) : undefined,
-    parents: node.type === "trigger" ? node.parents : undefined,
+    faces: node.type === "bridge" ? node.faces : undefined,
+    reactive: node.type === "bridge" ? isReactiveBridge(node) : undefined,
+    external: node.type === "bridge" ? Boolean(node.hostedExternally) : undefined,
+    autoRedirect: node.type === "bridge" ? Boolean(node.autoRedirect) : undefined,
+    parents: node.type === "bridge" ? node.parents : undefined,
   });
   return `${kind} — ${node.name}`;
 }
@@ -585,14 +588,14 @@ export function BlueprintCanvas() {
         let laneLabel: string | undefined;
         let contextLabel: string | undefined;
         if (diagramMode === "timeline") {
-          if (n.type === "event" || n.type === "trigger" || n.type === "screen") {
+          if (n.type === "event" || n.type === "screen" || (n.type === "bridge" && !isReactiveBridge(n))) {
             laneLabel = laneForStream(n.streamId);
           } else if (n.type === "command") {
             laneLabel = laneForStream(commandStreamId(n.id) ?? n.streamId);
           } else if (n.type === "dataTable") {
             contextLabel = formatDataTableLaneLabel(doc, n.id);
-          } else if (n.type === "automation") {
-            laneLabel = automationActorLabel(n.id, laneForStream(n.streamId));
+          } else if (n.type === "bridge") {
+            laneLabel = reactiveBridgeActorLabel(n.id, laneForStream(n.streamId));
           }
         } else if (n.type === "command" && n.rejections.length) {
           subtitle = `${n.rejections.length} rejection(s)`;
@@ -634,9 +637,8 @@ export function BlueprintCanvas() {
             fields:
               diagramMode === "timeline" &&
               (n.type === "event" ||
-                n.type === "trigger" ||
-                n.type === "command" ||
-                n.type === "automation") &&
+                n.type === "bridge" ||
+                n.type === "command") &&
               "fields" in n &&
               n.fields?.length
                 ? n.fields
@@ -660,23 +662,25 @@ export function BlueprintCanvas() {
                   : undefined,
             apiClientResponse:
               diagramMode === "timeline" &&
-              (n.type === "command" || n.type === "automation") &&
+              (n.type === "command" || n.type === "bridge") &&
               n.apiClientResponse?.length
                 ? n.apiClientResponse
                 : undefined,
             externalName:
-              diagramMode === "timeline" && n.type === "automation" && n.external
-                ? n.external
+              diagramMode === "timeline" && n.type === "bridge" && n.externalName
+                ? n.externalName
                 : undefined,
             onMeasuredSize,
             isFocusAnchor,
             alsoInStories: alsoInStories.length ? alsoInStories : undefined,
             pill: statusPill(n) ?? undefined,
             selected,
-            external: n.type === "trigger" && Boolean(n.external),
-            autoRedirect: n.type === "trigger" && Boolean(n.autoRedirect),
+            faces: n.type === "bridge" ? n.faces : undefined,
+            reactive: n.type === "bridge" ? isReactiveBridge(n) : undefined,
+            external: n.type === "bridge" && Boolean(n.hostedExternally),
+            autoRedirect: n.type === "bridge" && Boolean(n.autoRedirect),
             parents:
-              n.type === "trigger" && n.parents?.length ? n.parents : undefined,
+              n.type === "bridge" && n.parents?.length ? n.parents : undefined,
           } satisfies StickyData,
         };
       });
@@ -859,7 +863,7 @@ export function BlueprintCanvas() {
                 <i style={{ background: "#c5d4e8" }} /> Auto-Redirect URL
               </span>
               <span>
-                <i style={{ background: "#c5d4e8" }} /> Automation
+                <i style={{ background: "#c5d4e8" }} /> Internal / External Bridge
               </span>
             </div>
           ) : null}
@@ -944,7 +948,7 @@ export function BlueprintCanvas() {
                 if (k === "command") return "#4a8fd4";
                 if (k === "dataTable") return "#5cb85c";
                 if (k === "screen") return "#eceff4";
-                if (k === "trigger" || k === "automation") return "#c5d4e8";
+                if (k === "bridge") return "#c5d4e8";
                 return "#243044";
               }}
               maskColor="rgba(15, 20, 25, 0.88)"
