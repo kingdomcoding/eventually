@@ -49,14 +49,24 @@ body,
   flex-shrink: 0;
 }
 
+.app-header > div:first-child {
+  min-width: 0;
+  flex-shrink: 0;
+  max-width: 55%;
+}
+
 .app-header h1 {
   margin: 0;
+  white-space: nowrap;
   font-size: 1rem;
   font-weight: 600;
   letter-spacing: 0.02em;
 }
 
 .app-header .meta {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
   font-size: 0.8rem;
   color: #8fa3bc;
 }
@@ -179,13 +189,16 @@ body,
 }
 
 .legend {
+  margin: 0;
+  flex: 0 0 auto;
   display: flex;
   align-items: center;
   gap: 1rem 1.25rem;
   flex-wrap: wrap;
-  padding: 0.45rem 0.75rem;
-  border: 1px solid #2a3a50;
-  border-radius: 8px;
+  padding: 0.45rem 1.25rem;
+  border: 0;
+  border-bottom: 1px solid #243044;
+  border-radius: 0;
   background: #151d28;
   font-size: 0.88rem;
   font-weight: 500;
@@ -1136,4 +1149,8 @@ body,
   font-weight: 500;
   opacity: 0.7;
   letter-spacing: 0.02em;
+}
+
+.app-top {
+  min-width: 0;
 }

@@ -137,14 +137,14 @@ function BoardControls({
           aria-pressed={diagramMode === "timeline"}
           onClick={() => onSetDiagramMode("timeline")}
         >
-          Timeline
+          Stories
         </button>
       </div>
       <div className="view-mode-hint">
         {diagramMode === "design"
           ? "User categories and screens · M or double-click canvas → Streams"
           : diagramMode === "stream"
-            ? "Click an event or a stream to mark it · Timeline shows that slice · M or double-click → Timeline"
+            ? "Click an event or a stream to mark it · Stories shows that slice · M or double-click → Stories"
             : "One story spine · From and To dim events outside the range · M or double-click → Design"}
       </div>
     </div>
@@ -814,12 +814,12 @@ export function BlueprintCanvas() {
       ? "Design — screens by user category (double-click canvas to cycle views)"
       : diagramMode === "timeline"
         ? focusAnchorId
-          ? `Timeline · focus — ${formatFocusLabel(doc, focusAnchorId)}`
+          ? `Stories · focus — ${formatFocusLabel(doc, focusAnchorId)}`
           : openEventIds.size > 0
-            ? `Timeline · ${openEventIds.size} open slice(s)`
+            ? `Stories · ${openEventIds.size} open slice(s)`
             : activeStory
-              ? `Timeline · story — ${activeStory.name}`
-              : "Timeline — whole model on one spine (pick a story to focus)"
+              ? `Stories · ${activeStory.name}`
+              : "Stories — whole model on one spine (pick a story to focus)"
         : openEventIds.size > 0
           ? `Streams · ${openEventIds.size} selected`
           : "Streams — click an event or a stream to inspect it";
@@ -845,12 +845,16 @@ export function BlueprintCanvas() {
 
   return (
     <>
-      <header className="app-header">
-        <div>
-          <h1>{index.meta.name}</h1>
-          <div className="meta">{metaLine}</div>
-        </div>
-        <div className="app-header-end">
+      <div className="app-top">
+        <header className="app-header">
+          <div>
+            <h1>{index.meta.name}</h1>
+            <div className="meta">{metaLine}</div>
+          </div>
+          <div className="app-header-end">
+            <BoardControls diagramMode={diagramMode} onSetDiagramMode={beginDiagramModeChange} />
+          </div>
+        </header>
           {showLegend ? (
             <div className="legend" role="group" aria-label="Node type key">
               <span className="legend__title">Key</span>
@@ -871,9 +875,7 @@ export function BlueprintCanvas() {
               </span>
             </div>
           ) : null}
-          <BoardControls diagramMode={diagramMode} onSetDiagramMode={beginDiagramModeChange} />
-        </div>
-      </header>
+      </div>
       <div className="app-body">
         {diagramMode === "timeline" ? (
           <StoryBar
