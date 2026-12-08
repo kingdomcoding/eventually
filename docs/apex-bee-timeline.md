@@ -6,7 +6,8 @@
 
 | Band | Streams | Contents |
 |------|-----------|----------|
-| **ui** | Web, Mobile app, Ops & system | LiveView routes and mobile API surfaces |
+| **external** (row **Outside Entities**) | One lane | A user or external system for each outward-facing bridge |
+| **ui** (row **Bridges**) | Web, Mobile app, Ops & system | LiveView routes, mobile API surfaces, and the bridges on them |
 | **commandView** | Commands | Ash command resources (`RegisterDevice`, `SubmitExam`, …) |
 | **events** | Eight EventStore streams (unchanged) | `*V1` context events |
 

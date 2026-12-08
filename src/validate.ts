@@ -76,6 +76,18 @@ export function validateBlueprint(doc: BlueprintDocument): ValidationIssue[] {
         });
       }
     }
+    if (e.rel === "exchangesWith" && from?.type === "bridge") {
+      const have = new Set((from.fields ?? []).map((f) => f.name));
+      for (const name of [...(e.presents ?? []), ...(e.collects ?? [])]) {
+        if (!have.has(name)) {
+          issues.push({
+            code: "exchange_unknown_field",
+            message: `Bridge "${from.name}" exchanges "${name}" but has no such field`,
+            edgeId: e.id,
+          });
+        }
+      }
+    }
     if (
       (e.rel === "ordersBefore" || e.rel === "loopsBack") &&
       from?.type === "event" &&

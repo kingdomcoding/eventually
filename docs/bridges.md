@@ -6,8 +6,8 @@ thing seen from two sides.
 
 A bridge does up to three things:
 
-1. **Presents** information the system holds to the far side (Data Presented).
-2. **Collects** information from the far side (Data Collected).
+1. **Presents** information the system holds to the far side.
+2. **Collects** information from the far side.
 3. **Issues a command** in the system (an `issues` edge).
 
 ## Faces
@@ -25,8 +25,8 @@ A bridge does up to three things:
 A bridge is **reactive** when it watches a view (`observes` is not empty) or faces `internal`. A reactive
 bridge acts when events happen (the old automation). Any other bridge waits for the far side to act (the
 old trigger). The card layout and focus behavior follow this: reactive bridges have a dashed border, show
-their Who in the header, and show `External:` (from `externalName`) under the divider; waiting bridges show
-Location and their data presented / collected / metadata groups. See `isReactiveBridge` in `src/bridges.ts`.
+a `Context:` line (the actor) in the header, plus a second `Context:` line from `externalName` for the outside system called;
+waiting bridges show a `Context: <who>` line in the header. Every bridge shows `Location:` under the name. Both group their fields by source. See `isReactiveBridge` in `src/bridges.ts`.
 
 ## Fields
 
@@ -35,16 +35,55 @@ Location and their data presented / collected / metadata groups. See `isReactive
 | `faces` | person, external or internal (required) |
 | `actor` | the person on the far side (person bridges) |
 | `observes` | data tables watched (reactive) |
-| `externalName` | outside system called, shown as `External:` |
+| `externalName` | outside system called, shown as a `Context:` line |
 | `hostedExternally` | the page lives outside the product (kind label External Web Page) |
 | `autoRedirect` | return URL such as Paystack success or failure (kind label Auto-Redirect URL) |
 | `parents` | page names this control sits on |
-| `fields` | grouped by `category`: presented, collected, metadata |
+| `fields` | everything the bridge has, each with a `source` (below). Which ones cross is on its links |
+
+## Where a field's value comes from
+
+Every bridge field has a `source`, and a bridge card groups its fields by it. On the outside card, fields that
+cross also carry a small source tag:
+
+| source | Card label | Meaning |
+| --- | --- | --- |
+| `dataTable` | Data Table Fields | read from a data table in the system |
+| `session` | Session Fields | from the signed-in session (for example the user id) |
+| `url` | URL Fields | from the page URL, path or query |
+| `generated` | Generated Fields | made by the bridge (a reference, a timestamp) |
+| `config` | Configuration Fields | a configured constant |
+| `userInput` | User Input Fields | typed or chosen by a person |
+| `externalSystem` | External System Fields | sent or returned by an outside system (API response, webhook payload) |
+
+## Externals and links
+
+An **external** is the person or outside system on the far side of a bridge (`kind`: `person` or `system`).
+Externals are **per slice**: every bridge that faces outward has its own external, even when two bridges face
+the same person or system (two Subscriber externals, one per bridge). That way each external shows only what
+crosses in its own slice.
+
+Externals sit in their own timeline row, **Outside Entities**, directly above their bridge.
+
+A bridge connects to its external with an `exchangesWith` edge. The edge carries two lists of the bridge's
+field names: `presents` (shown to the external) and `collects` (taken from it). The external card shows those
+fields named from the external's side: *Info Shown To User* and *Fields Collected From User* for a person,
+*Data Sent To External System* and *Data Received From External System* for a system. Bridge cards have no presented / collected
+groups: they only group fields by source (below). What crosses is read off the outside card.
+
+System externals are named by the exact endpoint, page or webhook, not the company: Paystack Initialize
+Transaction API Endpoint, Paystack Hosted Checkout Page, Paystack Webhook Events, Monnify Webhook Notifications.
+
+Internal bridges have no external and no link. The Paystack checkout page faces Paystack, which hosts it; the
+learner who uses it stays as the bridge's actor.
+
+`scripts/seed-apex-bee-externals.mjs` creates the externals and links for the ApexBee sample and moves the old
+presented / collected / metadata categories onto the links. Run it after the enrich and story scripts.
 
 ## Kind labels on cards
 
-Derived, not stored: External Web Page, Auto-Redirect URL, Web Page, webpage components, Element On Mobile
-App (waiting bridges); Internal Bridge and External Bridge (reactive bridges). The timeline row that held
+Derived, not stored: External Web Page, Auto-Redirect URL, Web Page, Component In Web Page, Element On Mobile
+App (waiting bridges); Internal Bridge and External Bridge (reactive bridges); User and External System (externals). The timeline row that held
 the old Triggers is now **Bridges**.
 
 ## Migration

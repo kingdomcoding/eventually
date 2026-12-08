@@ -1161,7 +1161,7 @@ const reactiveBridges = AUTOMATIONS.map((a) => ({
   notes: a.notes,
   ...(a.id === "bridge-subscription-charge"
     ? {
-        externalName: "Paystack's Initiate Payment API Endpoint",
+        externalName: "Paystack's Initialize Transaction API Endpoint",
         fields: PAYSTACK_INITIALIZE_PRESENTED,
         apiClientResponse: INITIATE_SINGLE_CHARGE_API,
       }

@@ -8,6 +8,7 @@ export const EdgeRelationSchema = z.enum([
   "rendersOn",
   "observes",
   "redirectsTo",
+  "exchangesWith",
   "ordersBefore",
   "loopsBack",
 ]);
@@ -19,6 +20,10 @@ export const BlueprintEdgeSchema = z.object({
   from: z.string().min(1),
   to: z.string().min(1),
   rel: EdgeRelationSchema,
+  /** exchangesWith only: names of the bridge's fields it shows to the external. */
+  presents: z.array(z.string().min(1)).optional(),
+  /** exchangesWith only: names of the bridge's fields it gets from the external. */
+  collects: z.array(z.string().min(1)).optional(),
 });
 
 export type BlueprintEdge = z.infer<typeof BlueprintEdgeSchema>;
@@ -36,6 +41,8 @@ export const ALLOWED_EDGES: Record<
   observes: { fromTypes: ["dataTable"], toTypes: ["bridge"] },
   /** Automatic UI handoff (e.g. in-app page → hosted checkout). */
   redirectsTo: { fromTypes: ["screen", "bridge"], toTypes: ["screen", "bridge"] },
+  /** A bridge faces an external person or system; the link says what crosses. */
+  exchangesWith: { fromTypes: ["bridge"], toTypes: ["external"] },
   ordersBefore: { fromTypes: ["event"], toTypes: ["event"] },
   loopsBack: { fromTypes: ["event"], toTypes: ["event"] },
 };

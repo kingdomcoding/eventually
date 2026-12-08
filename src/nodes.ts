@@ -29,13 +29,27 @@ export const EventFieldSchema = z.object({
 });
 
 /**
- * How a bridge field relates to the far side.
- * presented = Data Presented (shown to it); collected = Data Collected (received from it); metadata = sourced another way.
+ * A field the bridge has. Which ones cross to the far side lives on the exchangesWith edge
+ * (presents / collects); the rest are simply held by the bridge.
  */
-export const BridgeFieldCategorySchema = z.enum(["presented", "collected", "metadata"]);
+/**
+ * Where a bridge field's value comes from.
+ * dataTable = read from a data table in the system; session = from the signed-in session;
+ * url = from the page URL (path or query); generated = made by the bridge; config = a configured constant;
+ * userInput = typed or chosen by a person; externalSystem = sent or returned by an outside system (API response, webhook payload).
+ */
+export const BridgeFieldSourceSchema = z.enum([
+  "dataTable",
+  "session",
+  "url",
+  "generated",
+  "config",
+  "userInput",
+  "externalSystem",
+]);
 
 export const BridgeFieldSchema = EventFieldSchema.extend({
-  category: BridgeFieldCategorySchema,
+  source: BridgeFieldSourceSchema.optional(),
 });
 
 /** One outcome shape returned by an API client (e.g. Paystack success vs error). */
@@ -95,13 +109,13 @@ export const BridgeFacesSchema = z.enum(["person", "external", "internal"]);
 export const BridgeNodeSchema = NodeBase.extend({
   type: z.literal("bridge"),
   faces: BridgeFacesSchema,
-  /** The person on the far side (person bridges). */
+  /** The person on the far side (person bridges). Also reachable through an exchangesWith link. */
   actor: z.string().min(1).optional(),
   /** Data table ids this bridge watches. Non-empty makes it react to events rather than wait for a person. */
   observes: z.array(z.string().min(1)).default([]),
   /** Name of the outside system called (external bridges that call out). Shown as External: under the section line. */
   externalName: z.string().min(1).optional(),
-  /** Fields on this bridge, grouped as Data Presented, Data Collected, or Metadata. */
+  /** Fields on this bridge, grouped on the card by where their value comes from. */
   fields: z.array(BridgeFieldSchema).optional(),
   /** Shapes returned by the external API (success and error cases). */
   apiClientResponse: z.array(ApiClientResponseCaseSchema).optional(),
@@ -132,12 +146,19 @@ export const ScreenNodeSchema = NodeBase.extend({
   wireframeRef: z.string().optional(),
 });
 
+/** The person or outside system on the far side of one or more bridges. */
+export const ExternalNodeSchema = NodeBase.extend({
+  type: z.literal("external"),
+  kind: z.enum(["person", "system"]),
+});
+
 export const BlueprintNodeSchema = z.discriminatedUnion("type", [
   EventNodeSchema,
   CommandNodeSchema,
   DataTableNodeSchema,
   ScreenNodeSchema,
   BridgeNodeSchema,
+  ExternalNodeSchema,
 ]);
 
 export type BlueprintNode = z.infer<typeof BlueprintNodeSchema>;

@@ -4,7 +4,7 @@ import { BlueprintNodeSchema } from "./nodes.js";
 import { StreamShapeSchema } from "./streamShape.js";
 
 /** Canvas bands; ui/commandView may have multiple streams; events band holds one row per stream. */
-export const StreamBandSchema = z.enum(["ui", "commandView", "events"]);
+export const StreamBandSchema = z.enum(["external", "ui", "commandView", "events"]);
 
 export type StreamBand = z.infer<typeof StreamBandSchema>;
 
@@ -68,6 +68,7 @@ export type BlueprintDocument = z.infer<typeof BlueprintDocumentSchema>;
 export const NODE_BAND: Record<string, StreamBand> = {
   screen: "ui",
   bridge: "ui",
+  external: "external",
   command: "commandView",
   dataTable: "commandView",
   event: "events",
