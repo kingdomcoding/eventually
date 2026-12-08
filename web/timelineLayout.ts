@@ -243,7 +243,7 @@ function screenStoryIndex(
       if (catalogSi !== undefined) return catalogSi;
     }
   }
-  const inSlice = doc.nodes.filter((x) => x.sliceId === n.sliceId);
+  const inSlice = doc.nodes.filter((x) => x.contextId === n.contextId);
   const evt = inSlice.find((x) => x.type === "event");
   if (evt?.type === "event") return storyIndexForEvent(doc, evt.id);
 
@@ -467,7 +467,7 @@ export function computeTimelineLayout(doc: BlueprintDocument): LayoutResult {
       }
       // Orphan UI in a modality slice: sit with the slice's view (payment page column).
       const viewInSlice = doc.nodes.find(
-        (x) => x.sliceId === n.sliceId && x.type === "dataTable",
+        (x) => x.contextId === n.contextId && x.type === "dataTable",
       );
       const si = screenStoryIndex(doc, n, events);
       if (viewInSlice) {

@@ -1,0 +1,91 @@
+import type { BlueprintDocument } from "@schema/document.js";
+import type { BlueprintNode } from "@schema/nodes.js";
+import { storyById, storyEventIds } from "../src/stories.js";
+
+/**
+ * Node ids that belong on screen when a story is the focus: its events plus the
+ * commands, views, screens, triggers and automations that directly serve them.
+ * Deliberately tighter than `eventDetailCluster`, which also pulls in every UI node of the same context.
+ */
+export function storyNodeIds(doc: BlueprintDocument, eventIds: readonly string[]): Set<string> {
+  const events = new Set(eventIds);
+  const ids = new Set<string>(events);
+  const byId = new Map(doc.nodes.map((n) => [n.id, n]));
+
+  const commandIds = new Set<string>();
+  for (const n of doc.nodes) {
+    if (n.type === "command" && n.produces.some((id) => events.has(id))) {
+      ids.add(n.id);
+      commandIds.add(n.id);
+    }
+  }
+
+  const tableIds = new Set<string>();
+  for (const e of doc.edges) {
+    if (e.rel === "updates" && events.has(e.from)) tableIds.add(e.to);
+  }
+  for (const n of doc.nodes) {
+    if (n.type === "dataTable" && n.fedBy.some((id) => events.has(id))) tableIds.add(n.id);
+  }
+  for (const id of tableIds) ids.add(id);
+
+  // Whatever issues those commands (screen, trigger, automation).
+  for (const e of doc.edges) {
+    if (e.rel === "issues" && commandIds.has(e.to)) ids.add(e.from);
+  }
+  // Where those views are shown.
+  for (const e of doc.edges) {
+    if (e.rel === "rendersOn" && tableIds.has(e.from)) ids.add(e.to);
+  }
+  // Follow redirects from included UI (checkout page, return URLs, status page).
+  let grew = true;
+  while (grew) {
+    grew = false;
+    for (const e of doc.edges) {
+      if (e.rel === "redirectsTo" && ids.has(e.from) && !ids.has(e.to)) {
+        ids.add(e.to);
+        grew = true;
+      }
+    }
+  }
+  // Redirect sources that point into included UI (e.g. the page that sends the customer out).
+  for (const e of doc.edges) {
+    if (e.rel === "redirectsTo" && ids.has(e.to)) ids.add(e.from);
+  }
+  // Commands issued by redirect-landing triggers (record the return).
+  for (const e of doc.edges) {
+    if (e.rel === "issues" && ids.has(e.from) && byId.get(e.to)?.type === "command") {
+      const cmd = byId.get(e.to) as BlueprintNode & { type: "command" };
+      if (cmd.produces.some((id) => events.has(id))) ids.add(cmd.id);
+    }
+  }
+  return ids;
+}
+
+/**
+ * A copy of the document narrowed to one story, in that story's order.
+ * Everything downstream (layout, focus, camera) then works on it unchanged: the story is a view
+ * over the model, never a second copy of it.
+ */
+export function scopeDocumentToStory(doc: BlueprintDocument, storyId: string | null): BlueprintDocument {
+  if (!storyId || !storyById(doc, storyId)) return doc;
+  const eventIds = storyEventIds(doc, storyId).filter((id) => doc.nodes.some((n) => n.id === id));
+  const events = new Set(eventIds);
+  const keep = storyNodeIds(doc, eventIds);
+
+  const nodes = doc.nodes
+    .filter((n) => keep.has(n.id))
+    .map((n): BlueprintNode => {
+      if (n.type === "command") return { ...n, produces: n.produces.filter((id) => events.has(id)) };
+      if (n.type === "dataTable") return { ...n, fedBy: n.fedBy.filter((id) => events.has(id)) };
+      return n;
+    });
+  const edges = doc.edges.filter((e) => keep.has(e.from) && keep.has(e.to));
+
+  return {
+    ...doc,
+    meta: { ...doc.meta, narrativeOrder: eventIds },
+    nodes,
+    edges,
+  };
+}

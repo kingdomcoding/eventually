@@ -4,7 +4,6 @@ import {
   focusAnimateEdgeClosure,
   focusEmphasisClosure,
 } from "./graphIndex.js";
-import type { WorkflowPathResult } from "./workflowPath.js";
 import type { DiagramMode } from "./sessionTypes.js";
 export type { DiagramMode };
 
@@ -17,7 +16,6 @@ export type FocusState = {
   /** Visibility: events explicitly opened by click; detail stays until that event is closed. */
   openEventIds: ReadonlySet<string>;
   hoverExpandedId: string | null;
-  workflowPath: WorkflowPathResult;
 };
 
 export type PreviewPhase = "idle" | "active" | "leaving";
@@ -75,12 +73,6 @@ function inEmphasis(doc: BlueprintDocument, nodeId: string, anchorId: string): b
   return focusEmphasisClosure(doc, anchorId).has(nodeId);
 }
 
-function workflowValid(state: FocusState): state is FocusState & {
-  workflowPath: Extract<WorkflowPathResult, { status: "valid" }>;
-} {
-  return state.workflowPath.status === "valid";
-}
-
 function poiLift(doc: BlueprintDocument, nodeId: string, state: FocusState): boolean {
   const anchorId = state.focusAnchorId;
   const allowHoverPreview = anchorId === null;
@@ -93,29 +85,6 @@ function poiLift(doc: BlueprintDocument, nodeId: string, state: FocusState): boo
   if (anchorId && (nodeId === anchorId || inEmphasis(doc, nodeId, anchorId))) return true;
   if (inOpenDetail(doc, nodeId, state.openEventIds)) return true;
   return false;
-}
-
-function workflowNodeTier(
-  doc: BlueprintDocument,
-  nodeId: string,
-  state: FocusState,
-  previewPhase: PreviewPhase,
-): DisplayTier | null {
-  if (!workflowValid(state)) return null;
-  const wp = state.workflowPath;
-  const n = doc.nodes.find((x) => x.id === nodeId);
-  if (!n) return "hidden";
-
-  if (wp.eventIds.has(nodeId)) return "full";
-
-  if (poiLift(doc, nodeId, state)) {
-    if (state.focusAnchorId === nodeId) return "full";
-    if (inOpenDetail(doc, nodeId, state.openEventIds)) return "full";
-    return "preview";
-  }
-
-  if (n.type === "event") return "context";
-  return "hidden";
 }
 
 export function nodeDisplayTier(
@@ -137,19 +106,9 @@ export function nodeDisplayTier(
     return state.openEventIds.has(nodeId) ? "full" : "context";
   }
 
-  if (state.diagramMode === "timeline" && workflowValid(state)) {
-    const wp = state.workflowPath;
-    const inRange = wp.eventIds.has(nodeId) || wp.neighborIds.has(nodeId);
-    if (!stackExpanded(state) && n.type !== "event") return "hidden";
-    return inRange ? "full" : "context";
-  }
-
   if (stackExpanded(state)) {
     return "full";
   }
-
-  const workflowTier = workflowNodeTier(doc, nodeId, state, previewPhase);
-  if (workflowTier !== null) return workflowTier;
 
   const anchorId = state.focusAnchorId;
   const allowHoverPreview = anchorId === null;
@@ -200,10 +159,6 @@ export function edgeShouldAnimate(
   const tier = edgeDisplayTier(doc, blueprintEdgeId, state, previewPhase);
   if (tier === "hidden") return false;
 
-  if (workflowValid(state) && be.rel === "ordersBefore" && state.workflowPath.edgeIds.has(blueprintEdgeId)) {
-    return !stackExpanded(state);
-  }
-
   if (stackExpanded(state)) return false;
 
   if (state.focusAnchorId) {
@@ -236,26 +191,7 @@ export function edgeDisplayTier(
     return fromIn && toIn ? "full" : "context";
   }
 
-  if (workflowValid(state)) {
-    const wp = state.workflowPath;
-    if (be.rel === "ordersBefore") {
-      if (wp.edgeIds.has(blueprintEdgeId)) return "full";
-      return "context";
-    }
-    const fromTier = nodeDisplayTier(doc, be.from, state, previewPhase);
-    const toTier = nodeDisplayTier(doc, be.to, state, previewPhase);
-    if (fromTier === "hidden" || toTier === "hidden") return "hidden";
-    if (fromTier === "preview" || toTier === "preview") return "preview";
-    if (fromTier === "full" && toTier === "full") return "full";
-    return "context";
-  }
-
   if (stackExpanded(state)) {
-    if (state.diagramMode === "timeline" && workflowValid(state)) {
-      const fromTier = nodeDisplayTier(doc, be.from, state, previewPhase);
-      const toTier = nodeDisplayTier(doc, be.to, state, previewPhase);
-      if (fromTier === "hidden" || toTier === "hidden") return "hidden";
-    }
     return "full";
   }
 
@@ -282,4 +218,3 @@ export function previewOpacity(phase: PreviewPhase): number {
 }
 
 export const CONTEXT_OPACITY = 0.28;
-export const WORKFLOW_OFF_PATH_OPACITY = 0.22;

@@ -11,7 +11,7 @@ import {
 } from "@xyflow/react";
 
 import sample from "../samples/apex-bee.json";
-import { BlueprintDocumentSchema } from "@schema/document.js";
+import { BlueprintDocumentSchema, type Story } from "@schema/document.js";
 import { indexForCanvas } from "@schema/canvas-index.js";
 import { buildEdges } from "./edges";
 import { computeLayout, type DiagramMode } from "./layout";
@@ -30,7 +30,6 @@ import { useStickyClickDispatch } from "./useStickyClick";
 import { sessionToFocusState } from "./sessionState";
 import {
   CONTEXT_OPACITY,
-  WORKFLOW_OFF_PATH_OPACITY,
   edgeDisplayTier,
   edgeShouldAnimate,
   nodeDisplayTier,
@@ -38,9 +37,11 @@ import {
   type DisplayTier,
   type PreviewPhase,
 } from "./viewMode";
-import { WorkflowRouteBar } from "./WorkflowRouteBar";
-import { narrativeSpanOf, storyIndexByEventId } from "../src/narrativeOrder.js";
-import { computeTimelineRange, listWorkflowEventOptions, timelineSelectionPath } from "./workflowPath";
+import { StoryBar } from "./StoryBar";
+import { StoryBuilder } from "./StoryBuilder";
+import { statusPill } from "./statusPill";
+import { scopeDocumentToStory } from "./storyScope";
+import { storiesContainingEvent, storyById, storyEventIds } from "../src/stories.js";
 import { nextDiagramMode } from "./diagramMode";
 import { streamViewportLooksStale } from "./streamStoryCamera";
 import { BAND_LABEL_DESIGN_UI } from "./streamLabels";
@@ -95,14 +96,11 @@ function tierStrokeOpacity(
   tier: DisplayTier,
   previewPhase: PreviewPhase,
   base: number,
-  workflowDim: boolean,
 ): number {
-  if (tier === "context") return (workflowDim ? WORKFLOW_OFF_PATH_OPACITY : CONTEXT_OPACITY) * base;
+  if (tier === "context") return CONTEXT_OPACITY * base;
   if (tier === "preview") return Math.min(0.48, previewOpacity(previewPhase) * base);
   return base;
 }
-
-const WORKFLOW_ROUTE_STROKE = "#5b9bf5";
 
 function BoardControls({
   diagramMode,
@@ -191,7 +189,11 @@ export function BlueprintCanvas() {
   const canvasRef = useRef<HTMLDivElement>(null);
   const viewportRestored = useRef(false);
 
-  const doc = useMemo(() => BlueprintDocumentSchema.parse(sample), []);
+  const sampleDoc = useMemo(() => BlueprintDocumentSchema.parse(sample), []);
+  /** Stories can be added at runtime (saved back to the sample file by the dev server). */
+  const [stories, setStories] = useState<Story[]>(() => sampleDoc.stories);
+  const fullDoc = useMemo(() => ({ ...sampleDoc, stories }), [sampleDoc, stories]);
+  const [builderOpen, setBuilderOpen] = useState(false);
 
   const cameraIntentRef = useRef<((intent: import("./sessionState").CameraIntent) => void) | null>(null);
   const { session, dispatch, setViewport } = useBlueprintSession((intent) => {
@@ -199,24 +201,13 @@ export function BlueprintCanvas() {
   });
 
   const diagramMode = session.board.diagramMode;
-  const timelineRange = useMemo(() => {
-    const from = session.board.workflowFromEventId;
-    const to = session.board.workflowToEventId;
-    const selected = session.board.openEventIds;
-    if (diagramMode === "timeline" && selected.length > 0) {
-      const marked = narrativeSpanOf(doc, selected);
-      if (marked && marked.from === from && marked.to === to) {
-        return timelineSelectionPath(doc, selected);
-      }
-    }
-    return computeTimelineRange(doc, from, to);
-  }, [
-    doc,
-    diagramMode,
-    session.board.workflowFromEventId,
-    session.board.workflowToEventId,
-    session.board.openEventIds,
-  ]);
+  // A saved story id can outlive the story (renamed or removed); fall back to the whole model.
+  const activeStoryId = storyById(fullDoc, session.board.activeStoryId ?? "") ? session.board.activeStoryId : null;
+  /** Streams and Design always show the whole model; Timeline shows the active story (or everything). */
+  const doc = useMemo(
+    () => (diagramMode === "timeline" ? scopeDocumentToStory(fullDoc, activeStoryId) : fullDoc),
+    [fullDoc, diagramMode, activeStoryId],
+  );
   const layout = useMemo(() => computeLayout(doc, diagramMode), [doc, diagramMode]);
   const { positions: morphPositions, isMorphing } = useLayoutMorph(layout.positions);
   const [nodeSizes, setNodeSizes] = useState<Map<string, NodeSize>>(() => new Map());
@@ -296,8 +287,7 @@ export function BlueprintCanvas() {
             openEventIds: [],
             openOrder: [],
             focusAnchorId: null,
-            workflowFromEventId: null,
-            workflowToEventId: null,
+            activeStoryId: null,
           },
           viewport: null,
           hydrated: true,
@@ -360,20 +350,48 @@ export function BlueprintCanvas() {
     session.board.focusAnchorId,
   ]);
 
-  const { openEventIds, focusAnchorId, workflowFromEventId, workflowToEventId } = {
+  const activeStory = activeStoryId ? storyById(fullDoc, activeStoryId) : undefined;
+
+  // A new story changes the layout, so hand the camera to the layout-morph machinery above:
+  // it frames the board once the scoped positions exist (the reducer cannot know them yet).
+  const framedStoryRef = useRef<string | null | undefined>(undefined);
+  useEffect(() => {
+    if (!session.hydrated || diagramMode !== "timeline") return;
+    if (framedStoryRef.current === undefined) {
+      framedStoryRef.current = activeStoryId;
+      return;
+    }
+    if (framedStoryRef.current === activeStoryId) return;
+    framedStoryRef.current = activeStoryId;
+    layoutCameraPending.current = true;
+    morphSyncCameraFired.current = false;
+  }, [session.hydrated, diagramMode, activeStoryId]);
+
+  const saveStory = useCallback(
+    async (story: Story): Promise<string | null> => {
+      try {
+        const res = await fetch("/__api/stories", {
+          method: "POST",
+          headers: { "content-type": "application/json" },
+          body: JSON.stringify(story),
+        });
+        const body = (await res.json().catch(() => ({}))) as { error?: string; stories?: Story[] };
+        if (!res.ok || !body.stories) return body.error ?? `Could not save (HTTP ${res.status}).`;
+        setStories(body.stories);
+        setBuilderOpen(false);
+        dispatch({ type: "SET_STORY", storyId: story.id });
+        return null;
+      } catch {
+        return "Could not reach the dev server. Run `npm run dev` to save stories.";
+      }
+    },
+    [dispatch],
+  );
+
+  const { openEventIds, focusAnchorId } = {
     openEventIds: new Set(session.board.openEventIds),
     focusAnchorId: session.board.focusAnchorId,
-    workflowFromEventId: session.board.workflowFromEventId,
-    workflowToEventId: session.board.workflowToEventId,
   };
-
-  const workflowEventOptions = useMemo(() => {
-    const index = storyIndexByEventId(doc);
-    return listWorkflowEventOptions(doc).sort(
-      (a, b) => (index.get(a.id) ?? 0) - (index.get(b.id) ?? 0),
-    );
-  }, [doc]);
-  const workflowPath = timelineRange;
 
   /** Disable hover only during story + focus-hold (no pinned slices). */
   const hoverPreviewEnabled =
@@ -404,9 +422,8 @@ export function BlueprintCanvas() {
     () => ({
       ...sessionToFocusState(session, hoverExpandedId),
       timelineStackDeferred,
-      workflowPath,
     }),
-    [session, hoverExpandedId, timelineStackDeferred, workflowPath],
+    [session, hoverExpandedId, timelineStackDeferred],
   );
   focusStateRef.current = focusState;
 
@@ -415,9 +432,6 @@ export function BlueprintCanvas() {
   useEffect(() => {
     if (!session.hydrated || viewportRestored.current) return;
     viewportRestored.current = true;
-    if (session.board.workflowFromEventId && session.board.workflowToEventId) {
-      return;
-    }
     if (session.board.diagramMode === "timeline") {
       return;
     }
@@ -447,8 +461,6 @@ export function BlueprintCanvas() {
     session.hydrated,
     session.viewport,
     session.board.diagramMode,
-    session.board.workflowFromEventId,
-    session.board.workflowToEventId,
     doc,
     layout,
     restoreViewport,
@@ -472,10 +484,6 @@ export function BlueprintCanvas() {
     (next: DiagramMode) => {
       if (next === diagramMode) return;
       clearHover();
-      const span =
-        next === "timeline" && session.board.openEventIds.length > 0
-          ? narrativeSpanOf(doc, session.board.openEventIds)
-          : null;
       if (next === "timeline" && (diagramMode === "stream" || diagramMode === "design")) {
         layoutMorphStartedRef.current = false;
         if (!prefersReducedMotion()) {
@@ -492,12 +500,9 @@ export function BlueprintCanvas() {
       dispatch({
         type: "SET_DIAGRAM_MODE",
         mode: next,
-        ...(span
-          ? { workflowFromEventId: span.from, workflowToEventId: span.to }
-          : {}),
       });
     },
-    [clearHover, dispatch, diagramMode, doc, session.board.openEventIds],
+    [clearHover, dispatch, diagramMode],
   );
 
   const gutterEmphasis = useMemo(
@@ -593,8 +598,12 @@ export function BlueprintCanvas() {
           subtitle = `${n.rejections.length} rejection(s)`;
         }
         const isFocusAnchor = focusAnchorId !== null && n.id === focusAnchorId;
-        const onWorkflowRoute =
-          workflowPath.status === "valid" && workflowPath.eventIds.has(n.id) && n.type === "event";
+        const alsoInStories =
+          diagramMode === "timeline" && n.type === "event"
+            ? storiesContainingEvent(fullDoc, n.id)
+                .filter((st) => st.id !== activeStoryId)
+                .map((st) => st.name)
+            : [];
         const selected =
           diagramMode === "stream" && n.type === "event" && openEventIds.has(n.id);
         // Seed size + handles so React Flow can place edges without DOM measurement.
@@ -610,7 +619,7 @@ export function BlueprintCanvas() {
           // measured + handles only — avoid width/height so expanded stickies are not clipped.
           measured: { width, height },
           handles: stickyHandles(width, height),
-          zIndex: isFocusAnchor ? 5 : onWorkflowRoute ? 4 : 2,
+          zIndex: isFocusAnchor ? 5 : 2,
           className: "nopan",
           data: {
             kind: n.type,
@@ -661,7 +670,8 @@ export function BlueprintCanvas() {
                 : undefined,
             onMeasuredSize,
             isFocusAnchor,
-            onWorkflowRoute,
+            alsoInStories: alsoInStories.length ? alsoInStories : undefined,
+            pill: statusPill(n) ?? undefined,
             selected,
             external: n.type === "trigger" && Boolean(n.external),
             autoRedirect: n.type === "trigger" && Boolean(n.autoRedirect),
@@ -677,7 +687,8 @@ export function BlueprintCanvas() {
       doc.edges,
       displayPositions,
       focusAnchorId,
-      workflowPath,
+      fullDoc,
+      activeStoryId,
       diagramMode,
       openEventIds,
       onMeasuredSize,
@@ -709,28 +720,20 @@ export function BlueprintCanvas() {
   }, [baseStickyNodes, doc, focusState, previewPhase]);
 
   const edges = useMemo(() => {
-    const workflowActive = workflowPath.status === "valid";
     return allEdges.map((e) => {
       const tier = edgeDisplayTier(doc, e.id, focusState, previewPhase);
       const baseOp = typeof e.style?.opacity === "number" ? e.style.opacity : 0.95;
-      const isRouteEdge = workflowActive && workflowPath.edgeIds.has(e.id);
 
       if (tier === "hidden") {
         return { ...e, hidden: true };
       }
 
-      const workflowDim = workflowActive && !isRouteEdge;
-      const strokeOp = tierStrokeOpacity(tier, previewPhase, baseOp, workflowDim);
+      const strokeOp = tierStrokeOpacity(tier, previewPhase, baseOp);
       const animate = edgeShouldAnimate(doc, e.id, focusState, previewPhase);
 
-      const classNames = [
-        tier === "preview" || tier === "context" ? "preview-edge" : "",
-        isRouteEdge ? "workflow-route-edge" : "",
-      ]
-        .filter(Boolean)
-        .join(" ");
+      const classNames = tier === "preview" || tier === "context" ? "preview-edge" : "";
 
-      const stroke = isRouteEdge ? WORKFLOW_ROUTE_STROKE : e.style?.stroke;
+      const stroke = e.style?.stroke;
       const markerEnd =
         e.markerEnd && typeof e.markerEnd === "object"
           ? { ...e.markerEnd, color: typeof stroke === "string" ? stroke : undefined }
@@ -740,19 +743,19 @@ export function BlueprintCanvas() {
         ...e,
         hidden: false,
         animated: animate,
-        zIndex: isRouteEdge ? 8 : e.zIndex,
+        zIndex: e.zIndex,
         className: classNames || undefined,
         markerEnd,
         style: {
           ...e.style,
           stroke,
-          strokeWidth: isRouteEdge ? 3 : e.style?.strokeWidth,
-          opacity: isRouteEdge ? 1 : strokeOp,
+          strokeWidth: e.style?.strokeWidth,
+          opacity: strokeOp,
           transition: "opacity 0.22s ease, stroke 0.22s ease",
         },
       };
     });
-  }, [allEdges, doc, focusState, previewPhase, workflowPath]);
+  }, [allEdges, doc, focusState, previewPhase]);
 
   const onEventClickToggle = useCallback(
     (eventId: string) => {
@@ -787,18 +790,16 @@ export function BlueprintCanvas() {
     diagramMode === "design"
       ? "Design — screens by user category (double-click canvas to cycle views)"
       : diagramMode === "timeline"
-        ? workflowPath.status === "valid"
-          ? `Timeline · ${workflowPath.eventIds.size} events in range`
-          : focusAnchorId
-            ? `Timeline · focus — ${formatFocusLabel(doc, focusAnchorId)}`
-            : openEventIds.size > 0
-              ? `Timeline · ${openEventIds.size} open slice(s)`
-              : "Timeline — full event-model stack on one story spine"
-        : workflowPath.status === "valid"
-          ? `Workflow route — ${workflowPath.eventIds.size} events highlighted`
-            : openEventIds.size > 0
-              ? `Streams · ${openEventIds.size} selected for Timeline`
-              : "Streams — click an event or a stream to mark a Timeline slice";
+        ? focusAnchorId
+          ? `Timeline · focus — ${formatFocusLabel(doc, focusAnchorId)}`
+          : openEventIds.size > 0
+            ? `Timeline · ${openEventIds.size} open slice(s)`
+            : activeStory
+              ? `Timeline · story — ${activeStory.name}`
+              : "Timeline — whole model on one spine (pick a story to focus)"
+        : openEventIds.size > 0
+          ? `Streams · ${openEventIds.size} selected`
+          : "Streams — click an event or a stream to inspect it";
 
   const selectedStreamIds = useMemo(() => {
     const ids = new Set<string>();
@@ -867,14 +868,20 @@ export function BlueprintCanvas() {
       </header>
       <div className="app-body">
         {diagramMode === "timeline" ? (
-          <WorkflowRouteBar
-            options={workflowEventOptions}
-            fromEventId={workflowFromEventId}
-            toEventId={workflowToEventId}
-            path={workflowPath}
-            onSetFrom={(eventId) => dispatch({ type: "WORKFLOW_SET_FROM", eventId })}
-            onSetTo={(eventId) => dispatch({ type: "WORKFLOW_SET_TO", eventId })}
-            onClear={() => dispatch({ type: "WORKFLOW_CLEAR" })}
+          <StoryBar
+            stories={fullDoc.stories}
+            activeStoryId={activeStoryId}
+            eventCount={activeStory ? storyEventIds(fullDoc, activeStory.id).length : null}
+            onSelect={(storyId) => dispatch({ type: "SET_STORY", storyId })}
+            onNew={() => setBuilderOpen(true)}
+          />
+        ) : null}
+        {builderOpen ? (
+          <StoryBuilder
+            doc={fullDoc}
+            initialAnchorId={session.board.openEventIds[0] ?? null}
+            onSave={saveStory}
+            onCancel={() => setBuilderOpen(false)}
           />
         ) : null}
         <div

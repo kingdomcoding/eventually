@@ -2,8 +2,8 @@
 
 ## Persistence (`localStorage` key `event-model-blueprint.session.v1`)
 
-- Board: show-all, open event ids, open order, **focus anchor id** (any sticky type), **workflow from/to event ids**
-- Legacy snapshots may store `focusEventId`; loaded as `focusAnchorId`
+- Board: show-all, open event ids, open order, **focus anchor id** (any sticky type), **active story id** (null = whole model)
+- Legacy snapshots may store `focusEventId`; loaded as `focusAnchorId`. Old `workflowFromEventId` / `workflowToEventId` are ignored.
 - Viewport: pan x/y, zoom
 - Not persisted: hover preview
 
@@ -20,7 +20,6 @@
 | Transition | Intent |
 |------------|--------|
 | Load + saved viewport | Restore viewport (no auto-fit) |
-| Load + workflow from & to set | Frame workflow path (overrides saved viewport) |
 | Load + no viewport + focus anchor | Frame focus closure |
 | Load + no viewport | Frame story timeline (events) |
 | Open / refocus event | Frame focus-fit closure |
@@ -30,6 +29,7 @@
 | Close last open event | Frame story timeline (or focus closure if anchor remains) |
 | Close focused event, others open | Frame visible nodes |
 | Show all on | Frame full board |
+| Switch story | Preserve in the reducer; the canvas re-frames the full board once the scoped layout exists |
 | Reset story / toggle off show-all / focus hold | Frame story timeline |
 
 Focus-fit closure: type-specific; events/views expand shared views via `fedBy` where applicable; screen/command use shallow emphasis sets.

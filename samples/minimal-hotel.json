@@ -17,7 +17,7 @@
       "id": "evt-hotel-setup",
       "name": "HotelConfigured",
       "streamId": "lane-booking-events",
-      "sliceId": "slice-setup",
+      "contextId": "slice-setup",
       "timelineIndex": 0,
       "payload": [
         { "name": "hotelId", "type": "uuid", "optional": false, "source": { "kind": "user" } },
@@ -29,7 +29,7 @@
       "id": "data-table-availability",
       "name": "RoomAvailability",
       "streamId": "lane-booking-cv",
-      "sliceId": "slice-book",
+      "contextId": "slice-book",
       "fields": [
         { "name": "hotelId", "type": "uuid", "optional": false, "source": { "kind": "fromEvent", "eventId": "evt-hotel-setup", "field": "hotelId" } },
         { "name": "availableDates", "type": "date[]", "optional": false, "source": { "kind": "derived", "note": "From inventory events" } }
@@ -41,7 +41,7 @@
       "id": "scr-calendar",
       "name": "Availability calendar",
       "streamId": "lane-guest-ui",
-      "sliceId": "slice-book",
+      "contextId": "slice-book",
       "actor": "Guest",
       "bindings": [
         {
@@ -55,7 +55,7 @@
       "id": "cmd-book-room",
       "name": "BookRoom",
       "streamId": "lane-booking-cv",
-      "sliceId": "slice-book",
+      "contextId": "slice-book",
       "input": [
         { "name": "hotelId", "type": "uuid", "optional": false, "source": { "kind": "user" } },
         { "name": "roomType", "type": "string", "optional": false, "source": { "kind": "user" } },
@@ -70,7 +70,7 @@
       "id": "evt-room-booked",
       "name": "RoomBooked",
       "streamId": "lane-booking-events",
-      "sliceId": "slice-book",
+      "contextId": "slice-book",
       "timelineIndex": 1,
       "payload": [
         { "name": "bookingId", "type": "uuid", "optional": false, "source": { "kind": "generated" } },
@@ -85,7 +85,7 @@
       "id": "scr-book-form",
       "name": "Book room",
       "streamId": "lane-guest-ui",
-      "sliceId": "slice-book",
+      "contextId": "slice-book",
       "actor": "Guest",
       "bindings": [
         {

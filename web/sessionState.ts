@@ -16,8 +16,7 @@ export type CameraIntent =
   | { type: "FrameDesignBoard" }
   | { type: "FrameFocusClosure"; anchorId: string }
   | { type: "FrameVisibleOpen" }
-  | { type: "FrameFullBoard" }
-  | { type: "FrameWorkflowPath"; fromEventId: string; toEventId: string };
+  | { type: "FrameFullBoard" };
 
 export type SessionAction =
   | { type: "HYDRATE"; snapshot: SessionSnapshot | null }
@@ -28,16 +27,9 @@ export type SessionAction =
   | { type: "SHOW_ALL_ON" }
   | { type: "TOGGLE_STORY_OR_SHOW_ALL" }
   | { type: "VIEWPORT"; viewport: ViewportState }
-  | { type: "WORKFLOW_SET_FROM"; eventId: string | null }
-  | { type: "WORKFLOW_SET_TO"; eventId: string | null }
-  | { type: "WORKFLOW_CLEAR" }
-  | {
-      type: "SET_DIAGRAM_MODE";
-      mode: DiagramMode;
-      /** Narrative span to apply when entering Timeline from a Streams selection. */
-      workflowFromEventId?: string | null;
-      workflowToEventId?: string | null;
-    };
+  /** Focus the timeline on one story (null = the whole model). */
+  | { type: "SET_STORY"; storyId: string | null }
+  | { type: "SET_DIAGRAM_MODE"; mode: DiagramMode };
 
 const emptyBoard = (): SessionSnapshot["board"] => ({
   diagramMode: "design",
@@ -45,8 +37,7 @@ const emptyBoard = (): SessionSnapshot["board"] => ({
   openEventIds: [],
   openOrder: [],
   focusAnchorId: null,
-  workflowFromEventId: null,
-  workflowToEventId: null,
+  activeStoryId: null,
 });
 
 export function defaultSessionState(): SessionState {
@@ -69,8 +60,7 @@ function boardFromSnapshot(snapshot: SessionSnapshot): SessionSnapshot["board"] 
     openEventIds: [...raw.openEventIds],
     openOrder: [...raw.openOrder],
     focusAnchorId,
-    workflowFromEventId: raw.workflowFromEventId ?? null,
-    workflowToEventId: raw.workflowToEventId ?? null,
+    activeStoryId: raw.activeStoryId ?? null,
   };
 }
 
@@ -227,24 +217,9 @@ function cameraForEventClick(
   return { type: "Preserve" };
 }
 
-function cameraForWorkflowEndpoints(board: SessionSnapshot["board"]): CameraIntent {
-  if (board.diagramMode === "timeline") return { type: "Preserve" };
-  if (board.workflowFromEventId && board.workflowToEventId) {
-    return {
-      type: "FrameWorkflowPath",
-      fromEventId: board.workflowFromEventId,
-      toEventId: board.workflowToEventId,
-    };
-  }
-  return { type: "Preserve" };
-}
-
 function cameraOnHydrate(board: SessionSnapshot["board"], hasViewport: boolean): CameraIntent {
   if (board.diagramMode === "timeline") {
     return cameraForDiagramMode(board);
-  }
-  if (board.workflowFromEventId && board.workflowToEventId) {
-    return cameraForWorkflowEndpoints(board);
   }
   if (board.diagramMode === "design" || board.diagramMode === "timeline") {
     return cameraForDiagramMode(board);
@@ -303,26 +278,33 @@ export function reduceSession(state: SessionState, action: SessionAction): Reduc
     }
     case "RESET_STORY":
       return {
-        state: { ...state, board: emptyBoard(), viewport: state.viewport },
+        state: {
+          ...state,
+          board: { ...emptyBoard(), activeStoryId: state.board.activeStoryId },
+          viewport: state.viewport,
+        },
         camera: { type: "FrameDesignBoard" },
       };
     case "SHOW_ALL_ON":
       return {
         state: {
           ...state,
-          board: { ...emptyBoard(), showAll: true },
+          board: { ...emptyBoard(), activeStoryId: state.board.activeStoryId, showAll: true },
         },
         camera: { type: "FrameFullBoard" },
       };
     case "TOGGLE_STORY_OR_SHOW_ALL": {
       if (state.board.showAll || state.board.openEventIds.length > 0 || state.board.focusAnchorId) {
         return {
-          state: { ...state, board: emptyBoard() },
+          state: { ...state, board: { ...emptyBoard(), activeStoryId: state.board.activeStoryId } },
           camera: { type: "FrameDesignBoard" },
         };
       }
       return {
-        state: { ...state, board: { ...emptyBoard(), showAll: true } },
+        state: {
+          ...state,
+          board: { ...emptyBoard(), activeStoryId: state.board.activeStoryId, showAll: true },
+        },
         camera: { type: "FrameFullBoard" },
       };
     }
@@ -331,32 +313,22 @@ export function reduceSession(state: SessionState, action: SessionAction): Reduc
         state: { ...state, viewport: action.viewport },
         camera: { type: "Preserve" },
       };
-    case "WORKFLOW_SET_FROM": {
-      const board = { ...state.board, workflowFromEventId: action.eventId };
-      return {
-        state: { ...state, board },
-        camera: cameraForWorkflowEndpoints(board),
+    case "SET_STORY": {
+      if (state.board.activeStoryId === action.storyId) {
+        return { state, camera: { type: "Preserve" } };
+      }
+      // Open slices and focus refer to nodes of the previous story; clear them.
+      const board = {
+        ...state.board,
+        activeStoryId: action.storyId,
+        showAll: false,
+        openEventIds: [],
+        openOrder: [],
+        focusAnchorId: null,
       };
+      // The camera is re-framed by the canvas once the scoped layout exists.
+      return { state: { ...state, board }, camera: { type: "Preserve" } };
     }
-    case "WORKFLOW_SET_TO": {
-      const board = { ...state.board, workflowToEventId: action.eventId };
-      return {
-        state: { ...state, board },
-        camera: cameraForWorkflowEndpoints(board),
-      };
-    }
-    case "WORKFLOW_CLEAR":
-      return {
-        state: {
-          ...state,
-          board: {
-            ...state.board,
-            workflowFromEventId: null,
-            workflowToEventId: null,
-          },
-        },
-        camera: { type: "FrameStoryTimeline" },
-      };
     case "SET_DIAGRAM_MODE": {
       const board = {
         ...state.board,
@@ -364,18 +336,6 @@ export function reduceSession(state: SessionState, action: SessionAction): Reduc
         showAll: false,
         focusAnchorId:
           action.mode === "stream" || action.mode === "timeline" ? null : state.board.focusAnchorId,
-        workflowFromEventId:
-          action.mode === "timeline"
-            ? (action.workflowFromEventId !== undefined
-                ? action.workflowFromEventId
-                : state.board.workflowFromEventId)
-            : null,
-        workflowToEventId:
-          action.mode === "timeline"
-            ? (action.workflowToEventId !== undefined
-                ? action.workflowToEventId
-                : state.board.workflowToEventId)
-            : null,
       };
       return {
         state: { ...state, board },
@@ -395,7 +355,6 @@ export function sessionToFocusState(session: SessionState, hoverExpandedId: stri
     focusAnchorId: board.focusAnchorId,
     openEventIds: new Set(board.openEventIds),
     hoverExpandedId,
-    workflowPath: { status: "inactive" as const },
   };
 }
 
@@ -406,7 +365,6 @@ export function boardToPersistable(board: SessionSnapshot["board"]): SessionSnap
     openEventIds: [...board.openEventIds],
     openOrder: [...board.openOrder],
     focusAnchorId: board.focusAnchorId,
-    workflowFromEventId: board.workflowFromEventId,
-    workflowToEventId: board.workflowToEventId,
+    activeStoryId: board.activeStoryId,
   };
 }

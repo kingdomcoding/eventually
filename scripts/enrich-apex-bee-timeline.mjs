@@ -734,7 +734,7 @@ const SINGLE_CHARGE_TRANSACTION_ID_FIELD = {
 
 const events = doc.nodes.filter((n) => n.type === "event");
 for (const e of events) {
-  if (EVENT_SLICE[e.id]) e.sliceId = EVENT_SLICE[e.id];
+  if (EVENT_SLICE[e.id]) e.contextId = EVENT_SLICE[e.id];
   if (e.id === "evt-single-charge-initiated") {
     e.fields = Array.isArray(e.fields) ? e.fields : [];
     e.fields = e.fields.filter((f) => f.name !== "transaction_id");
@@ -878,7 +878,7 @@ for (const [evtId, meta] of Object.entries(COMMAND_FOR_EVENT)) {
     id: meta.cmdId,
     name: meta.cmdName,
     streamId: "lane-writes",
-    sliceId: meta.slice,
+    contextId: meta.slice,
     input:
       meta.cmdId === "cmd-initiate-single-charge"
         ? [
@@ -1006,7 +1006,7 @@ const triggers = [
     id: "trg-window-opening-form",
     name: "Window Opening Form",
     streamId: "lane-product-admin",
-    sliceId: "slice-billing",
+    contextId: "slice-billing",
     actor: "Product admin",
     parents: ["Cohort Window Page"],
     fields: [
@@ -1035,7 +1035,7 @@ const triggers = [
     id: "trg-open-window-list",
     name: "Open Window List",
     streamId: "lane-product-admin",
-    sliceId: "slice-billing",
+    contextId: "slice-billing",
     actor: "Product admin",
     parents: ["Cohort Window Page"],
   },
@@ -1044,7 +1044,7 @@ const triggers = [
     id: "trg-license-checkout-modal",
     name: "License Checkout Modal",
     streamId: "lane-authenticated-learner",
-    sliceId: "slice-billing",
+    contextId: "slice-billing",
     actor: "Subscriber",
     parents: ["License Purchase Page"],
     fields: [
@@ -1087,7 +1087,7 @@ const triggers = [
     id: "trg-available-license-cards",
     name: "Available License Cards",
     streamId: "lane-authenticated-learner",
-    sliceId: "slice-available-license-cards",
+    contextId: "slice-available-license-cards",
     actor: "Subscriber",
     parents: ["License Purchase Page"],
     fields: [
@@ -1110,7 +1110,7 @@ const triggers = [
     id: "trg-paystack-checkout",
     name: "Paystack Checkout Page",
     streamId: "lane-authenticated-learner",
-    sliceId: "slice-paystack-checkout",
+    contextId: "slice-paystack-checkout",
     actor: "Authenticated Learner",
     external: true,
     notes:
@@ -1121,7 +1121,7 @@ const triggers = [
     id: "trg-auto-redirect-success",
     name: "Success Auto-Redirect URL",
     streamId: "lane-authenticated-learner",
-    sliceId: "slice-paystack-checkout",
+    contextId: "slice-paystack-checkout",
     actor: "Authenticated Learner",
     autoRedirect: true,
     notes:
@@ -1132,7 +1132,7 @@ const triggers = [
     id: "trg-auto-redirect-failure",
     name: "Failure Auto-Redirect URL",
     streamId: "lane-authenticated-learner",
-    sliceId: "slice-paystack-checkout",
+    contextId: "slice-paystack-checkout",
     actor: "Authenticated Learner",
     autoRedirect: true,
     notes:
@@ -1145,7 +1145,7 @@ const automations = AUTOMATIONS.map((a) => ({
   id: a.id,
   name: a.name,
   streamId: a.lane,
-  sliceId: a.slice,
+  contextId: a.slice,
   observes: a.observes,
   notes: a.notes,
   ...(a.id === "auto-subscription-charge"
@@ -1162,7 +1162,7 @@ const dataTables = DATA_TABLES.map((v) => ({
   id: v.id,
   name: v.name,
   streamId: "lane-writes",
-  sliceId: v.slice,
+  contextId: v.slice,
   fields: v.fields ?? [],
   fedBy: v.fedBy,
 }));
@@ -1173,7 +1173,7 @@ const screens = SCREENS.map((s) => {
     id: s.id,
     name: s.name,
     streamId: s.lane,
-    sliceId: s.slice,
+    contextId: s.slice,
     actor: s.actor,
     bindings: s.bindings ?? [],
   };

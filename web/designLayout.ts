@@ -42,7 +42,7 @@ export function computeDesignLayout(doc: BlueprintDocument): LayoutResult {
       const laneA = lanes.find((l) => l.id === a.streamId)?.order ?? 0;
       const laneB = lanes.find((l) => l.id === b.streamId)?.order ?? 0;
       if (laneA !== laneB) return laneA - laneB;
-      const sliceCmp = (a.sliceId ?? "").localeCompare(b.sliceId ?? "");
+      const sliceCmp = (a.contextId ?? "").localeCompare(b.contextId ?? "");
       if (sliceCmp !== 0) return sliceCmp;
       return a.name.localeCompare(b.name);
     });

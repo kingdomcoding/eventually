@@ -12,8 +12,8 @@ export type SessionBoard = {
   openEventIds: string[];
   openOrder: string[];
   focusAnchorId: string | null;
-  workflowFromEventId: string | null;
-  workflowToEventId: string | null;
+  /** Story the timeline is focused on; null = the whole model. */
+  activeStoryId: string | null;
 };
 
 export type SessionSnapshot = {

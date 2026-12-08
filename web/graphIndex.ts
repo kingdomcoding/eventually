@@ -76,13 +76,13 @@ export function eventDetailCluster(doc: BlueprintDocument, eventId: string): Set
 
   // Modality-only UI in the same slice (e.g. external Paystack Checkout Page)
   // stays at full emphasis with its payment/success siblings — avoids sticky--context dimming.
-  const sliceIds = new Set<string>();
+  const contextIds = new Set<string>();
   for (const id of ids) {
     const node = doc.nodes.find((n) => n.id === id);
-    if (node?.sliceId) sliceIds.add(node.sliceId);
+    if (node?.contextId) contextIds.add(node.contextId);
   }
   for (const n of doc.nodes) {
-    if (!n.sliceId || !sliceIds.has(n.sliceId)) continue;
+    if (!n.contextId || !contextIds.has(n.contextId)) continue;
     if (n.type === "screen" || n.type === "trigger" || n.type === "automation") {
       ids.add(n.id);
     }

@@ -120,6 +120,62 @@ export function validateBlueprint(doc: BlueprintDocument): ValidationIssue[] {
     }
   }
 
+  const storyIds = new Set<string>();
+  for (const story of doc.stories) {
+    if (storyIds.has(story.id)) {
+      issues.push({ code: "story_duplicate_id", message: `Duplicate story id "${story.id}"` });
+    }
+    storyIds.add(story.id);
+  }
+  for (const story of doc.stories) {
+    for (const step of story.steps) {
+      if ("event" in step) {
+        const node = byId.get(step.event);
+        if (!node) {
+          issues.push({
+            code: "story_unknown_event",
+            message: `Story "${story.name}" references missing node "${step.event}"`,
+          });
+        } else if (node.type !== "event") {
+          issues.push({
+            code: "story_step_not_event",
+            message: `Story "${story.name}" event step "${step.event}" is a ${node.type}, not an event`,
+            nodeId: step.event,
+          });
+        }
+      } else if (!storyIds.has(step.story)) {
+        issues.push({
+          code: "story_unknown_story",
+          message: `Story "${story.name}" calls missing story "${step.story}"`,
+        });
+      }
+    }
+  }
+  // A story must not (transitively) call itself.
+  const callees = new Map(
+    doc.stories.map((s) => [
+      s.id,
+      s.steps.flatMap((st) => ("story" in st ? [st.story] : [])),
+    ]),
+  );
+  const reported = new Set<string>();
+  const visit = (id: string, path: string[]) => {
+    if (path.includes(id)) {
+      const cycle = [...path.slice(path.indexOf(id)), id];
+      const key = [...cycle].sort().join(">");
+      if (!reported.has(key)) {
+        reported.add(key);
+        issues.push({
+          code: "story_cycle",
+          message: `Stories call each other in a loop: ${cycle.join(" → ")}`,
+        });
+      }
+      return;
+    }
+    for (const next of callees.get(id) ?? []) visit(next, [...path, id]);
+  };
+  for (const id of callees.keys()) visit(id, []);
+
   for (const lane of doc.streams) {
     const shape = lane.streamShape;
     if (!shape) continue;

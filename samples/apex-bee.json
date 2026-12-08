@@ -296,7 +296,7 @@
       "id": "evt-device-imported",
       "name": "Device Imported V1",
       "streamId": "stream-device",
-      "sliceId": "slice-ops",
+      "contextId": "slice-ops",
       "timelineIndex": 0,
       "payload": [
         {
@@ -307,14 +307,15 @@
             "kind": "derived"
           }
         }
-      ]
+      ],
+      "status": "exists"
     },
     {
       "type": "event",
       "id": "evt-device-registered",
       "name": "Device Registered V1",
       "streamId": "stream-device",
-      "sliceId": "slice-auth",
+      "contextId": "slice-auth",
       "timelineIndex": 1,
       "payload": [
         {
@@ -325,14 +326,15 @@
             "kind": "derived"
           }
         }
-      ]
+      ],
+      "status": "exists"
     },
     {
       "type": "event",
       "id": "evt-device-revoked",
       "name": "Device Revoked V1",
       "streamId": "stream-device",
-      "sliceId": "slice-auth",
+      "contextId": "slice-auth",
       "timelineIndex": 2,
       "payload": [
         {
@@ -343,14 +345,15 @@
             "kind": "derived"
           }
         }
-      ]
+      ],
+      "status": "exists"
     },
     {
       "type": "event",
       "id": "evt-entitlement-imported",
       "name": "Entitlement Imported V1",
       "streamId": "stream-subscription",
-      "sliceId": "slice-ops",
+      "contextId": "slice-ops",
       "timelineIndex": 0,
       "payload": [
         {
@@ -361,14 +364,15 @@
             "kind": "derived"
           }
         }
-      ]
+      ],
+      "status": "exists"
     },
     {
       "type": "event",
       "id": "evt-trial-started",
       "name": "Trial Started V1",
       "streamId": "stream-subscription",
-      "sliceId": "slice-auth",
+      "contextId": "slice-auth",
       "timelineIndex": 1,
       "payload": [
         {
@@ -379,7 +383,8 @@
             "kind": "derived"
           }
         }
-      ]
+      ],
+      "status": "exists"
     },
     {
       "type": "event",
@@ -387,7 +392,7 @@
       "name": "Cohort Window Opened",
       "streamTag": "Cohort Window",
       "streamId": "stream-licensing",
-      "sliceId": "slice-billing",
+      "contextId": "slice-billing",
       "timelineIndex": 1,
       "payload": [],
       "fields": [
@@ -411,14 +416,15 @@
           "type": "integer",
           "description": "Price in cobalt for licenses in this cohort window."
         }
-      ]
+      ],
+      "status": "new"
     },
     {
       "type": "event",
       "id": "evt-user-registered",
       "name": "User Registered",
       "streamId": "stream-user",
-      "sliceId": "slice-billing",
+      "contextId": "slice-billing",
       "timelineIndex": 0,
       "payload": [],
       "fields": [
@@ -433,14 +439,15 @@
           "description": "Email address of the person who registered. Stored as a hashed email, not plain."
         }
       ],
-      "notes": "Standalone for now. Feeds Registered Emails only. hashed_email is stored as a hash, not plain. Not wired to a command yet."
+      "notes": "Standalone for now. Feeds Registered Emails only. hashed_email is stored as a hash, not plain. Not wired to a command yet.",
+      "status": "new"
     },
     {
       "type": "event",
       "id": "evt-license-purchase-initiated",
       "name": "License Purchase Initiated",
       "streamId": "stream-licensing",
-      "sliceId": "slice-billing",
+      "contextId": "slice-billing",
       "timelineIndex": 2,
       "payload": [],
       "fields": [
@@ -464,14 +471,15 @@
           "type": "atom",
           "description": "Payment method collected from the learner when the license purchase was initiated. One of either Paystack or Monnify."
         }
-      ]
+      ],
+      "status": "new"
     },
     {
       "type": "event",
       "id": "evt-license-issued",
       "name": "License Issued",
       "streamId": "stream-licensing",
-      "sliceId": "slice-billing",
+      "contextId": "slice-billing",
       "timelineIndex": 3,
       "payload": [
         {
@@ -483,14 +491,15 @@
           }
         }
       ],
-      "notes": "Standalone on the Licensing timeline for now — not wired to commands or data tables yet."
+      "notes": "Standalone on the Licensing timeline for now — not wired to commands or data tables yet.",
+      "status": "new"
     },
     {
       "type": "event",
       "id": "evt-cohort-window-closed",
       "name": "Cohort Window Closed",
       "streamId": "stream-licensing",
-      "sliceId": "slice-billing",
+      "contextId": "slice-billing",
       "timelineIndex": 4,
       "payload": [],
       "fields": [
@@ -499,14 +508,15 @@
           "type": "uuid",
           "description": "ID of the cohort window that closed. Complementary to Cohort Window Opened."
         }
-      ]
+      ],
+      "status": "new"
     },
     {
       "type": "event",
       "id": "evt-subscription-activated",
       "name": "Subscription Activated V1",
       "streamId": "stream-subscription",
-      "sliceId": "slice-billing",
+      "contextId": "slice-billing",
       "timelineIndex": 3,
       "payload": [
         {
@@ -517,14 +527,15 @@
             "kind": "derived"
           }
         }
-      ]
+      ],
+      "status": "exists"
     },
     {
       "type": "event",
       "id": "evt-subscription-updated",
       "name": "Subscription Updated V1",
       "streamId": "stream-subscription",
-      "sliceId": "slice-billing",
+      "contextId": "slice-billing",
       "timelineIndex": 4,
       "payload": [
         {
@@ -535,14 +546,15 @@
             "kind": "derived"
           }
         }
-      ]
+      ],
+      "status": "exists"
     },
     {
       "type": "event",
       "id": "evt-subscription-cancelled",
       "name": "Subscription Cancelled V1",
       "streamId": "stream-subscription",
-      "sliceId": "slice-billing",
+      "contextId": "slice-billing",
       "timelineIndex": 5,
       "payload": [
         {
@@ -553,14 +565,15 @@
             "kind": "derived"
           }
         }
-      ]
+      ],
+      "status": "exists"
     },
     {
       "type": "event",
       "id": "evt-payment-initiated",
       "name": "Payment Initiated V1",
       "streamId": "stream-payment",
-      "sliceId": "slice-billing",
+      "contextId": "slice-billing",
       "timelineIndex": 0,
       "payload": [
         {
@@ -571,14 +584,15 @@
             "kind": "derived"
           }
         }
-      ]
+      ],
+      "status": "exists"
     },
     {
       "type": "event",
       "id": "evt-payment-confirmed",
       "name": "Payment Confirmed V1",
       "streamId": "stream-payment",
-      "sliceId": "slice-billing",
+      "contextId": "slice-billing",
       "timelineIndex": 1,
       "payload": [
         {
@@ -589,14 +603,15 @@
             "kind": "derived"
           }
         }
-      ]
+      ],
+      "status": "exists"
     },
     {
       "type": "event",
       "id": "evt-payment-imported",
       "name": "Payment Imported V1",
       "streamId": "stream-payment",
-      "sliceId": "slice-billing",
+      "contextId": "slice-billing",
       "timelineIndex": 2,
       "payload": [
         {
@@ -607,14 +622,15 @@
             "kind": "derived"
           }
         }
-      ]
+      ],
+      "status": "exists"
     },
     {
       "type": "event",
       "id": "evt-manual-payment",
       "name": "Manual Payment Recorded V1",
       "streamId": "stream-payment",
-      "sliceId": "slice-billing",
+      "contextId": "slice-billing",
       "timelineIndex": 3,
       "payload": [
         {
@@ -625,14 +641,15 @@
             "kind": "derived"
           }
         }
-      ]
+      ],
+      "status": "exists"
     },
     {
       "type": "event",
       "id": "evt-exam-submitted",
       "name": "Exam Submitted V1",
       "streamId": "stream-attempt",
-      "sliceId": "slice-exam",
+      "contextId": "slice-exam",
       "timelineIndex": 0,
       "payload": [
         {
@@ -643,14 +660,15 @@
             "kind": "derived"
           }
         }
-      ]
+      ],
+      "status": "exists"
     },
     {
       "type": "event",
       "id": "evt-interview-started",
       "name": "Interview Session Started V1",
       "streamId": "stream-interview",
-      "sliceId": "slice-interview",
+      "contextId": "slice-interview",
       "timelineIndex": 0,
       "payload": [
         {
@@ -661,14 +679,15 @@
             "kind": "derived"
           }
         }
-      ]
+      ],
+      "status": "exists"
     },
     {
       "type": "event",
       "id": "evt-interview-scored",
       "name": "Interview Answer Scored V1",
       "streamId": "stream-interview",
-      "sliceId": "slice-interview",
+      "contextId": "slice-interview",
       "timelineIndex": 1,
       "payload": [
         {
@@ -679,14 +698,15 @@
             "kind": "derived"
           }
         }
-      ]
+      ],
+      "status": "exists"
     },
     {
       "type": "event",
       "id": "evt-interview-advanced",
       "name": "Interview Question Advanced V1",
       "streamId": "stream-interview",
-      "sliceId": "slice-interview",
+      "contextId": "slice-interview",
       "timelineIndex": 2,
       "payload": [
         {
@@ -697,14 +717,15 @@
             "kind": "derived"
           }
         }
-      ]
+      ],
+      "status": "exists"
     },
     {
       "type": "event",
       "id": "evt-interview-finished",
       "name": "Interview Session Finished V1",
       "streamId": "stream-interview",
-      "sliceId": "slice-interview",
+      "contextId": "slice-interview",
       "timelineIndex": 3,
       "payload": [
         {
@@ -715,14 +736,15 @@
             "kind": "derived"
           }
         }
-      ]
+      ],
+      "status": "exists"
     },
     {
       "type": "event",
       "id": "evt-interview-abandoned",
       "name": "Interview Session Abandoned V1",
       "streamId": "stream-interview",
-      "sliceId": "slice-interview",
+      "contextId": "slice-interview",
       "timelineIndex": 4,
       "payload": [
         {
@@ -733,14 +755,15 @@
             "kind": "derived"
           }
         }
-      ]
+      ],
+      "status": "exists"
     },
     {
       "type": "event",
       "id": "evt-group-created",
       "name": "Group Created V1",
       "streamId": "stream-group",
-      "sliceId": "slice-ops",
+      "contextId": "slice-ops",
       "timelineIndex": 0,
       "payload": [
         {
@@ -751,14 +774,15 @@
             "kind": "derived"
           }
         }
-      ]
+      ],
+      "status": "exists"
     },
     {
       "type": "event",
       "id": "evt-join-code-set",
       "name": "Join Code Set V1",
       "streamId": "stream-group",
-      "sliceId": "slice-groups",
+      "contextId": "slice-groups",
       "timelineIndex": 1,
       "payload": [
         {
@@ -769,14 +793,15 @@
             "kind": "derived"
           }
         }
-      ]
+      ],
+      "status": "exists"
     },
     {
       "type": "event",
       "id": "evt-group-settings-updated",
       "name": "Group Settings Updated V1",
       "streamId": "stream-group",
-      "sliceId": "slice-ops",
+      "contextId": "slice-ops",
       "timelineIndex": 4,
       "payload": [
         {
@@ -787,14 +812,15 @@
             "kind": "derived"
           }
         }
-      ]
+      ],
+      "status": "exists"
     },
     {
       "type": "event",
       "id": "evt-member-joined",
       "name": "Member Joined V1",
       "streamId": "stream-group",
-      "sliceId": "slice-groups",
+      "contextId": "slice-groups",
       "timelineIndex": 2,
       "payload": [
         {
@@ -805,14 +831,15 @@
             "kind": "derived"
           }
         }
-      ]
+      ],
+      "status": "exists"
     },
     {
       "type": "event",
       "id": "evt-member-left",
       "name": "Member Left V1",
       "streamId": "stream-group",
-      "sliceId": "slice-groups",
+      "contextId": "slice-groups",
       "timelineIndex": 3,
       "payload": [
         {
@@ -823,14 +850,15 @@
             "kind": "derived"
           }
         }
-      ]
+      ],
+      "status": "exists"
     },
     {
       "type": "event",
       "id": "evt-joint-opened",
       "name": "Joint Exam Opened V1",
       "streamId": "stream-joint",
-      "sliceId": "slice-groups",
+      "contextId": "slice-groups",
       "timelineIndex": 0,
       "payload": [
         {
@@ -841,14 +869,15 @@
             "kind": "derived"
           }
         }
-      ]
+      ],
+      "status": "exists"
     },
     {
       "type": "event",
       "id": "evt-joint-closed",
       "name": "Joint Exam Closed V1",
       "streamId": "stream-joint",
-      "sliceId": "slice-groups",
+      "contextId": "slice-groups",
       "timelineIndex": 1,
       "payload": [
         {
@@ -859,14 +888,15 @@
             "kind": "derived"
           }
         }
-      ]
+      ],
+      "status": "exists"
     },
     {
       "type": "event",
       "id": "evt-flag-imported",
       "name": "Flag Imported V1",
       "streamId": "stream-flag",
-      "sliceId": "slice-ops",
+      "contextId": "slice-ops",
       "timelineIndex": 0,
       "payload": [
         {
@@ -877,14 +907,15 @@
             "kind": "derived"
           }
         }
-      ]
+      ],
+      "status": "exists"
     },
     {
       "type": "event",
       "id": "evt-flag-raised",
       "name": "Flag Raised V1",
       "streamId": "stream-flag",
-      "sliceId": "slice-trust",
+      "contextId": "slice-trust",
       "timelineIndex": 1,
       "payload": [
         {
@@ -895,14 +926,15 @@
             "kind": "derived"
           }
         }
-      ]
+      ],
+      "status": "exists"
     },
     {
       "type": "event",
       "id": "evt-flag-resolved",
       "name": "Flag Resolved V1",
       "streamId": "stream-flag",
-      "sliceId": "slice-trust",
+      "contextId": "slice-trust",
       "timelineIndex": 2,
       "payload": [
         {
@@ -913,14 +945,15 @@
             "kind": "derived"
           }
         }
-      ]
+      ],
+      "status": "exists"
     },
     {
       "type": "event",
       "id": "evt-single-charge-initiated",
       "name": "Single Charge Initiated",
       "streamId": "stream-paystack-transaction",
-      "sliceId": "slice-billing",
+      "contextId": "slice-billing",
       "timelineIndex": 0,
       "payload": [],
       "fields": [
@@ -954,103 +987,113 @@
           "type": "string",
           "description": "Transaction reference from data.reference. Later verify and webhooks use this."
         }
-      ]
+      ],
+      "status": "new"
     },
     {
       "type": "event",
       "id": "evt-customer-redirected-to-success",
       "name": "Customer Redirected From Checkout Page To Success URL",
       "streamId": "stream-paystack-transaction",
-      "sliceId": "slice-billing",
+      "contextId": "slice-billing",
       "timelineIndex": 1,
-      "payload": []
+      "payload": [],
+      "status": "new"
     },
     {
       "type": "event",
       "id": "evt-customer-redirected-to-cancel",
       "name": "Customer Redirected From Checkout Page To Cancel URL",
       "streamId": "stream-paystack-transaction",
-      "sliceId": "slice-billing",
+      "contextId": "slice-billing",
       "timelineIndex": 2,
-      "payload": []
+      "payload": [],
+      "status": "new"
     },
     {
       "type": "event",
       "id": "evt-charge-status-verified",
       "name": "Charge Status Verified",
       "streamId": "stream-paystack-transaction",
-      "sliceId": "slice-billing",
+      "contextId": "slice-billing",
       "timelineIndex": 3,
-      "payload": []
+      "payload": [],
+      "status": "new"
     },
     {
       "type": "event",
       "id": "evt-charge-succeeded",
       "name": "Charge Succeeded",
       "streamId": "stream-paystack-transaction",
-      "sliceId": "slice-billing",
+      "contextId": "slice-billing",
       "timelineIndex": 4,
-      "payload": []
+      "payload": [],
+      "status": "new"
     },
     {
       "type": "command",
       "id": "cmd-import-device",
       "name": "Import Device",
       "streamId": "lane-writes",
-      "sliceId": "slice-ops",
+      "contextId": "slice-ops",
       "input": [],
       "produces": [
         "evt-device-imported"
       ],
-      "rejections": []
+      "rejections": [],
+      "status": "exists"
     },
     {
       "type": "command",
       "id": "cmd-register-device",
       "name": "Register Device",
       "streamId": "lane-writes",
-      "sliceId": "slice-auth",
+      "contextId": "slice-auth",
       "input": [],
       "produces": [
         "evt-device-registered"
       ],
-      "rejections": []
+      "rejections": [],
+      "status": "exists"
     },
     {
       "type": "command",
       "id": "cmd-revoke-device",
       "name": "Revoke Device",
       "streamId": "lane-writes",
-      "sliceId": "slice-auth",
+      "contextId": "slice-auth",
       "input": [],
       "produces": [
         "evt-device-revoked"
       ],
-      "rejections": []
+      "rejections": [],
+      "status": "exists"
     },
     {
       "type": "command",
       "id": "cmd-import-entitlement",
       "name": "Import Entitlement",
       "streamId": "lane-writes",
-      "sliceId": "slice-ops",
+      "contextId": "slice-ops",
       "input": [],
       "produces": [
         "evt-entitlement-imported"
       ],
-      "rejections": []
+      "rejections": [],
+      "status": "exists"
     },
     {
       "type": "command",
       "id": "cmd-start-trial",
       "name": "Start Trial",
       "streamId": "lane-writes",
-      "sliceId": "slice-auth",
+      "contextId": "slice-auth",
       "input": [],
       "produces": [
         "evt-trial-started"
       ],
-      "rejections": []
+      "rejections": [],
+      "status": "exists"
     },
     {
       "type": "command",
@@ -1058,7 +1101,7 @@
       "name": "Open Cohort Window",
       "streamTag": "Cohort Window",
       "streamId": "lane-writes",
-      "sliceId": "slice-billing",
+      "contextId": "slice-billing",
       "input": [
         {
           "name": "cohort_window_id",
@@ -1118,14 +1161,15 @@
           "type": "integer",
           "description": "Price in cobalt for licenses in this cohort window."
         }
-      ]
+      ],
+      "status": "new"
     },
     {
       "type": "command",
       "id": "cmd-initiate-license-purchase",
       "name": "Initiate License Purchase",
       "streamId": "lane-writes",
-      "sliceId": "slice-billing",
+      "contextId": "slice-billing",
       "input": [
         {
           "name": "license_purchase_id",
@@ -1185,62 +1229,67 @@
           "type": "atom",
           "description": "Payment method collected from the learner at checkout. One of either Paystack or Monnify."
         }
-      ]
+      ],
+      "status": "new"
     },
     {
       "type": "command",
       "id": "cmd-activate-subscription",
       "name": "Activate Subscription",
       "streamId": "lane-writes",
-      "sliceId": "slice-billing",
+      "contextId": "slice-billing",
       "input": [],
       "produces": [
         "evt-subscription-activated"
       ],
-      "rejections": []
+      "rejections": [],
+      "status": "exists"
     },
     {
       "type": "command",
       "id": "cmd-update-subscription",
       "name": "Update Subscription",
       "streamId": "lane-writes",
-      "sliceId": "slice-billing",
+      "contextId": "slice-billing",
       "input": [],
       "produces": [
         "evt-subscription-updated"
       ],
-      "rejections": []
+      "rejections": [],
+      "status": "exists"
     },
     {
       "type": "command",
       "id": "cmd-cancel-subscription",
       "name": "Cancel Subscription",
       "streamId": "lane-writes",
-      "sliceId": "slice-billing",
+      "contextId": "slice-billing",
       "input": [],
       "produces": [
         "evt-subscription-cancelled"
       ],
-      "rejections": []
+      "rejections": [],
+      "status": "exists"
     },
     {
       "type": "command",
       "id": "cmd-initiate-payment",
       "name": "Initiate Payment",
       "streamId": "lane-writes",
-      "sliceId": "slice-billing",
+      "contextId": "slice-billing",
       "input": [],
       "produces": [
         "evt-payment-initiated"
       ],
-      "rejections": []
+      "rejections": [],
+      "status": "exists"
     },
     {
       "type": "command",
       "id": "cmd-initiate-single-charge",
       "name": "Initiate Single Charge",
       "streamId": "lane-writes",
-      "sliceId": "slice-billing",
+      "contextId": "slice-billing",
       "input": [
         {
           "name": "email",
@@ -1274,282 +1323,305 @@
           "type": "number",
           "description": "Amount to be paid in kobo for Paystack initialize."
         }
-      ]
+      ],
+      "status": "new"
     },
     {
       "type": "command",
       "id": "cmd-record-customer-redirect-success",
       "name": "Record Customer Redirect From Checkout Page To Success URL",
       "streamId": "lane-writes",
-      "sliceId": "slice-billing",
+      "contextId": "slice-billing",
       "input": [],
       "produces": [
         "evt-customer-redirected-to-success"
       ],
       "rejections": [],
-      "notes": "Issued from the Success Auto-Redirect URL after Paystack checkout. Produces Customer Redirected From Checkout Page To Success URL."
+      "notes": "Issued from the Success Auto-Redirect URL after Paystack checkout. Produces Customer Redirected From Checkout Page To Success URL.",
+      "status": "new"
     },
     {
       "type": "command",
       "id": "cmd-record-customer-redirect-failure",
       "name": "Record Customer Redirect From Checkout Page To Cancel URL",
       "streamId": "lane-writes",
-      "sliceId": "slice-billing",
+      "contextId": "slice-billing",
       "input": [],
       "produces": [
         "evt-customer-redirected-to-cancel"
       ],
       "rejections": [],
-      "notes": "Issued from the Failure Auto-Redirect URL after Paystack checkout. Produces Customer Redirected From Checkout Page To Cancel URL."
+      "notes": "Issued from the Failure Auto-Redirect URL after Paystack checkout. Produces Customer Redirected From Checkout Page To Cancel URL.",
+      "status": "new"
     },
     {
       "type": "command",
       "id": "cmd-confirm-payment",
       "name": "Confirm Payment",
       "streamId": "lane-writes",
-      "sliceId": "slice-billing",
+      "contextId": "slice-billing",
       "input": [],
       "produces": [
         "evt-payment-confirmed"
       ],
-      "rejections": []
+      "rejections": [],
+      "status": "exists"
     },
     {
       "type": "command",
       "id": "cmd-import-payment",
       "name": "Import Payment",
       "streamId": "lane-writes",
-      "sliceId": "slice-billing",
+      "contextId": "slice-billing",
       "input": [],
       "produces": [
         "evt-payment-imported"
       ],
-      "rejections": []
+      "rejections": [],
+      "status": "exists"
     },
     {
       "type": "command",
       "id": "cmd-record-manual-payment",
       "name": "Record Manual Payment",
       "streamId": "lane-writes",
-      "sliceId": "slice-billing",
+      "contextId": "slice-billing",
       "input": [],
       "produces": [
         "evt-manual-payment"
       ],
-      "rejections": []
+      "rejections": [],
+      "status": "exists"
     },
     {
       "type": "command",
       "id": "cmd-submit-exam",
       "name": "Submit Exam",
       "streamId": "lane-writes",
-      "sliceId": "slice-exam",
+      "contextId": "slice-exam",
       "input": [],
       "produces": [
         "evt-exam-submitted"
       ],
-      "rejections": []
+      "rejections": [],
+      "status": "exists"
     },
     {
       "type": "command",
       "id": "cmd-start-interview-session",
       "name": "Start Session",
       "streamId": "lane-writes",
-      "sliceId": "slice-interview",
+      "contextId": "slice-interview",
       "input": [],
       "produces": [
         "evt-interview-started"
       ],
-      "rejections": []
+      "rejections": [],
+      "status": "exists"
     },
     {
       "type": "command",
       "id": "cmd-score-interview-answer",
       "name": "Score Answer",
       "streamId": "lane-writes",
-      "sliceId": "slice-interview",
+      "contextId": "slice-interview",
       "input": [],
       "produces": [
         "evt-interview-scored"
       ],
-      "rejections": []
+      "rejections": [],
+      "status": "exists"
     },
     {
       "type": "command",
       "id": "cmd-advance-interview-question",
       "name": "Advance Question",
       "streamId": "lane-writes",
-      "sliceId": "slice-interview",
+      "contextId": "slice-interview",
       "input": [],
       "produces": [
         "evt-interview-advanced"
       ],
-      "rejections": []
+      "rejections": [],
+      "status": "exists"
     },
     {
       "type": "command",
       "id": "cmd-finish-interview-session",
       "name": "Finish Session",
       "streamId": "lane-writes",
-      "sliceId": "slice-interview",
+      "contextId": "slice-interview",
       "input": [],
       "produces": [
         "evt-interview-finished"
       ],
-      "rejections": []
+      "rejections": [],
+      "status": "exists"
     },
     {
       "type": "command",
       "id": "cmd-abandon-interview-session",
       "name": "Abandon Session",
       "streamId": "lane-writes",
-      "sliceId": "slice-interview",
+      "contextId": "slice-interview",
       "input": [],
       "produces": [
         "evt-interview-abandoned"
       ],
-      "rejections": []
+      "rejections": [],
+      "status": "exists"
     },
     {
       "type": "command",
       "id": "cmd-create-group",
       "name": "Create Group",
       "streamId": "lane-writes",
-      "sliceId": "slice-ops",
+      "contextId": "slice-ops",
       "input": [],
       "produces": [
         "evt-group-created"
       ],
-      "rejections": []
+      "rejections": [],
+      "status": "exists"
     },
     {
       "type": "command",
       "id": "cmd-set-join-code",
       "name": "Set Join Code",
       "streamId": "lane-writes",
-      "sliceId": "slice-groups",
+      "contextId": "slice-groups",
       "input": [],
       "produces": [
         "evt-join-code-set"
       ],
-      "rejections": []
+      "rejections": [],
+      "status": "exists"
     },
     {
       "type": "command",
       "id": "cmd-join-group",
       "name": "Join Group",
       "streamId": "lane-writes",
-      "sliceId": "slice-groups",
+      "contextId": "slice-groups",
       "input": [],
       "produces": [
         "evt-member-joined"
       ],
-      "rejections": []
+      "rejections": [],
+      "status": "exists"
     },
     {
       "type": "command",
       "id": "cmd-leave-group",
       "name": "Leave Group",
       "streamId": "lane-writes",
-      "sliceId": "slice-groups",
+      "contextId": "slice-groups",
       "input": [],
       "produces": [
         "evt-member-left"
       ],
       "rejections": [],
-      "notes": "Command exists; no product UI wired yet (LeaveGroup)"
+      "notes": "Command exists; no product UI wired yet (LeaveGroup)",
+      "status": "exists"
     },
     {
       "type": "command",
       "id": "cmd-update-group-settings",
       "name": "Update Group Settings",
       "streamId": "lane-writes",
-      "sliceId": "slice-ops",
+      "contextId": "slice-ops",
       "input": [],
       "produces": [
         "evt-group-settings-updated"
       ],
-      "rejections": []
+      "rejections": [],
+      "status": "exists"
     },
     {
       "type": "command",
       "id": "cmd-open-joint-exam",
       "name": "Open Joint Exam",
       "streamId": "lane-writes",
-      "sliceId": "slice-groups",
+      "contextId": "slice-groups",
       "input": [],
       "produces": [
         "evt-joint-opened"
       ],
-      "rejections": []
+      "rejections": [],
+      "status": "exists"
     },
     {
       "type": "command",
       "id": "cmd-close-joint-exam",
       "name": "Close Joint Exam",
       "streamId": "lane-writes",
-      "sliceId": "slice-groups",
+      "contextId": "slice-groups",
       "input": [],
       "produces": [
         "evt-joint-closed"
       ],
-      "rejections": []
+      "rejections": [],
+      "status": "exists"
     },
     {
       "type": "command",
       "id": "cmd-import-flag",
       "name": "Import Flag",
       "streamId": "lane-writes",
-      "sliceId": "slice-ops",
+      "contextId": "slice-ops",
       "input": [],
       "produces": [
         "evt-flag-imported"
       ],
-      "rejections": []
+      "rejections": [],
+      "status": "exists"
     },
     {
       "type": "command",
       "id": "cmd-raise-flag",
       "name": "Raise Flag",
       "streamId": "lane-writes",
-      "sliceId": "slice-trust",
+      "contextId": "slice-trust",
       "input": [],
       "produces": [
         "evt-flag-raised"
       ],
-      "rejections": []
+      "rejections": [],
+      "status": "exists"
     },
     {
       "type": "command",
       "id": "cmd-resolve-flag",
       "name": "Resolve Flag",
       "streamId": "lane-writes",
-      "sliceId": "slice-trust",
+      "contextId": "slice-trust",
       "input": [],
       "produces": [
         "evt-flag-resolved"
       ],
-      "rejections": []
+      "rejections": [],
+      "status": "exists"
     },
     {
       "type": "dataTable",
       "id": "data-table-devices",
       "name": "Devices",
       "streamId": "lane-writes",
-      "sliceId": "slice-auth",
+      "contextId": "slice-auth",
       "fields": [],
       "fedBy": [
         "evt-device-imported",
         "evt-device-registered",
         "evt-device-revoked"
-      ]
+      ],
+      "status": "exists"
     },
     {
       "type": "dataTable",
       "id": "data-table-entitlement",
       "name": "Entitlement",
       "streamId": "lane-writes",
-      "sliceId": "slice-billing",
+      "contextId": "slice-billing",
       "fields": [],
       "fedBy": [
         "evt-entitlement-imported",
@@ -1557,14 +1629,15 @@
         "evt-subscription-activated",
         "evt-subscription-updated",
         "evt-subscription-cancelled"
-      ]
+      ],
+      "status": "exists"
     },
     {
       "type": "dataTable",
       "id": "data-table-initiated-license-purchases",
       "name": "Initiated License Purchases",
       "streamId": "lane-writes",
-      "sliceId": "slice-billing",
+      "contextId": "slice-billing",
       "fields": [
         {
           "name": "license_purchase_id",
@@ -1599,14 +1672,15 @@
       ],
       "fedBy": [
         "evt-license-purchase-initiated"
-      ]
+      ],
+      "status": "new"
     },
     {
       "type": "dataTable",
       "id": "data-table-registered-emails",
       "name": "Registered Emails",
       "streamId": "lane-writes",
-      "sliceId": "slice-billing",
+      "contextId": "slice-billing",
       "fields": [
         {
           "name": "user_id",
@@ -1632,14 +1706,15 @@
       ],
       "fedBy": [
         "evt-user-registered"
-      ]
+      ],
+      "status": "new"
     },
     {
       "type": "dataTable",
       "id": "data-table-cohort-window-prices",
       "name": "Cohort Window Prices",
       "streamId": "lane-writes",
-      "sliceId": "slice-billing",
+      "contextId": "slice-billing",
       "fields": [
         {
           "name": "cohort_window_id",
@@ -1664,14 +1739,15 @@
       ],
       "fedBy": [
         "evt-cohort-window-opened"
-      ]
+      ],
+      "status": "new"
     },
     {
       "type": "dataTable",
       "id": "data-table-open-windows",
       "name": "Open Windows",
       "streamId": "lane-writes",
-      "sliceId": "slice-billing",
+      "contextId": "slice-billing",
       "fields": [
         {
           "name": "cohort_window_id",
@@ -1716,28 +1792,30 @@
       ],
       "fedBy": [
         "evt-cohort-window-opened"
-      ]
+      ],
+      "status": "new"
     },
     {
       "type": "dataTable",
       "id": "data-table-payments",
       "name": "Payments",
       "streamId": "lane-writes",
-      "sliceId": "slice-billing",
+      "contextId": "slice-billing",
       "fields": [],
       "fedBy": [
         "evt-payment-initiated",
         "evt-payment-confirmed",
         "evt-payment-imported",
         "evt-manual-payment"
-      ]
+      ],
+      "status": "exists"
     },
     {
       "type": "dataTable",
       "id": "data-table-open-cohort-windows",
       "name": "Open Cohort Windows",
       "streamId": "lane-writes",
-      "sliceId": "slice-available-license-cards",
+      "contextId": "slice-available-license-cards",
       "fields": [
         {
           "name": "cohort_window_id",
@@ -1772,14 +1850,15 @@
       ],
       "fedBy": [
         "evt-cohort-window-opened"
-      ]
+      ],
+      "status": "new"
     },
     {
       "type": "dataTable",
       "id": "data-table-paystack-checkout",
       "name": "Initiated Transactions",
       "streamId": "lane-writes",
-      "sliceId": "slice-paystack-checkout",
+      "contextId": "slice-paystack-checkout",
       "fields": [
         {
           "name": "transaction_id",
@@ -1804,25 +1883,27 @@
       ],
       "fedBy": [
         "evt-single-charge-initiated"
-      ]
+      ],
+      "status": "new"
     },
     {
       "type": "dataTable",
       "id": "data-table-attempts",
       "name": "Attempts",
       "streamId": "lane-writes",
-      "sliceId": "slice-exam",
+      "contextId": "slice-exam",
       "fields": [],
       "fedBy": [
         "evt-exam-submitted"
-      ]
+      ],
+      "status": "exists"
     },
     {
       "type": "dataTable",
       "id": "data-table-interview-session",
       "name": "Interview Session",
       "streamId": "lane-writes",
-      "sliceId": "slice-interview",
+      "contextId": "slice-interview",
       "fields": [],
       "fedBy": [
         "evt-interview-started",
@@ -1830,125 +1911,136 @@
         "evt-interview-advanced",
         "evt-interview-finished",
         "evt-interview-abandoned"
-      ]
+      ],
+      "status": "exists"
     },
     {
       "type": "dataTable",
       "id": "data-table-interview-review",
       "name": "Interview Review",
       "streamId": "lane-writes",
-      "sliceId": "slice-interview",
+      "contextId": "slice-interview",
       "fields": [],
       "fedBy": [
         "evt-interview-scored"
-      ]
+      ],
+      "status": "exists"
     },
     {
       "type": "dataTable",
       "id": "data-table-groups",
       "name": "Study Groups",
       "streamId": "lane-writes",
-      "sliceId": "slice-groups",
+      "contextId": "slice-groups",
       "fields": [],
       "fedBy": [
         "evt-group-created",
         "evt-group-settings-updated",
         "evt-join-code-set"
-      ]
+      ],
+      "status": "exists"
     },
     {
       "type": "dataTable",
       "id": "data-table-memberships",
       "name": "Memberships",
       "streamId": "lane-writes",
-      "sliceId": "slice-groups",
+      "contextId": "slice-groups",
       "fields": [],
       "fedBy": [
         "evt-member-joined",
         "evt-member-left"
-      ]
+      ],
+      "status": "exists"
     },
     {
       "type": "dataTable",
       "id": "data-table-joint-sessions",
       "name": "Joint Sessions",
       "streamId": "lane-writes",
-      "sliceId": "slice-groups",
+      "contextId": "slice-groups",
       "fields": [],
       "fedBy": [
         "evt-joint-opened",
         "evt-joint-closed"
-      ]
+      ],
+      "status": "exists"
     },
     {
       "type": "dataTable",
       "id": "data-table-flags",
       "name": "Question Flags",
       "streamId": "lane-writes",
-      "sliceId": "slice-trust",
+      "contextId": "slice-trust",
       "fields": [],
       "fedBy": [
         "evt-flag-imported",
         "evt-flag-raised",
         "evt-flag-resolved"
-      ]
+      ],
+      "status": "exists"
     },
     {
       "type": "screen",
       "id": "scr-auth-google",
       "name": "Google sign-in",
       "streamId": "lane-visitor",
-      "sliceId": "slice-auth",
+      "contextId": "slice-auth",
       "actor": "Visitor",
       "bindings": [],
-      "notes": "GET /auth/google/callback — AuthController"
+      "notes": "GET /auth/google/callback — AuthController",
+      "status": "exists"
     },
     {
       "type": "screen",
       "id": "scr-mobile-auth",
       "name": "Mobile sign-in",
       "streamId": "lane-visitor",
-      "sliceId": "slice-auth",
+      "contextId": "slice-auth",
       "actor": "Visitor",
       "bindings": [],
-      "notes": "POST /api/mobile/v1/auth/google|guest"
+      "notes": "POST /api/mobile/v1/auth/google|guest",
+      "status": "exists"
     },
     {
       "type": "screen",
       "id": "scr-settings-devices",
       "name": "Settings · devices",
       "streamId": "lane-authenticated-learner",
-      "sliceId": "slice-auth",
+      "contextId": "slice-auth",
       "actor": "Authenticated Learner",
       "bindings": [],
-      "notes": "SettingsLive revoke_device"
+      "notes": "SettingsLive revoke_device",
+      "status": "exists"
     },
     {
       "type": "screen",
       "id": "scr-mobile-settings",
       "name": "Mobile · devices",
       "streamId": "lane-authenticated-learner",
-      "sliceId": "slice-auth",
+      "contextId": "slice-auth",
       "actor": "Authenticated Learner",
       "bindings": [],
-      "notes": "DELETE /api/mobile/v1/devices/:token"
+      "notes": "DELETE /api/mobile/v1/devices/:token",
+      "status": "exists"
     },
     {
       "type": "screen",
       "id": "scr-subscription",
       "name": "Subscription checkout",
       "streamId": "lane-subscriber",
-      "sliceId": "slice-billing",
+      "contextId": "slice-billing",
       "actor": "Subscriber",
       "bindings": [],
-      "notes": "/settings/subscription — start_checkout, cancel"
+      "notes": "/settings/subscription — start_checkout, cancel",
+      "status": "exists"
     },
     {
       "type": "screen",
       "id": "scr-payment-page",
       "name": "License Purchase Page",
       "streamId": "lane-authenticated-learner",
-      "sliceId": "slice-paystack-checkout",
+      "contextId": "slice-paystack-checkout",
       "actor": "Authenticated Learner",
       "bindings": [
         {
@@ -1968,144 +2060,158 @@
           }
         }
       ],
-      "notes": "In-app payment page that hands the customer off to hosted Paystack checkout. Reconnects the License Checkout Modal path."
+      "notes": "In-app payment page that hands the customer off to hosted Paystack checkout. Reconnects the License Checkout Modal path.",
+      "status": "new"
     },
     {
       "type": "screen",
       "id": "scr-transaction-status",
       "name": "Transaction Status Page",
       "streamId": "lane-authenticated-learner",
-      "sliceId": "slice-paystack-checkout",
+      "contextId": "slice-paystack-checkout",
       "actor": "Authenticated Learner",
       "bindings": [],
-      "notes": "In-app landing page after Paystack auto-redirect URLs. Stands alone — does not issue a command."
+      "notes": "In-app landing page after Paystack auto-redirect URLs. Stands alone — does not issue a command.",
+      "status": "new"
     },
     {
       "type": "screen",
       "id": "scr-pay-return",
       "name": "Payment return",
       "streamId": "lane-subscriber",
-      "sliceId": "slice-billing",
+      "contextId": "slice-billing",
       "actor": "Subscriber",
       "bindings": [],
-      "notes": "/pay/return — activate_after_checkout"
+      "notes": "/pay/return — activate_after_checkout",
+      "status": "exists"
     },
     {
       "type": "screen",
       "id": "scr-mobile-billing",
       "name": "Mobile billing",
       "streamId": "lane-subscriber",
-      "sliceId": "slice-billing",
+      "contextId": "slice-billing",
       "actor": "Subscriber",
       "bindings": [],
-      "notes": "/api/mobile/v1/billing/*"
+      "notes": "/api/mobile/v1/billing/*",
+      "status": "exists"
     },
     {
       "type": "screen",
       "id": "scr-sys-grant-manual",
       "name": "Manual payment (ops)",
       "streamId": "lane-product-admin",
-      "sliceId": "slice-billing",
+      "contextId": "slice-billing",
       "actor": "Product admin",
       "bindings": [],
-      "notes": "Billing.grant_manual — IEx/scripts"
+      "notes": "Billing.grant_manual — IEx/scripts",
+      "status": "exists"
     },
     {
       "type": "screen",
       "id": "scr-me-hub",
       "name": "Practice hub",
       "streamId": "lane-authenticated-learner",
-      "sliceId": "slice-exam",
+      "contextId": "slice-exam",
       "actor": "Authenticated Learner",
       "bindings": [],
-      "notes": "/me/:slug — exam submit, flag during drill/exam"
+      "notes": "/me/:slug — exam submit, flag during drill/exam",
+      "status": "exists"
     },
     {
       "type": "screen",
       "id": "scr-joint-exam",
       "name": "Joint exam",
       "streamId": "lane-group-member",
-      "sliceId": "slice-exam",
+      "contextId": "slice-exam",
       "actor": "Group member",
       "bindings": [],
-      "notes": "/study-groups/:id/take/:sid"
+      "notes": "/study-groups/:id/take/:sid",
+      "status": "exists"
     },
     {
       "type": "screen",
       "id": "scr-mobile-practice",
       "name": "Mobile practice",
       "streamId": "lane-authenticated-learner",
-      "sliceId": "slice-exam",
+      "contextId": "slice-exam",
       "actor": "Authenticated Learner",
       "bindings": [],
-      "notes": "POST /api/mobile/v1/exams/submit, /questions/flag"
+      "notes": "POST /api/mobile/v1/exams/submit, /questions/flag",
+      "status": "exists"
     },
     {
       "type": "screen",
       "id": "scr-interview",
       "name": "Interview drill",
       "streamId": "lane-authenticated-learner",
-      "sliceId": "slice-interview",
+      "contextId": "slice-interview",
       "actor": "Authenticated Learner",
       "bindings": [],
-      "notes": "/interview — MeLive interview flow (web only)"
+      "notes": "/interview — MeLive interview flow (web only)",
+      "status": "exists"
     },
     {
       "type": "screen",
       "id": "scr-study-group",
       "name": "Study group admin",
       "streamId": "lane-group-host",
-      "sliceId": "slice-groups",
+      "contextId": "slice-groups",
       "actor": "Group host",
       "bindings": [],
-      "notes": "/study-groups/:id — invite, joint exam open/close"
+      "notes": "/study-groups/:id — invite, joint exam open/close",
+      "status": "exists"
     },
     {
       "type": "screen",
       "id": "scr-join-group",
       "name": "Join study group",
       "streamId": "lane-group-member",
-      "sliceId": "slice-groups",
+      "contextId": "slice-groups",
       "actor": "Group member",
       "bindings": [],
-      "notes": "/study-groups/join/:code"
+      "notes": "/study-groups/join/:code",
+      "status": "exists"
     },
     {
       "type": "screen",
       "id": "scr-mobile-join-group",
       "name": "Mobile · join group",
       "streamId": "lane-group-member",
-      "sliceId": "slice-groups",
+      "contextId": "slice-groups",
       "actor": "Group member",
       "bindings": [],
-      "notes": "POST /api/mobile/v1/study-groups/join"
+      "notes": "POST /api/mobile/v1/study-groups/join",
+      "status": "exists"
     },
     {
       "type": "screen",
       "id": "scr-mobile-study-groups",
       "name": "Mobile · group host",
       "streamId": "lane-group-host",
-      "sliceId": "slice-groups",
+      "contextId": "slice-groups",
       "actor": "Group host",
       "bindings": [],
-      "notes": "/api/mobile/v1/study-groups/* — invite, joint exam"
+      "notes": "/api/mobile/v1/study-groups/* — invite, joint exam",
+      "status": "exists"
     },
     {
       "type": "screen",
       "id": "scr-settings-admin",
       "name": "Settings · admin",
       "streamId": "lane-product-admin",
-      "sliceId": "slice-trust",
+      "contextId": "slice-trust",
       "actor": "Product admin",
       "bindings": [],
-      "notes": "/settings/admin — resolve_flag"
+      "notes": "/settings/admin — resolve_flag",
+      "status": "exists"
     },
     {
       "type": "trigger",
       "id": "trg-window-opening-form",
       "name": "Window Opening Form",
       "streamId": "lane-product-admin",
-      "sliceId": "slice-billing",
+      "contextId": "slice-billing",
       "actor": "Product admin",
       "parents": [
         "Cohort Window Page"
@@ -2129,25 +2235,27 @@
           "description": "Price in cobalt for licenses in this cohort window.",
           "category": "collected"
         }
-      ]
+      ],
+      "status": "new"
     },
     {
       "type": "trigger",
       "id": "trg-open-window-list",
       "name": "Open Window List",
       "streamId": "lane-product-admin",
-      "sliceId": "slice-billing",
+      "contextId": "slice-billing",
       "actor": "Product admin",
       "parents": [
         "Cohort Window Page"
-      ]
+      ],
+      "status": "new"
     },
     {
       "type": "trigger",
       "id": "trg-license-checkout-modal",
       "name": "License Checkout Modal",
       "streamId": "lane-authenticated-learner",
-      "sliceId": "slice-billing",
+      "contextId": "slice-billing",
       "actor": "Subscriber",
       "parents": [
         "License Purchase Page"
@@ -2183,14 +2291,15 @@
           "description": "User ID of the learner checking out. Sourced from the signed-in session, not shown or entered on the modal.",
           "category": "metadata"
         }
-      ]
+      ],
+      "status": "new"
     },
     {
       "type": "trigger",
       "id": "trg-available-license-cards",
       "name": "Available License Cards",
       "streamId": "lane-authenticated-learner",
-      "sliceId": "slice-available-license-cards",
+      "contextId": "slice-available-license-cards",
       "actor": "Subscriber",
       "parents": [
         "License Purchase Page"
@@ -2208,55 +2317,60 @@
           "description": "Display name of the open cohort window.",
           "category": "presented"
         }
-      ]
+      ],
+      "status": "new"
     },
     {
       "type": "trigger",
       "id": "trg-paystack-checkout",
       "name": "Paystack Checkout Page",
       "streamId": "lane-authenticated-learner",
-      "sliceId": "slice-paystack-checkout",
+      "contextId": "slice-paystack-checkout",
       "actor": "Authenticated Learner",
       "external": true,
-      "notes": "EXTERNAL — Hosted Paystack checkout outside the product. Customer pays here, then hits a success or failure auto-redirect URL."
+      "notes": "EXTERNAL — Hosted Paystack checkout outside the product. Customer pays here, then hits a success or failure auto-redirect URL.",
+      "status": "new"
     },
     {
       "type": "trigger",
       "id": "trg-auto-redirect-success",
       "name": "Success Auto-Redirect URL",
       "streamId": "lane-authenticated-learner",
-      "sliceId": "slice-paystack-checkout",
+      "contextId": "slice-paystack-checkout",
       "actor": "Authenticated Learner",
       "autoRedirect": true,
-      "notes": "Paystack success return URL. Issues Record Customer Redirect From Checkout Page To Success URL, then redirects to the Transaction Status Page."
+      "notes": "Paystack success return URL. Issues Record Customer Redirect From Checkout Page To Success URL, then redirects to the Transaction Status Page.",
+      "status": "new"
     },
     {
       "type": "trigger",
       "id": "trg-auto-redirect-failure",
       "name": "Failure Auto-Redirect URL",
       "streamId": "lane-authenticated-learner",
-      "sliceId": "slice-paystack-checkout",
+      "contextId": "slice-paystack-checkout",
       "actor": "Authenticated Learner",
       "autoRedirect": true,
-      "notes": "Paystack failure/cancel return URL. Issues Record Customer Redirect From Checkout Page To Cancel URL, then redirects to the Transaction Status Page."
+      "notes": "Paystack failure/cancel return URL. Issues Record Customer Redirect From Checkout Page To Cancel URL, then redirects to the Transaction Status Page.",
+      "status": "new"
     },
     {
       "type": "automation",
       "id": "auto-device-cap",
       "name": "Device cap",
       "streamId": "lane-visitor",
-      "sliceId": "slice-auth",
+      "contextId": "slice-auth",
       "observes": [
         "data-table-devices"
       ],
-      "notes": "Accounts.register_device revokes the oldest device past the cap"
+      "notes": "Accounts.register_device revokes the oldest device past the cap",
+      "status": "exists"
     },
     {
       "type": "automation",
       "id": "auto-subscription-charge",
       "name": "Paystack Payment Initiator",
       "streamId": "lane-authenticated-learner",
-      "sliceId": "slice-billing",
+      "contextId": "slice-billing",
       "observes": [
         "data-table-initiated-license-purchases",
         "data-table-registered-emails",
@@ -2351,60 +2465,66 @@
             }
           ]
         }
-      ]
+      ],
+      "status": "new"
     },
     {
       "type": "automation",
       "id": "auto-paystack-webhook",
       "name": "Paystack webhook",
       "streamId": "lane-subscriber",
-      "sliceId": "slice-billing",
+      "contextId": "slice-billing",
       "observes": [
         "data-table-payments"
       ],
-      "notes": "POST /webhooks/paystack — translation into billing commands"
+      "notes": "POST /webhooks/paystack — translation into billing commands",
+      "status": "exists"
     },
     {
       "type": "automation",
       "id": "auto-monnify-webhook",
       "name": "Monnify webhook",
       "streamId": "lane-subscriber",
-      "sliceId": "slice-billing",
+      "contextId": "slice-billing",
       "observes": [
         "data-table-payments"
       ],
-      "notes": "POST /webhooks/monnify"
+      "notes": "POST /webhooks/monnify",
+      "status": "exists"
     },
     {
       "type": "automation",
       "id": "auto-billing-reconcile",
       "name": "Billing reconcile",
       "streamId": "lane-subscriber",
-      "sliceId": "slice-billing",
+      "contextId": "slice-billing",
       "observes": [
         "data-table-payments"
       ],
-      "notes": "Billing.reconcile_reference on return URL"
+      "notes": "Billing.reconcile_reference on return URL",
+      "status": "exists"
     },
     {
       "type": "automation",
       "id": "auto-billing-poll",
       "name": "Billing poll",
       "streamId": "lane-subscriber",
-      "sliceId": "slice-billing",
+      "contextId": "slice-billing",
       "observes": [
         "data-table-entitlement"
       ],
-      "notes": "Billing.Poller every 24h — poll_all, Monnify renewals"
+      "notes": "Billing.Poller every 24h — poll_all, Monnify renewals",
+      "status": "exists"
     },
     {
       "type": "automation",
       "id": "auto-ops-migration",
       "name": "Ops migration",
       "streamId": "lane-product-admin",
-      "sliceId": "slice-ops",
+      "contextId": "slice-ops",
       "observes": [],
-      "notes": "IEx: seed groups, imports, group settings rename"
+      "notes": "IEx: seed groups, imports, group settings rename",
+      "status": "exists"
     }
   ],
   "edges": [
@@ -3499,6 +3619,71 @@
       "from": "data-table-cohort-window-prices",
       "to": "auto-subscription-charge",
       "rel": "observes"
+    }
+  ],
+  "stories": [
+    {
+      "id": "story-paystack-checkout",
+      "name": "Paystack checkout",
+      "description": "Collect one payment through Paystack's hosted checkout: initiate the charge, send the customer out, record where they come back, verify the result. Reusable from any story that takes a payment.",
+      "steps": [
+        {
+          "event": "evt-single-charge-initiated"
+        },
+        {
+          "event": "evt-customer-redirected-to-success"
+        },
+        {
+          "event": "evt-customer-redirected-to-cancel"
+        },
+        {
+          "event": "evt-charge-status-verified"
+        },
+        {
+          "event": "evt-charge-succeeded"
+        }
+      ]
+    },
+    {
+      "id": "story-license-purchase",
+      "name": "License purchase",
+      "description": "A registered user buys a license in an open cohort window, paying through Paystack. Presumes User Registered, which ApexBee does not emit yet.",
+      "steps": [
+        {
+          "event": "evt-user-registered"
+        },
+        {
+          "event": "evt-cohort-window-opened"
+        },
+        {
+          "event": "evt-license-purchase-initiated"
+        },
+        {
+          "story": "story-paystack-checkout"
+        },
+        {
+          "event": "evt-license-issued"
+        },
+        {
+          "event": "evt-cohort-window-closed"
+        }
+      ]
+    },
+    {
+      "id": "story-onboarding",
+      "name": "Onboarding",
+      "description": "DRAFT: a person signs up, their device is registered and their trial starts. Membership is a first guess for review; User Registered is the part that does not exist in ApexBee yet.",
+      "steps": [
+        {
+          "event": "evt-user-registered"
+        },
+        {
+          "event": "evt-device-registered"
+        },
+        {
+          "event": "evt-trial-started"
+        }
+      ]
     }
   ]
 }

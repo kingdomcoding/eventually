@@ -77,7 +77,10 @@ export type StickyData = {
   /** Report sticky box size so lane packing can clear expansions. */
   onMeasuredSize?: (nodeId: string, size: { width: number; height: number }) => void;
   isFocusAnchor?: boolean;
-  onWorkflowRoute?: boolean;
+  /** Names of other stories that also contain this event (Timeline, events only). */
+  alsoInStories?: string[];
+  /** Small status pill: an event's version, "Live", or "Dev". Omitted = no pill. */
+  pill?: string;
   selected?: boolean;
   displayTier?: DisplayTier;
   previewPhase?: string;
@@ -476,7 +479,7 @@ function StickyNodeComponent({ id, data }: NodeProps) {
     .join(" ");
 
   const classNames = ["sticky", d.kind];
-  if ((d.onWorkflowRoute || d.selected) && tier !== "hidden") classNames.push("sticky--workflow-route");
+  if (d.selected && tier !== "hidden") classNames.push("sticky--selected");
   if (tier === "hidden") classNames.push("sticky--hidden");
   if (tier === "context") classNames.push("sticky--context");
   if (tier === "preview") classNames.push("sticky--preview", `sticky--preview-${d.previewPhase ?? "idle"}`);
@@ -536,6 +539,14 @@ function StickyNodeComponent({ id, data }: NodeProps) {
           <div className="kind">
             {kindIconKey ? <KindIcon iconKey={kindIconKey} /> : null}
             {formatStickyKindLabel(d)}
+            {d.pill ? (
+              <span
+                className={`sticky-pill${d.pill === "Dev" ? " sticky-pill--dev" : ""}`}
+                title={d.pill === "Dev" ? "Not in ApexBee yet" : "In ApexBee"}
+              >
+                {d.pill}
+              </span>
+            ) : null}
           </div>
           {contextInHeader ? <div className="sticky-parents">{d.laneLabel}</div> : null}
           {automationWhoLabel ? <div className="sticky-lane">{automationWhoLabel}</div> : null}
@@ -548,6 +559,9 @@ function StickyNodeComponent({ id, data }: NodeProps) {
           ) : null}
         </div>
         <div className="name">{d.name}</div>
+        {d.alsoInStories?.length ? (
+          <div className="sticky__also-in">Also in: {d.alsoInStories.join(", ")}</div>
+        ) : null}
         {d.streamTag ? (
           <div className={dataTableMetaClass}>
             <div className="sticky-data-table-context">

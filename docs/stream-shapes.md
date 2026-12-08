@@ -16,11 +16,11 @@ Each **streams** stream can carry optional `streamShape` metadata beside `stream
 - `ordersBefore` — required precedence on the same stream (then).
 - `loopsBack` — optional cycle on a stream when the context allows repeating a step.
 
-Workflow routing uses then + loop-back + pool clique reachability on **one stream only**.
+Stream shapes describe **one stream only**. A path across streams is a *story* (see `stories.md`).
 
 ## Timeline mode
 
-**Stream** layout uses this metadata (multi-row EventStore streams). **Timeline** mode uses `meta.narrativeOrder` (event id list) for a single horizontal story spine with commands, views, and screens in their bands; stream spine edges are hidden. Future scoped timelines can reuse the same order + a subset filter without changing layout APIs.
+**Stream** layout uses this metadata (multi-row EventStore streams). **Timeline** mode uses `meta.narrativeOrder` (event id list) for a single horizontal story spine with commands, views, and screens in their bands; stream spine edges are hidden. A *story* (see `stories.md`) scopes the timeline to a subset with its own order.
 
 ## Sample
 

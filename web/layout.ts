@@ -131,7 +131,7 @@ function screenTimelineIndex(
       return anchor?.timelineIndex ?? 0;
     }
   }
-  const inSlice = doc.nodes.filter((x) => x.sliceId === n.sliceId);
+  const inSlice = doc.nodes.filter((x) => x.contextId === n.contextId);
   const evt = inSlice.find((x) => x.type === "event");
   return evt?.type === "event" ? evt.timelineIndex : 0;
 }
@@ -268,8 +268,8 @@ function computeStreamLayout(doc: BlueprintDocument): LayoutResult {
     return (sliceXByStream.get(streamId) ?? defaultSliceX)(timelineIndex);
   }
 
-  function timelineXForSlice(sliceId: string): number {
-    const inSlice = doc.nodes.filter((n) => n.sliceId === sliceId);
+  function timelineXForSlice(contextId: string): number {
+    const inSlice = doc.nodes.filter((n) => n.contextId === contextId);
     const evt = inSlice.find((n) => n.type === "event");
     if (evt && evt.type === "event") return xOnStream(evt.streamId, evt.timelineIndex);
     const linked = doc.edges
@@ -335,7 +335,7 @@ function computeStreamLayout(doc: BlueprintDocument): LayoutResult {
         placeScreen(n.id, viewPos?.x ?? defaultSliceX(0), n.streamId, laneTop);
         continue;
       }
-      placeScreen(n.id, timelineXForSlice(n.sliceId), n.streamId, laneTop);
+      placeScreen(n.id, timelineXForSlice(n.contextId), n.streamId, laneTop);
     }
   }
 

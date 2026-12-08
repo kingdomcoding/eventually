@@ -31,12 +31,35 @@ export const BlueprintMetaSchema = z.object({
   updatedAt: z.string().datetime().optional(),
 });
 
+/**
+ * One step of a story: an event (by id) or a call to another story.
+ * Steps reference model nodes; they never copy them, so one event can sit in many stories.
+ */
+export const StoryStepSchema = z.union([
+  z.object({ event: z.string().min(1) }),
+  z.object({ story: z.string().min(1) }),
+]);
+
+export type StoryStep = z.infer<typeof StoryStepSchema>;
+
+/** A named, ordered path through the model (e.g. "License purchase"). May call other stories. */
+export const StorySchema = z.object({
+  id: z.string().min(1),
+  name: z.string().min(1),
+  description: z.string().optional(),
+  steps: z.array(StoryStepSchema).min(1),
+});
+
+export type Story = z.infer<typeof StorySchema>;
+
 export const BlueprintDocumentSchema = z.object({
   schemaVersion: z.literal(1),
   meta: BlueprintMetaSchema,
   streams: z.array(StreamSchema).min(1),
   nodes: z.array(BlueprintNodeSchema),
   edges: z.array(BlueprintEdgeSchema),
+  /** Named stories. Absent = only the implicit "All" view over meta.narrativeOrder. */
+  stories: z.array(StorySchema).default([]),
 });
 
 export type BlueprintDocument = z.infer<typeof BlueprintDocumentSchema>;

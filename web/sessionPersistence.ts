@@ -16,8 +16,7 @@ function normalizeBoard(raw: SessionSnapshot["board"]): SessionSnapshot["board"]
     openEventIds: [...raw.openEventIds],
     openOrder: [...raw.openOrder],
     focusAnchorId: raw.focusAnchorId ?? null,
-    workflowFromEventId: raw.workflowFromEventId ?? null,
-    workflowToEventId: raw.workflowToEventId ?? null,
+    activeStoryId: raw.activeStoryId ?? null,
   };
 }
 

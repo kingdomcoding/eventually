@@ -331,7 +331,7 @@ test("apex timeline places external Paystack checkout with the payment page colu
   const openCohortWindows = apex.nodes.find((n) => n.id === "data-table-open-cohort-windows");
   assert.ok(openCohortWindows?.type === "dataTable");
   assert.equal(openCohortWindows.name, "Open Cohort Windows");
-  assert.equal(openCohortWindows.sliceId, "slice-available-license-cards");
+  assert.equal(openCohortWindows.contextId, "slice-available-license-cards");
   assert.deepEqual(openCohortWindows.fedBy, ["evt-cohort-window-opened"]);
   assert.deepEqual(
     openCohortWindows.fields.map((f) => f.name),
@@ -345,7 +345,7 @@ test("apex timeline places external Paystack checkout with the payment page colu
   const availableLicenseCards = apex.nodes.find((n) => n.id === "trg-available-license-cards");
   assert.ok(availableLicenseCards?.type === "trigger");
   assert.equal(availableLicenseCards.name, "Available License Cards");
-  assert.equal(availableLicenseCards.sliceId, "slice-available-license-cards");
+  assert.equal(availableLicenseCards.contextId, "slice-available-license-cards");
   assert.deepEqual(availableLicenseCards.parents, ["License Purchase Page"]);
   assert.deepEqual(
     availableLicenseCards.fields?.map((f) => f.name),
@@ -362,8 +362,8 @@ test("apex timeline places external Paystack checkout with the payment page colu
     "Available License Cards fields are Data Presented",
   );
   assert.notEqual(
-    availableLicenseCards.sliceId,
-    apex.nodes.find((n) => n.id === "trg-license-checkout-modal")?.sliceId,
+    availableLicenseCards.contextId,
+    apex.nodes.find((n) => n.id === "trg-license-checkout-modal")?.contextId,
     "Available License Cards is a different slice from License Checkout Modal",
   );
   assert.equal(apex.nodes.find((n) => n.id === "trg-available-licenses"), undefined);
