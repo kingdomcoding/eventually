@@ -11,6 +11,7 @@ export const SOURCE_STROKE: Record<string, string> = {
   dataTable: "#6fd06f",
   screen: "#f4f6fa",
   bridge: BRIDGE_FACE,
+  external: "#8a5c3a",
 };
 
 const REL_LABEL: Record<string, string> = {
@@ -24,6 +25,8 @@ function handlesFor(rel: string): { sourceHandle: string; targetHandle: string }
   if (rel === "ordersBefore") return { sourceHandle: "r-out", targetHandle: "l-in" };
   if (rel === "updates") return { sourceHandle: "t-out", targetHandle: "b-in" };
   if (rel === "rendersOn") return { sourceHandle: "t-out", targetHandle: "b-in" };
+  // Bridge up to the external it faces.
+  if (rel === "exchangesWith") return { sourceHandle: "t-out", targetHandle: "b-in" };
   // Data table (mid) → bridge (UI): leave top of table, enter bottom of gear.
   if (rel === "observes") return { sourceHandle: "t-out", targetHandle: "b-in" };
   return { sourceHandle: "b-out", targetHandle: "t-in" };
@@ -42,7 +45,21 @@ function isLongRangeUpdate(
   return Math.abs(a.x - b.x) > NODE_W * 0.6;
 }
 
-const PRIMARY_RELS = new Set(["issues", "produces", "updates", "rendersOn", "observes"]);
+// exchangesWith counts as main-line weight so its arrowheads match the rest of the model
+// (marker size scales with stroke width).
+const PRIMARY_RELS = new Set(["issues", "produces", "updates", "rendersOn", "observes", "exchangesWith"]);
+
+/**
+ * Which way data flows on a bridge-to-outside link. Only presents: toward the outside. Only collects: toward the
+ * bridge. Both, or neither listed: both ways.
+ */
+export function exchangeDirection(presents?: string[], collects?: string[]): "out" | "in" | "both" {
+  const out = Boolean(presents?.length);
+  const inn = Boolean(collects?.length);
+  if (out && !inn) return "out";
+  if (inn && !out) return "in";
+  return "both";
+}
 const STROKE_DASH = "7 5";
 
 /** Deeper handle-normal entry so the shaft meets the arrowhead cleanly. */
@@ -83,18 +100,24 @@ export function buildEdges(
     const sourceType = doc.nodes.find((n) => n.id === e.from)?.type;
     const stroke = (sourceType && SOURCE_STROKE[sourceType]) || "#5a6a7a";
 
+    const direction = e.rel === "exchangesWith" ? exchangeDirection(e.presents, e.collects) : null;
+    // Collected-only links point from the outside back to the bridge.
+    const reversed = direction === "in";
+    const marker = { type: MarkerType.ArrowClosed, orient: "auto" as const, color: stroke };
+
     return {
       id: e.id,
-      source: e.from,
-      target: e.to,
+      source: reversed ? e.to : e.from,
+      target: reversed ? e.from : e.to,
       // Redirects: Bezier right→top. Loops: smoothstep. All else: deepened Bezier entry.
       type: isLoop ? "smoothstep" : VERTICAL_ENTRY_EDGE_TYPE,
       zIndex: isPrimary ? 6 : isLoop || isRedirect ? 3 : 2,
-      ...handlesFor(e.rel),
+      ...(reversed ? handlesFor("issues") : handlesFor(e.rel)),
       // orient:"auto" rotates the arrow to the path's end tangent so the shaft
       // enters the base squarely on Bezier, smoothstep, and redirect edges alike.
       // color matches the edge stroke so arrowheads are not a shared default fill.
-      markerEnd: { type: MarkerType.ArrowClosed, orient: "auto", color: stroke },
+      markerEnd: marker,
+      ...(direction === "both" ? { markerStart: { ...marker, orient: "auto-start-reverse" as const } } : {}),
       animated: false,
       ...(label
         ? {

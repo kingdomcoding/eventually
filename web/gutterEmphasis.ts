@@ -1,7 +1,7 @@
 import type { BlueprintDocument, StreamBand } from "@schema/document.js";
 import type { StreamRow } from "./layoutMetrics.js";
 import { BAND_GAP } from "./layoutMetrics.js";
-import { TIMELINE_EVENTS_ROW_ID, TIMELINE_BRIDGES_ROW_ID } from "./timelineLayout.js";
+import { TIMELINE_EVENTS_ROW_ID, TIMELINE_BRIDGES_ROW_ID, TIMELINE_EXTERNAL_ROW_ID } from "./timelineLayout.js";
 import { flowYToScreenY, type FlowViewport, type GutterDivider } from "./gutterLayout.js";
 import { BAND_LABEL } from "./streamLabels.js";
 import { GUTTER_COLLAPSIBLE_BANDS } from "./streamLabels.js";
@@ -56,6 +56,8 @@ function maxTierInLane(
   for (const n of doc.nodes) {
     if (laneId === TIMELINE_BRIDGES_ROW_ID) {
       if (n.type !== "screen" && n.type !== "bridge") continue;
+    } else if (laneId === TIMELINE_EXTERNAL_ROW_ID) {
+      if (n.type !== "external") continue;
     } else if (n.streamId !== laneId) {
       continue;
     }

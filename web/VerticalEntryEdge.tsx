@@ -92,6 +92,7 @@ export function VerticalEntryEdge({
   sourcePosition = Position.Bottom,
   targetPosition = Position.Top,
   markerEnd,
+  markerStart,
   style,
   interactionWidth,
   label,
@@ -122,6 +123,7 @@ export function VerticalEntryEdge({
       labelBgPadding={labelBgPadding}
       labelBgBorderRadius={labelBgBorderRadius}
       markerEnd={markerEnd}
+      markerStart={markerStart}
       style={style}
       interactionWidth={interactionWidth}
     />

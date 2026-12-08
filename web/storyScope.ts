@@ -59,6 +59,10 @@ export function storyNodeIds(doc: BlueprintDocument, eventIds: readonly string[]
       if (cmd.produces.some((id) => events.has(id))) ids.add(cmd.id);
     }
   }
+  // The people and systems those bridges face.
+  for (const e of doc.edges) {
+    if (e.rel === "exchangesWith" && ids.has(e.from)) ids.add(e.to);
+  }
   return ids;
 }
 

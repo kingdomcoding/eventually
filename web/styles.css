@@ -544,7 +544,7 @@ body,
   display: flex;
   flex-direction: column;
   gap: 0.1rem;
-  margin-bottom: 0.42rem;
+  margin-bottom: 0.9rem;
 }
 
 .sticky .kind {
@@ -607,15 +607,6 @@ body,
 }
 
 .sticky-sections > .sticky-fields + .sticky-fields {
-  margin-top: 0.35rem;
-}
-
-/* Person-bridge Who sits under the section line; field groups stay below it. */
-.sticky-who-below-line {
-  margin-top: 0;
-}
-
-.sticky-sections > .sticky-who-below-line + .sticky-fields {
   margin-top: 0.35rem;
 }
 
@@ -938,6 +929,12 @@ body,
   font-style: normal;
 }
 
+.sticky.external {
+  background: linear-gradient(165deg, #3a2314, #24150b);
+  color: #f1e2d0;
+  border-color: #6a4529;
+}
+
 .sticky.bridge--reactive {
   border-style: dashed;
 }
@@ -1130,4 +1127,13 @@ body,
 .story-builder__save {
   border-color: #5b9bf5 !important;
   color: #fff !important;
+}
+
+/* Where a crossing field's value comes from, under its name. */
+.sticky-fields__source {
+  display: block;
+  font-size: 0.62rem;
+  font-weight: 500;
+  opacity: 0.7;
+  letter-spacing: 0.02em;
 }

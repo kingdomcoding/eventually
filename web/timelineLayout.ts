@@ -21,13 +21,29 @@ import {
 const TIMELINE_EVENTS_ROW_ID = "__timeline_events__";
 export const TIMELINE_BRIDGES_ROW_ID = "__timeline_bridges__";
 
-const BAND_ORDER = ["ui", "commandView", "events"] as const;
+const BAND_ORDER = ["external", "ui", "commandView", "events"] as const;
+export const TIMELINE_EXTERNAL_ROW_ID = "__timeline_external__";
 
 function buildTimelineStreamRows(doc: BlueprintDocument): StreamRow[] {
   const rows: StreamRow[] = [];
   let y = 48;
 
   for (const band of BAND_ORDER) {
+    if (band === "external") {
+      // Only when the model has externals; models without them keep their old rows.
+      if (!doc.nodes.some((n) => n.type === "external")) continue;
+      rows.push({
+        id: TIMELINE_EXTERNAL_ROW_ID,
+        name: "Outside Entities",
+        band: "external",
+        order: 0,
+        y,
+        yLine: y + LANE_ROW_HEIGHT,
+        height: LANE_ROW_HEIGHT,
+      });
+      y += LANE_ROW_HEIGHT + BAND_GAP;
+      continue;
+    }
     if (band === "events") {
       rows.push({
         id: TIMELINE_EVENTS_ROW_ID,
@@ -490,7 +506,41 @@ export function computeTimelineLayout(doc: BlueprintDocument): LayoutResult {
     placeScreen(n.id, maxSourceX + SCREEN_STAGGER_X, si);
   }
 
+  placeExternals(doc, positions, yForLaneRow(yByStream.get(TIMELINE_EXTERNAL_ROW_ID) ?? 48));
+
   return { positions, streamRows };
+}
+
+/**
+ * Externals sit above the bridges that face them, centered on those bridges' x and nudged
+ * right where two would overlap. Uses the document's own layout when a node has one.
+ */
+function placeExternals(
+  doc: BlueprintDocument,
+  positions: Map<string, NodePosition>,
+  y: number,
+): void {
+  const wanted: Array<{ id: string; x: number }> = [];
+  for (const n of doc.nodes) {
+    if (n.type !== "external") continue;
+    if (n.layout) {
+      positions.set(n.id, n.layout);
+      continue;
+    }
+    const xs = doc.edges
+      .filter((e) => e.rel === "exchangesWith" && e.to === n.id)
+      .map((e) => positions.get(e.from)?.x)
+      .filter((x): x is number => x !== undefined);
+    const mid = xs.length ? (Math.min(...xs) + Math.max(...xs)) / 2 : 0;
+    wanted.push({ id: n.id, x: mid });
+  }
+  wanted.sort((a, b) => a.x - b.x);
+  let minX = -Infinity;
+  for (const w of wanted) {
+    const x = Math.max(w.x, minX);
+    positions.set(w.id, { x, y });
+    minX = x + NODE_W + 24;
+  }
 }
 
 export { TIMELINE_EVENTS_ROW_ID };

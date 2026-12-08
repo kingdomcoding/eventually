@@ -6,9 +6,11 @@ import test from "node:test";
 
 import { BlueprintDocumentSchema } from "../src/document.js";
 import { Position } from "@xyflow/react";
-import { buildEdges, SOURCE_STROKE, VERTICAL_ENTRY_EDGE_TYPE } from "./edges.js";
+import { buildEdges, exchangeDirection, SOURCE_STROKE, VERTICAL_ENTRY_EDGE_TYPE } from "./edges.js";
+import { statusPill } from "./statusPill.js";
+import { bridgeFieldsBySource, externalExchangeFields } from "./bridgeFields.js";
 import { computeLayout } from "./layout.js";
-import { NODE_H } from "./layoutMetrics.js";
+import { NODE_H, NODE_W } from "./layoutMetrics.js";
 import {
   reactiveBridgeActorLabel,
   dataTableWhoStreamId,
@@ -21,6 +23,8 @@ import {
   formatParentsLabel,
   formatStickyKindLabel,
   formatBridgeFieldGroupLabel,
+  formatExternalGroupLabel,
+  sourceTag,
   formatUiCategoryLabel,
   groupBridgeFields,
   resolveUiKindIconKey,
@@ -68,7 +72,8 @@ test("timeline gutter rows use main labels only", () => {
   assert.equal(layout.streamRows.find((r) => r.band === "ui")?.name, "Bridges");
   assert.equal(layout.streamRows.find((r) => r.band === "commandView")?.name, "Commands · Data Tables");
   assert.equal(layout.streamRows.find((r) => r.band === "events")?.name, "Events");
-  assert.equal(layout.streamRows.length, 3);
+  assert.equal(layout.streamRows.find((r) => r.band === "external")?.name, "Outside Entities");
+  assert.equal(layout.streamRows.length, 4);
 });
 
 test("timeline mode orders events by narrativeOrder", () => {
@@ -228,10 +233,11 @@ test("apex timeline places external Paystack checkout with the payment page colu
     payBridge.fields?.map((f) => f.name),
     ["cohort_window_id", "name", "price_in_kobo", "payment_method", "user_id"],
   );
+  const crossing = bridgeFieldsBySource(payBridge);
   assert.deepEqual(
-    payBridge.fields?.map((f) => f.category),
-    ["presented", "presented", "presented", "collected", "metadata"],
-    "License Checkout Modal groups Data Presented, then Data Collected, then Metadata",
+    crossing.map((f) => f.source),
+    ["dataTable", "dataTable", "dataTable", "userInput", "session"],
+    "License Checkout Modal: three from data tables, one typed by the user, one from the session",
   );
   assert.equal(
     payBridge.fields?.find((f) => f.name === "payment_method")?.type,
@@ -242,8 +248,8 @@ test("apex timeline places external Paystack checkout with the payment page colu
     /Payment method collected from the learner at checkout\. One of either Paystack or Monnify\./,
   );
   assert.deepEqual(
-    groupBridgeFields(payBridge.fields ?? []).map((group) => group.label),
-    ["Data Presented", "Data Collected", "Metadata"],
+    groupBridgeFields(crossing).map((group) => group.label),
+    ["Data Table Fields", "Session Fields", "User Input Fields"],
   );
   const initiateLicense = apex.nodes.find((n) => n.id === "cmd-initiate-license-purchase");
   assert.ok(initiateLicense?.type === "command");
@@ -357,9 +363,9 @@ test("apex timeline places external Paystack checkout with the payment page colu
     "Available License Cards does not show price",
   );
   assert.deepEqual(
-    availableLicenseCards.fields?.map((f) => f.category),
-    ["presented", "presented"],
-    "Available License Cards fields are Data Presented",
+    bridgeFieldsBySource(availableLicenseCards).map((f) => f.source),
+    ["dataTable", "dataTable"],
+    "Available License Cards fields are read from a data table",
   );
   assert.notEqual(
     availableLicenseCards.contextId,
@@ -506,14 +512,14 @@ test("apex timeline places external Paystack checkout with the payment page colu
     "data-table-registered-emails",
     "data-table-cohort-window-prices",
   ]);
-  assert.equal(subChargeAuto.externalName, "Paystack's Initiate Payment API Endpoint");
+  assert.equal(subChargeAuto.externalName, "Paystack's Initialize Transaction API Endpoint");
   assert.deepEqual(
-    subChargeAuto.fields?.map((field) => [field.name, field.type, field.category]),
+    bridgeFieldsBySource(subChargeAuto).map((field) => [field.name, field.type, field.source]),
     [
-      ["email", "string", "presented"],
-      ["amount_in_kobo", "integer", "presented"],
-      ["success_url", "string", "presented"],
-      ["failure_url", "string", "presented"],
+      ["email", "string", "dataTable"],
+      ["amount_in_kobo", "integer", "dataTable"],
+      ["success_url", "string", "dataTable"],
+      ["failure_url", "string", "dataTable"],
     ],
   );
   assert.match(String(subChargeAuto.fields?.find((field) => field.name === "email")?.description), /Derived directly from Registered Emails/);
@@ -522,7 +528,7 @@ test("apex timeline places external Paystack checkout with the payment page colu
   assert.match(String(subChargeAuto.fields?.find((field) => field.name === "success_url")?.description), /callback_url/);
   assert.match(String(subChargeAuto.fields?.find((field) => field.name === "failure_url")?.description), /Derived from the same license purchase ID on Initiated License Purchases/);
   assert.match(String(subChargeAuto.fields?.find((field) => field.name === "failure_url")?.description), /cancel_action/);
-  assert.equal(formatExternalLabel(subChargeAuto.externalName), "External: Paystack's Initiate Payment API Endpoint");
+  assert.equal(formatExternalLabel(subChargeAuto.externalName), "External: Paystack's Initialize Transaction API Endpoint");
   assert.deepEqual(
     subChargeAuto.apiClientResponse?.map((responseCase) => responseCase.label),
     ["Success", "Error"],
@@ -710,8 +716,8 @@ test("apex timeline places external Paystack checkout with the payment page colu
   assert.deepEqual(windowOpeningForm.parents, ["Cohort Window Page"]);
   assert.equal(windowOpeningForm.actor, "Product admin");
   assert.deepEqual(
-    groupBridgeFields(windowOpeningForm.fields ?? []).map((group) => [group.label, group.fields.map((field) => [field.name, field.type])]),
-    [["Data Collected", [
+    groupBridgeFields(bridgeFieldsBySource(windowOpeningForm)).map((group) => [group.label, group.fields.map((field) => [field.name, field.type])]),
+    [["User Input Fields", [
       ["program", "atom"],
       ["name", "string"],
       ["price_in_kobo", "integer"],
@@ -719,7 +725,7 @@ test("apex timeline places external Paystack checkout with the payment page colu
   );
   assert.equal(
     formatUiCategoryLabel({ kind: windowOpeningForm.type, name: windowOpeningForm.name, parents: windowOpeningForm.parents }),
-    "webpage components",
+    "Component In Web Page",
   );
   assert.equal(
     formatParentsLabel(windowOpeningForm.parents ?? []),
@@ -742,7 +748,7 @@ test("apex timeline places external Paystack checkout with the payment page colu
   assert.deepEqual(openWindowList.parents, ["Cohort Window Page"]);
   assert.equal(
     formatUiCategoryLabel({ kind: openWindowList.type, name: openWindowList.name, parents: openWindowList.parents }),
-    "webpage components",
+    "Component In Web Page",
   );
   const openWindows = apex.nodes.find((n) => n.id === "data-table-open-windows");
   assert.ok(openWindows?.type === "dataTable");
@@ -1003,7 +1009,7 @@ test("sticky markup groups kind and parent in a header band with group spacing i
   );
   assert.match(stickySrc, /whoInHeader[\s\S]*reactiveBridge/);
   assert.match(cssSrc, /\.sticky-header\s*\{[^}]*gap:\s*0\.1rem/s);
-  assert.match(cssSrc, /\.sticky-header\s*\{[^}]*margin-bottom:\s*0\.42rem/s);
+  assert.match(cssSrc, /\.sticky-header\s*\{[^}]*margin-bottom:\s*0\.9rem/s);
   assert.match(cssSrc, /\.sticky-lane\s*\{[^}]*margin-top:\s*0\.4rem/s);
   assert.match(cssSrc, /\.sticky-header \.sticky-lane\s*\{[^}]*margin-top:\s*0/s);
   assert.match(cssSrc, /\.sticky\s*\{[^}]*padding:\s*0\.72rem 0\.8rem/s);
@@ -1052,39 +1058,29 @@ test("Location (parent) and Context share quieter meta style vs Who lane, except
   assert.match(stickySrc, /sticky-meta-value/);
   assert.match(stickySrc, /isPersonUi \? "sticky-bridge-location" : "sticky-parents"/);
   assert.match(stickySrc, /isPersonUi \? "sticky-parents" : "sticky-lane"/);
-  assert.match(stickySrc, /whoBelowLine \? d\.laneLabel : undefined/);
+  assert.match(stickySrc, /whoMetaBelow[\s\S]*MetaPrefixLine className="sticky-data-table-context" label=\{parentsLabel!\}/);
   assert.match(
     stickySrc,
-    /externalBelowLine[\s\S]*StickyFields fields=\{presentedFields\} label=\{BRIDGE_FIELD_GROUP_LABEL\.presented\}[\s\S]*StickyApiClientResponse/,
+    /fieldGroups\.map[\s\S]*StickyApiClientResponse/,
   );
   assert.doesNotMatch(stickySrc, /sticky-presented-line/);
   assert.match(stickySrc, /sticky-fields__name/);
   assert.match(stickySrc, /sticky-fields__type/);
   assert.match(stickySrc, /sticky-fields__info/);
-  assert.match(stickySrc, /<summary>\{BRIDGE_FIELD_GROUP_LABEL\.collected\}<\/summary>/);
+  assert.match(stickySrc, /<summary>\{label\}<\/summary>/);
   assert.doesNotMatch(stickySrc, /API Client Response/);
   assert.match(stickySrc, /formatExternalLabel/);
-  assert.match(
-    stickySrc,
-    /externalBelowLine \? \(\s*<div className="sticky-parents sticky-who-below-line">\{externalLabel\}<\/div>/,
-  );
-  assert.match(stickySrc, /sticky-who-below-line/);
-  assert.match(
-    stickySrc,
-    /sticky-who-below-line[\s\S]*fieldGroups\.map/,
-  );
+  assert.match(stickySrc, /toContext\(externalLabel\)/);
+  assert.doesNotMatch(stickySrc, /sticky-who-below-line/);
   // Context on commands/events reuses Location's sticky-parents class in the header.
   assert.match(
     stickySrc,
     /contextInHeader \? <div className="sticky-parents">\{d\.laneLabel\}<\/div>/,
   );
-  // Reactive-bridge Who sits in the header (no "Who:" prefix) with sticky-lane styling.
-  assert.match(stickySrc, /reactiveWhoLabel/);
-  assert.match(stickySrc, /replace\(\/\^Who:\\s\*\/i/);
-  assert.match(
-    stickySrc,
-    /reactiveWhoLabel \? <div className="sticky-lane">\{reactiveWhoLabel\}<\/div>/,
-  );
+  // Bridges and screens: Who / External sit in the header as "Context:", Location under the name.
+  assert.match(stickySrc, /Context: /);
+  assert.match(stickySrc, /Locations\?\|For\|Who\|External\|Context/);
+  assert.match(stickySrc, /contextLines\.map[\s\S]*sticky-parents/);
 });
 
 test("external checkout uses External Web Page kind with no separate External badge signal in data", () => {
@@ -1106,7 +1102,7 @@ test("external checkout uses External Web Page kind with no separate External ba
       name: payButton.name,
       parents: payButton.parents,
     }),
-    "webpage components",
+    "Component In Web Page",
   );
   assert.equal(
     formatParentsLabel(payButton.parents ?? []),
@@ -1114,17 +1110,16 @@ test("external checkout uses External Web Page kind with no separate External ba
   );
 });
 
-test("bridge fields group as Data Presented, Data Collected, and Metadata", () => {
+test("fields group by category when given, then by source, then held", () => {
   assert.equal(formatBridgeFieldGroupLabel("presented"), "Data Presented");
   assert.equal(formatBridgeFieldGroupLabel("collected"), "Data Collected");
-  assert.equal(formatBridgeFieldGroupLabel("metadata"), "Metadata");
   assert.deepEqual(
     groupBridgeFields([
       { name: "price_in_kobo", type: "integer", description: "Shown.", category: "presented" },
       { name: "email", type: "string", description: "Entered.", category: "collected" },
-      { name: "user_id", type: "uuid", description: "Known.", category: "metadata" },
+      { name: "user_id", type: "uuid", description: "Known." },
     ]).map((group) => group.label),
-    ["Data Presented", "Data Collected", "Metadata"],
+    ["Data Presented", "Data Collected", "Source Not Set"],
   );
   const stickySrc = readFileSync(join(here, "StickyNode.tsx"), "utf8");
   assert.match(stickySrc, /personBridge/);
@@ -1153,7 +1148,7 @@ test("formatUiCategoryLabel maps UI stickies to singular bridge-lane categories"
       name: "License Checkout Modal",
       parents: ["License Purchase Page"],
     }),
-    "webpage components",
+    "Component In Web Page",
   );
   assert.equal(
     formatUiCategoryLabel({
@@ -1239,7 +1234,12 @@ test("resolveUiKindIconKey maps each UI bridge/screen category to a distinct ico
     resolveUiKindIconKey({ kind: "screen", name: "Mobile sign-in" }),
     "mobileAppScreen",
   );
-  assert.equal(resolveUiKindIconKey({ kind: "event", name: "Paid" }), null);
+  assert.equal(resolveUiKindIconKey({ kind: "event", name: "Paid" }), "event");
+  assert.equal(resolveUiKindIconKey({ kind: "command", name: "Pay" }), "command");
+  assert.equal(resolveUiKindIconKey({ kind: "dataTable", name: "Payments" }), "dataTable");
+  assert.equal(UI_KIND_LUCIDE_ICONS.event, "Zap");
+  assert.equal(UI_KIND_LUCIDE_ICONS.command, "Command");
+  assert.equal(UI_KIND_LUCIDE_ICONS.dataTable, "Table");
   assert.equal(UI_KIND_LUCIDE_ICONS.reactiveBridge, "Cog");
   assert.equal(UI_KIND_LUCIDE_ICONS.externalWebPage, "Globe");
   assert.equal(UI_KIND_LUCIDE_ICONS.autoRedirect, "SquareArrowOutUpRight");
@@ -1330,4 +1330,134 @@ test("timeline stickies carry Who:/For:/Context: lane labels on every item type"
   const paymentPage = apex.nodes.find((n) => n.id === "scr-payment-page");
   assert.ok(paymentPage && paymentPage.type === "screen");
   assert.match(String(laneFor(paymentPage.streamId)), /^Who: /);
+});
+
+test("externals sit in their own row above the bridges they face", () => {
+  const layout = computeLayout(apex, "timeline");
+  const externalRow = layout.streamRows.find((r) => r.band === "external")!;
+  const bridgeRow = layout.streamRows.find((r) => r.band === "ui")!;
+  assert.ok(externalRow.y < bridgeRow.y);
+  const externals = apex.nodes.filter((n) => n.type === "external");
+  const nonInternal = apex.nodes.filter((n) => n.type === "bridge" && n.faces !== "internal");
+  assert.equal(externals.length, nonInternal.length, "one external per bridge that faces outward");
+  const ys = new Set(externals.map((n) => layout.positions.get(n.id)?.y));
+  assert.equal(ys.size, 1, "all externals share one row");
+  const xs = externals.map((n) => layout.positions.get(n.id)!.x).sort((a, b) => a - b);
+  for (let i = 1; i < xs.length; i++) assert.ok(xs[i]! - xs[i - 1]! >= NODE_W, "externals do not overlap");
+});
+
+test("every non-internal bridge faces an external, internal ones face none", () => {
+  const linked = new Set(apex.edges.filter((e) => e.rel === "exchangesWith").map((e) => e.from));
+  for (const n of apex.nodes) {
+    if (n.type !== "bridge") continue;
+    assert.equal(linked.has(n.id), n.faces !== "internal", `${n.id} link matches its faces`);
+  }
+});
+
+test("each external is its own and shows only its slice's exchange", () => {
+  const modal = apex.nodes.find((n) => n.id === "bridge-license-checkout-modal")!;
+  const cards = apex.nodes.find((n) => n.id === "bridge-available-license-cards")!;
+  const extOf = (b: { id: string }) =>
+    apex.nodes.find(
+      (n) => n.type === "external" && apex.edges.some((e) => e.rel === "exchangesWith" && e.from === b.id && e.to === n.id),
+    )!;
+  const a = extOf(modal);
+  const b = extOf(cards);
+  assert.ok(a.type === "external" && b.type === "external");
+  assert.equal(a.name, "Subscriber");
+  assert.equal(b.name, "Subscriber");
+  assert.notEqual(a.id, b.id, "same person, separate external per slice");
+  assert.deepEqual(externalExchangeFields(apex, a).map((f) => [f.name, f.category]), [
+    ["cohort_window_id", "presented"],
+    ["name", "presented"],
+    ["price_in_kobo", "presented"],
+    ["payment_method", "collected"],
+  ]);
+  assert.deepEqual(externalExchangeFields(apex, b).map((f) => f.name), ["cohort_window_id", "name"]);
+});
+
+test("external cards name their groups from the external's side", () => {
+  assert.equal(formatExternalGroupLabel("presented", "person"), "Info Shown To User");
+  assert.equal(formatExternalGroupLabel("collected", "person"), "Fields Collected From User");
+  assert.equal(formatExternalGroupLabel("presented", "system"), "Data Sent To External System");
+  assert.equal(formatExternalGroupLabel("collected", "system"), "Data Received From External System");
+  assert.deepEqual(
+    groupBridgeFields(
+      [
+        { name: "a", type: "string", description: "x", category: "presented" },
+        { name: "b", type: "string", description: "x", category: "collected" },
+      ],
+      (c) => formatExternalGroupLabel(c, "system"),
+    ).map((g) => g.label),
+    ["Data Sent To External System", "Data Received From External System"],
+  );
+});
+
+test("externals get a User or External System label and icon", () => {
+  assert.equal(formatUiCategoryLabel({ kind: "external", name: "Subscriber", externalKind: "person" }), "User");
+  assert.equal(resolveUiKindIconKey({ kind: "external", name: "Subscriber", externalKind: "person" }), "user");
+  assert.equal(resolveUiKindIconKey({ kind: "external", name: "Paystack", externalKind: "system" }), "externalSystem");
+  assert.equal(UI_KIND_LUCIDE_ICONS.user, "UserRound");
+  assert.equal(UI_KIND_LUCIDE_ICONS.externalSystem, "Server");
+});
+
+test("every bridge field says where its value comes from", () => {
+  for (const n of apex.nodes) {
+    if (n.type !== "bridge") continue;
+    for (const f of n.fields ?? []) assert.ok(f.source, `${n.id}.${f.name} has a source`);
+  }
+});
+
+test("bridge cards group by source only; outside cards keep crossing groups with source tags", () => {
+  const groups = groupBridgeFields([
+    { name: "price", type: "integer", description: "x", category: "presented", source: "dataTable" },
+    { name: "email", type: "string", description: "x", category: "collected", source: "userInput" },
+    { name: "user_id", type: "uuid", description: "x", source: "session" },
+    { name: "window", type: "uuid", description: "x", source: "url" },
+    { name: "note", type: "string", description: "x" },
+  ]);
+  assert.deepEqual(groups.map((g) => g.label), [
+    "Data Presented",
+    "Data Collected",
+    "Session Fields",
+    "URL Fields",
+    "Source Not Set",
+  ]);
+  assert.deepEqual(groups.map((g) => g.showSource), [true, true, false, false, false]);
+  assert.equal(sourceTag({ name: "p", type: "t", description: "d", source: "dataTable" }), "Data Table Fields");
+  assert.equal(sourceTag({ name: "p", type: "t", description: "d", source: "userInput" }), null);
+});
+
+test("bridge-to-outside links point the way the data flows", () => {
+  assert.equal(exchangeDirection(["a"], undefined), "out");
+  assert.equal(exchangeDirection(undefined, ["a"]), "in");
+  assert.equal(exchangeDirection(["a"], ["b"]), "both");
+  assert.equal(exchangeDirection(undefined, undefined), "both");
+  const layout = computeLayout(apex, "timeline");
+  const flow = buildEdges(apex, layout.positions);
+  const modal = flow.find((e) => e.id === "ex-bridge-license-checkout-modal")!;
+  assert.ok(modal.markerStart && modal.markerEnd, "presents and collects: arrows at both ends");
+  const cards = flow.find((e) => e.id === "ex-bridge-available-license-cards")!;
+  assert.ok(cards.markerEnd && !cards.markerStart, "presents only: one arrow toward the outside");
+  assert.equal(cards.source, "bridge-available-license-cards");
+  const form = flow.find((e) => e.id === "ex-bridge-window-opening-form")!;
+  assert.ok(form.markerEnd && !form.markerStart, "collects only: one arrow toward the bridge");
+  assert.equal(form.target, "bridge-window-opening-form", "collected-only link runs from the outside to the bridge");
+  const issue = flow.find((e) => e.id === "em-issue-10")!;
+  assert.equal(modal.style?.strokeWidth, issue.style?.strokeWidth, "same weight, so arrowheads match");
+});
+
+test("a bridge card never shows presented or collected groups", () => {
+  for (const n of apex.nodes) {
+    if (n.type !== "bridge") continue;
+    const labels = groupBridgeFields(bridgeFieldsBySource(n)).map((g) => g.label);
+    for (const label of labels) assert.ok(!/Presented|Collected/.test(label), `${n.id}: ${label}`);
+  }
+});
+
+test("outside cards never get a Dev, Live or version pill", () => {
+  assert.equal(statusPill({ type: "external", name: "Subscriber", status: "new" }), null);
+  assert.equal(statusPill({ type: "external", name: "Paystack", status: "exists" }), null);
+  assert.equal(statusPill({ type: "bridge", name: "Form", status: "new" }), "Dev");
+  for (const n of apex.nodes) if (n.type === "external") assert.equal(statusPill(n), null);
 });

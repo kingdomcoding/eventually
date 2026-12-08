@@ -1,4 +1,5 @@
 import { isReactiveBridge } from "../src/bridges.js";
+import { bridgeFieldsBySource, externalExchangeFields } from "./bridgeFields";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import {
   Background,
@@ -49,6 +50,7 @@ import { BAND_LABEL_DESIGN_UI } from "./streamLabels";
 import {
   reactiveBridgeActorLabel,
   formatDataTableLaneLabel,
+  titleCaseLabel,
   formatLaneLabel,
 } from "./laneLabel";
 
@@ -594,6 +596,18 @@ export function BlueprintCanvas() {
             laneLabel = laneForStream(commandStreamId(n.id) ?? n.streamId);
           } else if (n.type === "dataTable") {
             contextLabel = formatDataTableLaneLabel(doc, n.id);
+            // Same context as what this table feeds into: the actor of the screens and bridges that show or watch it.
+            const feeders = new Set<string>();
+            for (const edge of doc.edges) {
+              const ui =
+                (edge.rel === "rendersOn" || edge.rel === "observes") && edge.from === n.id
+                  ? nodeById.get(edge.to)
+                  : undefined;
+              if (!ui || (ui.type !== "screen" && ui.type !== "bridge")) continue;
+              const name = streamNameById.get(ui.streamId);
+              if (name) feeders.add(titleCaseLabel(name));
+            }
+            if (feeders.size) laneLabel = `Context: ${[...feeders].join(", ")}`;
           } else if (n.type === "bridge") {
             laneLabel = reactiveBridgeActorLabel(n.id, laneForStream(n.streamId));
           }
@@ -635,7 +649,11 @@ export function BlueprintCanvas() {
                 ? n.streamTag
                 : undefined,
             fields:
-              diagramMode === "timeline" &&
+              diagramMode === "timeline" && n.type === "bridge" && n.fields?.length
+                ? bridgeFieldsBySource(n)
+                : diagramMode === "timeline" && n.type === "external"
+                  ? externalExchangeFields(doc, n)
+                  : diagramMode === "timeline" &&
               (n.type === "event" ||
                 n.type === "bridge" ||
                 n.type === "command") &&
@@ -676,6 +694,7 @@ export function BlueprintCanvas() {
             pill: statusPill(n) ?? undefined,
             selected,
             faces: n.type === "bridge" ? n.faces : undefined,
+            externalKind: n.type === "external" ? n.kind : undefined,
             reactive: n.type === "bridge" ? isReactiveBridge(n) : undefined,
             external: n.type === "bridge" && Boolean(n.hostedExternally),
             autoRedirect: n.type === "bridge" && Boolean(n.autoRedirect),
@@ -845,25 +864,10 @@ export function BlueprintCanvas() {
                 <i style={{ background: "#5cb85c" }} /> Data Table
               </span>
               <span>
-                <i style={{ background: "#eceff4" }} /> Web Page
+                <i style={{ background: "#c5d4e8" }} /> Bridge
               </span>
               <span>
-                <i style={{ background: "#eceff4" }} /> Mobile App Screen
-              </span>
-              <span>
-                <i style={{ background: "#c5d4e8" }} /> webpage components
-              </span>
-              <span>
-                <i style={{ background: "#c5d4e8" }} /> Element On Mobile App
-              </span>
-              <span>
-                <i style={{ background: "#c5d4e8" }} /> External Web Page
-              </span>
-              <span>
-                <i style={{ background: "#c5d4e8" }} /> Auto-Redirect URL
-              </span>
-              <span>
-                <i style={{ background: "#c5d4e8" }} /> Internal / External Bridge
+                <i style={{ background: "#3a2314" }} /> Outside Entity
               </span>
             </div>
           ) : null}
@@ -949,6 +953,7 @@ export function BlueprintCanvas() {
                 if (k === "dataTable") return "#5cb85c";
                 if (k === "screen") return "#eceff4";
                 if (k === "bridge") return "#c5d4e8";
+                if (k === "external") return "#3a2314";
                 return "#243044";
               }}
               maskColor="rgba(15, 20, 25, 0.88)"

@@ -87,6 +87,8 @@ function poiLift(doc: BlueprintDocument, nodeId: string, state: FocusState): boo
   return false;
 }
 
+const TIER_RANK: Record<DisplayTier, number> = { hidden: 0, context: 1, preview: 2, full: 3 };
+
 export function nodeDisplayTier(
   doc: BlueprintDocument,
   nodeId: string,
@@ -95,6 +97,18 @@ export function nodeDisplayTier(
 ): DisplayTier {
   const n = doc.nodes.find((x) => x.id === nodeId);
   if (!n) return "hidden";
+
+  if (n.type === "external") {
+    // An external shows as strongly as the strongest bridge that faces it.
+    if (state.diagramMode !== "timeline") return "hidden";
+    let best: DisplayTier = "hidden";
+    for (const e of doc.edges) {
+      if (e.rel !== "exchangesWith" || e.to !== nodeId) continue;
+      const t = nodeDisplayTier(doc, e.from, state, previewPhase);
+      if (TIER_RANK[t] > TIER_RANK[best]) best = t;
+    }
+    return best;
+  }
 
   if (state.diagramMode === "design") {
     return n.type === "screen" || n.type === "bridge" ? "full" : "hidden";
@@ -182,6 +196,10 @@ export function edgeDisplayTier(
   if (!be) return "hidden";
 
   if (state.diagramMode === "design") return "hidden";
+
+  if (be.rel === "exchangesWith") {
+    return state.diagramMode === "timeline" ? nodeDisplayTier(doc, be.from, state, previewPhase) : "hidden";
+  }
 
   if (state.diagramMode === "stream") {
     if (be.rel !== "ordersBefore" && be.rel !== "loopsBack") return "hidden";

@@ -15,8 +15,10 @@ export function eventVersion(name: string): string | null {
  * - Event in ApexBee: its current version
  * - Other card in ApexBee: "Live"
  * - Status unset: no pill
+ * - Outside cards (users and external systems) are not built in ApexBee, so they never get one
  */
 export function statusPill(node: Pick<BlueprintNode, "type" | "name" | "status">): string | null {
+  if (node.type === "external") return null;
   if (node.status === "new") return "Dev";
   if (node.status !== "exists") return null;
   if (node.type === "event") return eventVersion(node.name);
