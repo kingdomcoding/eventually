@@ -84,7 +84,7 @@ export function expandOutcomes(doc: BlueprintDocument): { doc: BlueprintDocument
         const template = eventById.get(node.produces[0] ?? "") ?? [...eventById.values()][0];
         if (template) {
           const errorId = `${node.id}${ERROR_MARK}${k}`;
-          clones.push({ ...template, id: errorId, name: outcome.returns, fields: [], notes: undefined } as EventNode);
+          clones.push({ ...template, id: errorId, name: outcome.returns, fields: [], notes: undefined, streamTag: undefined } as EventNode);
           extraEdges.push({ id: `outcome-copy-${node.id}-${errorId}`, from: node.id, to: errorId, rel: "produces" });
           ids.push(errorId);
         }
@@ -170,6 +170,8 @@ export function alignOutcomeCommands<P extends { x: number; y: number }>(
     Math.min(...list.flatMap((b) => b.eventIds).map((id) => positions.get(id)?.x ?? Infinity));
   const groups = [...byCommand.entries()].sort((a, b) => startOf(a[1]) - startOf(b[1]));
 
+  /** Everything already placed by an earlier group stays where that group put it. */
+  const placed = new Set<string>();
   for (const [commandId, list] of groups) {
     const eventIds = list.flatMap((b) => b.eventIds);
     const startX = Math.min(...eventIds.map((id) => next.get(id)?.x ?? Infinity));
@@ -183,21 +185,23 @@ export function alignOutcomeCommands<P extends { x: number; y: number }>(
             !eventIds.includes(id) &&
             id !== commandId &&
             ["event", "command", "dataTable"].includes(doc.nodes.find((n) => n.id === id)?.type ?? "event") &&
-            p.x < startX - 1,
+            (p.x < startX - 1 || placed.has(id)),
         )
         .map(([, p]) => p.x + NODE_W),
     );
     if (Number.isFinite(leftEnd) && startX - leftEnd < GROUP_GAP) {
       const delta = leftEnd + GROUP_GAP - startX;
-      for (const [id, p] of [...next.entries()]) if (p.x >= startX - 1) next.set(id, { ...p, x: p.x + delta });
+      for (const [id, p] of [...next.entries()]) if (p.x >= startX - 1 && !placed.has(id)) next.set(id, { ...p, x: p.x + delta });
     }
     const groupStart = Math.min(...eventIds.map((id) => next.get(id)?.x ?? Infinity));
     const realIds = new Set(eventIds.map((id) => id.split("~")[0]!));
+    // A table sits after the first group that feeds it; later groups that also feed it leave it where it is.
     const tableIds = [...new Set(doc.edges.filter((e) => e.rel === "updates" && realIds.has(e.from)).map((e) => e.to))].filter(
-      (id) => next.has(id),
+      (id) => next.has(id) && !placed.has(id),
     );
     const issuerIds = doc.edges.filter((e) => e.rel === "issues" && e.to === commandId).map((e) => e.from);
     const members = new Set<string>([commandId, ...eventIds, ...tableIds, ...issuerIds]);
+    for (const id of members) placed.add(id);
     const oldEnd = Math.max(
       ...eventIds.map((id) => (next.get(id)?.x ?? 0) + NODE_W),
       ...tableIds.map((id) => (next.get(id)?.x ?? 0) + NODE_W),
@@ -229,7 +233,7 @@ export function alignOutcomeCommands<P extends { x: number; y: number }>(
     }
     const newEnd = tableIds.length ? tableX - TABLE_GAP : eventsEnd;
 
-    const rest = [...next.entries()].filter(([id, p]) => !members.has(id) && p.x >= oldEnd - 1);
+    const rest = [...next.entries()].filter(([id, p]) => !members.has(id) && !placed.has(id) && p.x >= oldEnd - 1);
     if (rest.length) {
       const typeOf = new Map(doc.nodes.map((n) => [n.id, n.type]));
       const anchors = rest.filter(([id]) => typeOf.get(id) !== "bridge" && typeOf.get(id) !== "external");

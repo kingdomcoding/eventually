@@ -31,6 +31,21 @@ export function validateBlueprint(doc: BlueprintDocument): ValidationIssue[] {
       continue;
     }
     const lane = laneById.get(n.streamId)!;
+    if (n.type === "command") {
+      // One command writes to one stream (the aggregate it is dispatched to), so every event it produces must share a stream.
+      const streams = new Set<string>();
+      for (const id of n.produces) {
+        const event = doc.nodes.find((m) => m.id === id);
+        if (event?.type === "event") streams.add(event.streamId);
+      }
+      if (streams.size > 1) {
+        issues.push({
+          code: "command_spans_streams",
+          message: `Command "${n.name}" produces events in more than one stream (${[...streams].join(", ")}); one command writes to one stream`,
+          nodeId: n.id,
+        });
+      }
+    }
     if (n.type === "command" && n.outcomes?.length) {
       const listed = new Set(n.produces);
       const used = new Set<string>();
