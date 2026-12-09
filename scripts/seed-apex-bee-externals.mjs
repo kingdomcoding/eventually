@@ -16,17 +16,21 @@ else doc.streams.unshift(LANE);
  */
 const SYSTEM_OF = {
   "bridge-subscription-charge": "Paystack's Initialize Transaction API Endpoint",
-  "bridge-paystack-checkout": "Paystack Hosted Checkout Page",
   "bridge-paystack-webhook": "Paystack Webhook Events",
   "bridge-monnify-webhook": "Monnify Webhook Notifications",
 };
 
+/** Systems called through an API endpoint: shown as External API, not External System. */
+const API_BRIDGES = new Set(["bridge-subscription-charge"]);
+/** Outside systems that call in: shown as External Webhook. */
+const WEBHOOK_BRIDGES = new Set(["bridge-paystack-webhook", "bridge-monnify-webhook"]);
+
 /** Where each bridge field's value comes from. "*" = every field on that bridge. */
 const FIELD_SOURCE = {
-  "bridge-window-opening-form:*": "userInput",
+  "bridge-mmdp-window-opening-form:*": "userInput",
   "bridge-license-checkout-modal:cohort_window_id": "dataTable",
   "bridge-license-checkout-modal:name": "dataTable",
-  "bridge-license-checkout-modal:price_in_kobo": "dataTable",
+  "bridge-open-window-list:*": "dataTable",
   "bridge-license-checkout-modal:payment_method": "userInput",
   "bridge-license-checkout-modal:user_id": "session",
   "bridge-available-license-cards:*": "dataTable",
@@ -51,7 +55,11 @@ for (const n of [...doc.nodes]) {
   const fromCategory = (c) => (n.fields ?? []).filter((f) => f.category === c).map((f) => f.name);
   const previous = [...oldLinks.values()].find((e) => e.from === n.id && (e.presents || e.collects));
   const presents = fromCategory("presented").length ? fromCategory("presented") : (previous?.presents ?? []);
-  const collects = fromCategory("collected").length ? fromCategory("collected") : (previous?.collects ?? []);
+  // A bridge that calls a system also collects what the call returns (its API response fields).
+  const responseNames = [...new Set((n.apiClientResponse ?? []).flatMap((c) => c.fields.map((f) => f.name)))];
+  const collects = fromCategory("collected").length
+    ? fromCategory("collected")
+    : (previous?.collects ?? responseNames);
   if (n.faces === "internal") {
     if (n.fields) for (const f of n.fields) delete f.category;
     continue;
@@ -62,7 +70,7 @@ for (const n of [...doc.nodes]) {
     type: "external",
     id,
     name: system ?? titleCase(n.actor),
-    kind: system ? "system" : "person",
+    kind: API_BRIDGES.has(n.id) ? "api" : WEBHOOK_BRIDGES.has(n.id) ? "webhook" : system ? "system" : "person",
     streamId: LANE.id,
     contextId: n.contextId,
   });

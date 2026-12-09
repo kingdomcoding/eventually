@@ -43,7 +43,6 @@ Timeline mode has a **Story** bar: *Whole model*, one chip per story, and **+ Ne
 - Picking a story **scopes the document** (`web/storyScope.ts`): its events plus the commands, views, screens,
   bridges that directly serve them, laid out in the story's own order. Streams and Design
   always show the whole model.
-- Events that are also in other stories show **Also in: …**.
 - The chosen story is saved in the session (`activeStoryId`). A saved id that no longer exists falls back to the
   whole model.
 

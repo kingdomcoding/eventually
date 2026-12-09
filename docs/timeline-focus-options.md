@@ -54,7 +54,7 @@ choose, aim and change. The open questions are (a) what is the unit you select,
   `License Checkout Modal` → `Initiate License Purchase` → `License Purchase Initiated`
   → table `Initiated License Purchases` → **bridge** `Paystack Payment Initiator`
   (which also observes `Registered Emails`, fed by `User Registered`, and
-  `Cohort Window Prices`) → `Initiate Single Charge` → `Single Charge Initiated`;
+  `Cohort Window Prices`) → `Record Single Charge Initiation` → `Single Charge Initiated`;
   then `redirectsTo` edges through the external `Paystack Checkout Page` and the two
   auto-redirect URLs back to `Transaction Status Page`. Story order is carried by
   `produces`, `updates`, `observes`, `issues` and `redirectsTo`, crossing three
@@ -275,7 +275,7 @@ License Purchase story honestly says "presumes an event that does not exist yet"
 instead of hiding it.
 
 **Example 2, Paystack.** Define **Paystack Checkout** as its own story: the
-initiator bridge, `Initiate Single Charge`, its five events, the external
+initiator bridge, `Record Single Charge Initiation`, its five events, the external
 checkout bridge and the two redirects. In License Purchase it is **one step that
 calls it** (collapsed, BPMN-style); drill in and you get story A on its own. The
 existing subscription checkout can call the same story. Your planned "modify"

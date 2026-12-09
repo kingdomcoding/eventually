@@ -34,7 +34,7 @@
       "evt-flag-imported",
       "evt-flag-raised",
       "evt-flag-resolved",
-      "evt-cohort-window-opened",
+      "evt-mmdp-cohort-window-opened",
       "evt-license-purchase-initiated",
       "evt-single-charge-initiated",
       "evt-customer-redirected-to-success",
@@ -130,14 +130,14 @@
       "streamPattern": "licensing-{userId}",
       "streamShape": {
         "entryOneOf": [
-          "evt-cohort-window-opened",
+          "evt-mmdp-cohort-window-opened",
           "evt-license-purchase-initiated",
           "evt-license-issued",
           "evt-cohort-window-closed"
         ],
         "layoutColumns": [
           [
-            "evt-cohort-window-opened"
+            "evt-mmdp-cohort-window-opened"
           ],
           [
             "evt-license-purchase-initiated"
@@ -294,6 +294,13 @@
       "band": "events",
       "order": 11,
       "streamPattern": "user-{userId}"
+    },
+    {
+      "id": "stream-google-sign-in",
+      "name": "customer signs in with google",
+      "band": "events",
+      "order": 12,
+      "streamPattern": "google-sign-in-{googleSignInId}"
     }
   ],
   "nodes": [
@@ -394,8 +401,8 @@
     },
     {
       "type": "event",
-      "id": "evt-cohort-window-opened",
-      "name": "Cohort Window Opened",
+      "id": "evt-mmdp-cohort-window-opened",
+      "name": "MMDP Cohort Window Opened",
       "streamTag": "Cohort Window",
       "streamId": "stream-licensing",
       "contextId": "slice-billing",
@@ -408,19 +415,19 @@
           "description": "ID of this cohort window."
         },
         {
-          "name": "program",
-          "type": "atom",
-          "description": "Program this window reflects. Atom. Current options are MMDP and Assistant Director, and it can be extended."
-        },
-        {
-          "name": "name",
+          "name": "cohort_window_name",
           "type": "string",
           "description": "Display name of the cohort window."
         },
         {
-          "name": "price_in_kobo",
+          "name": "basic_price_in_kobo",
           "type": "integer",
-          "description": "Price in cobalt for licenses in this cohort window."
+          "description": "Basic price in Kobo for licenses in this MMDP cohort window."
+        },
+        {
+          "name": "premium_price_in_kobo",
+          "type": "integer",
+          "description": "Premium price in Kobo for licenses in this MMDP cohort window."
         }
       ],
       "status": "new"
@@ -429,7 +436,7 @@
       "type": "event",
       "id": "evt-user-registered",
       "name": "User Registered",
-      "streamId": "stream-user",
+      "streamId": "stream-licensing",
       "contextId": "slice-billing",
       "timelineIndex": 0,
       "payload": [],
@@ -473,6 +480,11 @@
           "description": "Cohort window ID for the license purchase that was initiated."
         },
         {
+          "name": "license_type",
+          "type": "atom",
+          "description": "Which license type the learner is buying: Basic or Premium."
+        },
+        {
           "name": "payment_method",
           "type": "atom",
           "description": "Payment method collected from the learner when the license purchase was initiated. One of either Paystack or Monnify."
@@ -512,7 +524,7 @@
         {
           "name": "cohort_window_id",
           "type": "uuid",
-          "description": "ID of the cohort window that closed. Complementary to Cohort Window Opened."
+          "description": "ID of the cohort window that closed. Complementary to MMDP Cohort Window Opened."
         }
       ],
       "status": "new"
@@ -1103,8 +1115,8 @@
     },
     {
       "type": "command",
-      "id": "cmd-open-cohort-window",
-      "name": "Open Cohort Window",
+      "id": "cmd-open-mmdp-cohort-window",
+      "name": "Open MMDP Cohort Window",
       "streamTag": "Cohort Window",
       "streamId": "lane-writes",
       "contextId": "slice-billing",
@@ -1118,15 +1130,7 @@
           }
         },
         {
-          "name": "program",
-          "type": "atom",
-          "optional": false,
-          "source": {
-            "kind": "user"
-          }
-        },
-        {
-          "name": "name",
+          "name": "cohort_window_name",
           "type": "string",
           "optional": false,
           "source": {
@@ -1134,7 +1138,15 @@
           }
         },
         {
-          "name": "price_in_kobo",
+          "name": "basic_price_in_kobo",
+          "type": "integer",
+          "optional": false,
+          "source": {
+            "kind": "user"
+          }
+        },
+        {
+          "name": "premium_price_in_kobo",
           "type": "integer",
           "optional": false,
           "source": {
@@ -1143,7 +1155,7 @@
         }
       ],
       "produces": [
-        "evt-cohort-window-opened"
+        "evt-mmdp-cohort-window-opened"
       ],
       "rejections": [],
       "fields": [
@@ -1153,19 +1165,19 @@
           "description": "Auto-generated ID for this cohort window."
         },
         {
-          "name": "program",
-          "type": "atom",
-          "description": "Program this window reflects. Atom. Current options are MMDP and Assistant Director, and it can be extended."
-        },
-        {
-          "name": "name",
+          "name": "cohort_window_name",
           "type": "string",
           "description": "Display name of the cohort window."
         },
         {
-          "name": "price_in_kobo",
+          "name": "basic_price_in_kobo",
           "type": "integer",
-          "description": "Price in cobalt for licenses in this cohort window."
+          "description": "Basic price in Kobo for licenses in this MMDP cohort window."
+        },
+        {
+          "name": "premium_price_in_kobo",
+          "type": "integer",
+          "description": "Premium price in Kobo for licenses in this MMDP cohort window."
         }
       ],
       "status": "new"
@@ -1202,6 +1214,14 @@
           }
         },
         {
+          "name": "license_type",
+          "type": "atom",
+          "optional": false,
+          "source": {
+            "kind": "user"
+          }
+        },
+        {
           "name": "payment_method",
           "type": "atom",
           "optional": false,
@@ -1229,6 +1249,11 @@
           "name": "cohort_window_id",
           "type": "uuid",
           "description": "Cohort window ID for the license being purchased."
+        },
+        {
+          "name": "license_type",
+          "type": "atom",
+          "description": "Which license type the learner is buying: Basic or Premium."
         },
         {
           "name": "payment_method",
@@ -1292,8 +1317,8 @@
     },
     {
       "type": "command",
-      "id": "cmd-initiate-single-charge",
-      "name": "Initiate Single Charge",
+      "id": "cmd-record-single-charge-initiation",
+      "name": "Record Single Charge Initiation",
       "streamId": "lane-writes",
       "contextId": "slice-billing",
       "input": [
@@ -1674,6 +1699,16 @@
             "eventId": "evt-license-purchase-initiated",
             "field": "cohort_window_id"
           }
+        },
+        {
+          "name": "license_type",
+          "type": "atom",
+          "optional": false,
+          "source": {
+            "kind": "fromEvent",
+            "eventId": "evt-license-purchase-initiated",
+            "field": "license_type"
+          }
         }
       ],
       "fedBy": [
@@ -1728,23 +1763,33 @@
           "optional": false,
           "source": {
             "kind": "fromEvent",
-            "eventId": "evt-cohort-window-opened",
+            "eventId": "evt-mmdp-cohort-window-opened",
             "field": "cohort_window_id"
           }
         },
         {
-          "name": "price_in_kobo",
+          "name": "basic_price_in_kobo",
           "type": "integer",
           "optional": false,
           "source": {
             "kind": "fromEvent",
-            "eventId": "evt-cohort-window-opened",
-            "field": "price_in_kobo"
+            "eventId": "evt-mmdp-cohort-window-opened",
+            "field": "basic_price_in_kobo"
+          }
+        },
+        {
+          "name": "premium_price_in_kobo",
+          "type": "integer",
+          "optional": false,
+          "source": {
+            "kind": "fromEvent",
+            "eventId": "evt-mmdp-cohort-window-opened",
+            "field": "premium_price_in_kobo"
           }
         }
       ],
       "fedBy": [
-        "evt-cohort-window-opened"
+        "evt-mmdp-cohort-window-opened"
       ],
       "status": "new"
     },
@@ -1761,43 +1806,43 @@
           "optional": false,
           "source": {
             "kind": "fromEvent",
-            "eventId": "evt-cohort-window-opened",
+            "eventId": "evt-mmdp-cohort-window-opened",
             "field": "cohort_window_id"
           }
         },
         {
-          "name": "program",
-          "type": "atom",
-          "optional": false,
-          "source": {
-            "kind": "fromEvent",
-            "eventId": "evt-cohort-window-opened",
-            "field": "program"
-          }
-        },
-        {
-          "name": "name",
+          "name": "cohort_window_name",
           "type": "string",
           "optional": false,
           "source": {
             "kind": "fromEvent",
-            "eventId": "evt-cohort-window-opened",
-            "field": "name"
+            "eventId": "evt-mmdp-cohort-window-opened",
+            "field": "cohort_window_name"
           }
         },
         {
-          "name": "price_in_kobo",
+          "name": "basic_price_in_kobo",
           "type": "integer",
           "optional": false,
           "source": {
             "kind": "fromEvent",
-            "eventId": "evt-cohort-window-opened",
-            "field": "price_in_kobo"
+            "eventId": "evt-mmdp-cohort-window-opened",
+            "field": "basic_price_in_kobo"
+          }
+        },
+        {
+          "name": "premium_price_in_kobo",
+          "type": "integer",
+          "optional": false,
+          "source": {
+            "kind": "fromEvent",
+            "eventId": "evt-mmdp-cohort-window-opened",
+            "field": "premium_price_in_kobo"
           }
         }
       ],
       "fedBy": [
-        "evt-cohort-window-opened"
+        "evt-mmdp-cohort-window-opened"
       ],
       "status": "new"
     },
@@ -1829,33 +1874,43 @@
           "optional": false,
           "source": {
             "kind": "fromEvent",
-            "eventId": "evt-cohort-window-opened",
+            "eventId": "evt-mmdp-cohort-window-opened",
             "field": "cohort_window_id"
           }
         },
         {
-          "name": "name",
+          "name": "cohort_window_name",
           "type": "string",
           "optional": false,
           "source": {
             "kind": "fromEvent",
-            "eventId": "evt-cohort-window-opened",
-            "field": "name"
+            "eventId": "evt-mmdp-cohort-window-opened",
+            "field": "cohort_window_name"
           }
         },
         {
-          "name": "price_in_kobo",
+          "name": "basic_price_in_kobo",
           "type": "integer",
           "optional": false,
           "source": {
             "kind": "fromEvent",
-            "eventId": "evt-cohort-window-opened",
-            "field": "price_in_kobo"
+            "eventId": "evt-mmdp-cohort-window-opened",
+            "field": "basic_price_in_kobo"
+          }
+        },
+        {
+          "name": "premium_price_in_kobo",
+          "type": "integer",
+          "optional": false,
+          "source": {
+            "kind": "fromEvent",
+            "eventId": "evt-mmdp-cohort-window-opened",
+            "field": "premium_price_in_kobo"
           }
         }
       ],
       "fedBy": [
-        "evt-cohort-window-opened"
+        "evt-mmdp-cohort-window-opened"
       ],
       "status": "new"
     },
@@ -2214,8 +2269,8 @@
     },
     {
       "type": "bridge",
-      "id": "bridge-window-opening-form",
-      "name": "Window Opening Form",
+      "id": "bridge-mmdp-window-opening-form",
+      "name": "MMDP Window Opening Form",
       "streamId": "lane-product-admin",
       "contextId": "slice-billing",
       "actor": "Product admin",
@@ -2224,21 +2279,21 @@
       ],
       "fields": [
         {
-          "name": "program",
-          "type": "atom",
-          "description": "Program this window reflects. Atom. Current options are MMDP and Assistant Director, and it can be extended.",
-          "source": "userInput"
-        },
-        {
-          "name": "name",
+          "name": "cohort_window_name",
           "type": "string",
           "description": "Display name of the cohort window.",
           "source": "userInput"
         },
         {
-          "name": "price_in_kobo",
-          "type": "integer",
-          "description": "Price in cobalt for licenses in this cohort window.",
+          "name": "basic_price_in_naira",
+          "type": "decimal",
+          "description": "Basic price in Naira for licenses in this MMDP cohort window. Converted to Kobo before it reaches the Open MMDP Cohort Window command.",
+          "source": "userInput"
+        },
+        {
+          "name": "premium_price_in_naira",
+          "type": "decimal",
+          "description": "Premium price in Naira for licenses in this MMDP cohort window. Converted to Kobo before it reaches the Open MMDP Cohort Window command.",
           "source": "userInput"
         }
       ],
@@ -2256,7 +2311,27 @@
         "Cohort Window Page"
       ],
       "status": "new",
-      "faces": "person"
+      "faces": "person",
+      "fields": [
+        {
+          "name": "cohort_window_name",
+          "type": "string",
+          "description": "Display name of the cohort window.",
+          "source": "dataTable"
+        },
+        {
+          "name": "basic_price_in_kobo",
+          "type": "integer",
+          "description": "Basic price in Kobo for licenses in this MMDP cohort window. From Open Windows.",
+          "source": "dataTable"
+        },
+        {
+          "name": "premium_price_in_kobo",
+          "type": "integer",
+          "description": "Premium price in Kobo for licenses in this MMDP cohort window. From Open Windows.",
+          "source": "dataTable"
+        }
+      ]
     },
     {
       "type": "bridge",
@@ -2272,20 +2347,32 @@
         {
           "name": "cohort_window_id",
           "type": "uuid",
-          "description": "ID of the cohort window being checked out.",
+          "description": "ID of the cohort window being checked out. Held for the command, never shown to the learner.",
           "source": "dataTable"
         },
         {
-          "name": "name",
+          "name": "cohort_window_name",
           "type": "string",
           "description": "Display name of the cohort window.",
           "source": "dataTable"
         },
         {
-          "name": "price_in_kobo",
+          "name": "basic_price_in_kobo",
           "type": "integer",
-          "description": "Price in cobalt for licenses in this cohort window.",
+          "description": "Basic price in Kobo for licenses in this MMDP cohort window. From Cohort Window Prices.",
           "source": "dataTable"
+        },
+        {
+          "name": "premium_price_in_kobo",
+          "type": "integer",
+          "description": "Premium price in Kobo for licenses in this MMDP cohort window. From Cohort Window Prices.",
+          "source": "dataTable"
+        },
+        {
+          "name": "license_type",
+          "type": "atom",
+          "description": "Which license type the learner is buying: Basic or Premium.",
+          "source": "userInput"
         },
         {
           "name": "payment_method",
@@ -2317,11 +2404,11 @@
         {
           "name": "cohort_window_id",
           "type": "uuid",
-          "description": "ID of the open cohort window shown on this card.",
+          "description": "ID of the open cohort window on this card. Held for the command, never shown to the learner.",
           "source": "dataTable"
         },
         {
-          "name": "name",
+          "name": "cohort_window_name",
           "type": "string",
           "description": "Display name of the open cohort window.",
           "source": "dataTable"
@@ -2340,7 +2427,15 @@
       "notes": "EXTERNAL — Hosted Paystack checkout outside the product. Customer pays here, then hits a success or failure bridge-redirect URL.",
       "status": "new",
       "faces": "person",
-      "hostedExternally": true
+      "hostedExternally": true,
+      "fields": [
+        {
+          "name": "access_code",
+          "type": "string",
+          "description": "Paystack's code for this payment, the last part of the checkout address the customer is sent to.",
+          "source": "url"
+        }
+      ]
     },
     {
       "type": "bridge",
@@ -2390,7 +2485,7 @@
         "data-table-registered-emails",
         "data-table-cohort-window-prices"
       ],
-      "notes": "Watches Initiated License Purchases, Registered Emails, and Cohort Window Prices, and issues Initiate Single Charge to start Paystack checkout",
+      "notes": "Watches Initiated License Purchases, Registered Emails, and Cohort Window Prices, and issues Record Single Charge Initiation once Paystack has created the checkout",
       "fields": [
         {
           "name": "email",
@@ -2399,84 +2494,58 @@
           "source": "dataTable"
         },
         {
-          "name": "amount_in_kobo",
+          "name": "license_purchase_id",
+          "type": "uuid",
+          "description": "From Initiated License Purchases. The success and failure URLs are derived from it.",
+          "source": "dataTable"
+        },
+        {
+          "name": "license_type",
+          "type": "atom",
+          "description": "From Initiated License Purchases. Basic or Premium: decides which price becomes the amount sent to Paystack.",
+          "source": "dataTable"
+        },
+        {
+          "name": "basic_price_in_kobo",
           "type": "integer",
-          "description": "Derived from the price_in_kobo field of Cohort Window Prices. Amount in the smallest currency unit (kobo for naira). Required.",
+          "description": "From Cohort Window Prices. Basic price in Kobo.",
           "source": "dataTable"
         },
         {
-          "name": "success_url",
+          "name": "premium_price_in_kobo",
+          "type": "integer",
+          "description": "From Cohort Window Prices. Premium price in Kobo.",
+          "source": "dataTable"
+        },
+        {
+          "name": "status",
+          "type": "boolean",
+          "description": "Whether Paystack's initialize call succeeded (true). This is the API call, not whether the customer paid. Populates Single Charge Initiated.",
+          "source": "externalApiResponse"
+        },
+        {
+          "name": "message",
           "type": "string",
-          "description": "Derived from the license purchase ID on Initiated License Purchases. Where Paystack sends the customer after payment. Sent to Paystack as callback_url.",
-          "source": "dataTable"
+          "description": "Paystack's message for the call, e.g. \"Authorization URL created\". Populates Single Charge Initiated.",
+          "source": "externalApiResponse"
         },
         {
-          "name": "failure_url",
+          "name": "authorization_url",
           "type": "string",
-          "description": "Derived from the same license purchase ID on Initiated License Purchases. Where Paystack sends the customer if they cancel. Sent inside metadata as cancel_action.",
-          "source": "dataTable"
-        }
-      ],
-      "apiClientResponse": [
-        {
-          "label": "Success",
-          "fields": [
-            {
-              "name": "status",
-              "type": "boolean",
-              "description": "Paystack POST /transaction/initialize succeeded (true). This is the API call, not whether the customer paid."
-            },
-            {
-              "name": "message",
-              "type": "string",
-              "description": "Paystack message for a successful initialize. Sample: \"Authorization URL created\"."
-            },
-            {
-              "name": "data.authorization_url",
-              "type": "string",
-              "description": "Hosted checkout URL from data.authorization_url. The customer is sent here."
-            },
-            {
-              "name": "data.access_code",
-              "type": "string",
-              "description": "Checkout access code from data.access_code."
-            },
-            {
-              "name": "data.reference",
-              "type": "string",
-              "description": "Transaction reference from data.reference. Later verify and webhooks use this. Populates SingleChargeInitiated."
-            }
-          ]
+          "description": "Hosted checkout URL from Paystack's response (data.authorization_url). The customer is sent here.",
+          "source": "externalApiResponse"
         },
         {
-          "label": "Error",
-          "fields": [
-            {
-              "name": "status",
-              "type": "boolean",
-              "description": "Paystack request failed (false)."
-            },
-            {
-              "name": "message",
-              "type": "string",
-              "description": "Brief description of the error. Examples: \"Invalid Amount Sent\", \"Email Address is required\", \"Invalid key\"."
-            },
-            {
-              "name": "type",
-              "type": "string",
-              "description": "Error category from Paystack: api_error, validation_error, or processor_error."
-            },
-            {
-              "name": "code",
-              "type": "string",
-              "description": "Paystack-defined error code that categorizes the failure (e.g. missing_params)."
-            },
-            {
-              "name": "meta.nextStep",
-              "type": "string",
-              "description": "Suggested action to resolve the issue from the error meta object."
-            }
-          ]
+          "name": "access_code",
+          "type": "string",
+          "description": "Checkout access code from Paystack's response (data.access_code).",
+          "source": "externalApiResponse"
+        },
+        {
+          "name": "reference",
+          "type": "string",
+          "description": "Transaction reference from Paystack's response (data.reference). Later verification and webhooks use it. Populates Single Charge Initiated.",
+          "source": "externalApiResponse"
         }
       ],
       "status": "new",
@@ -2548,7 +2617,7 @@
     },
     {
       "type": "external",
-      "id": "ext-window-opening-form",
+      "id": "ext-mmdp-window-opening-form",
       "name": "Product Admin",
       "kind": "person",
       "streamId": "lane-external",
@@ -2581,8 +2650,8 @@
     {
       "type": "external",
       "id": "ext-paystack-checkout",
-      "name": "Paystack Hosted Checkout Page",
-      "kind": "system",
+      "name": "Authenticated Learner",
+      "kind": "person",
       "streamId": "lane-external",
       "contextId": "slice-paystack-checkout"
     },
@@ -2606,15 +2675,175 @@
       "type": "external",
       "id": "ext-subscription-charge",
       "name": "Paystack's Initialize Transaction API Endpoint",
-      "kind": "system",
+      "kind": "api",
       "streamId": "lane-external",
-      "contextId": "slice-billing"
+      "contextId": "slice-billing",
+      "sentShape": [
+        {
+          "name": "email",
+          "type": "string",
+          "description": "Customer's email address.",
+          "required": true
+        },
+        {
+          "name": "amount",
+          "type": "integer",
+          "description": "Amount in the smallest denomination of the currency (Kobo for Naira). Computed from the Basic or Premium price in Kobo, depending on the license type the learner chose.",
+          "required": true
+        },
+        {
+          "name": "callback_url",
+          "type": "string",
+          "description": "Fully qualified URL to redirect the customer to after a successful payment. Overrides the dashboard callback URL for this transaction. A URL derived from the license purchase ID."
+        },
+        {
+          "name": "metadata",
+          "type": "object",
+          "description": "JSON object of custom data.",
+          "children": [
+            {
+              "name": "cancel_action",
+              "type": "string",
+              "description": "URL to redirect the customer to when they cancel the payment. A URL derived from the license purchase ID."
+            }
+          ]
+        }
+      ],
+      "receivedShapes": [
+        {
+          "label": "Success (200)",
+          "fields": [
+            {
+              "name": "status",
+              "type": "boolean",
+              "description": "An indicator for the state of the request.",
+              "required": true
+            },
+            {
+              "name": "message",
+              "type": "string",
+              "description": "A short description of the result.",
+              "required": true
+            },
+            {
+              "name": "data",
+              "type": "object",
+              "description": "The created transaction.",
+              "required": true,
+              "children": [
+                {
+                  "name": "authorization_url",
+                  "type": "string",
+                  "description": "Hosted checkout URL to send the customer to.",
+                  "required": true
+                },
+                {
+                  "name": "access_code",
+                  "type": "string",
+                  "description": "Checkout access code.",
+                  "required": true
+                },
+                {
+                  "name": "reference",
+                  "type": "string",
+                  "description": "Transaction reference.",
+                  "required": true
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "label": "Bad Request (400)",
+          "fields": [
+            {
+              "name": "status",
+              "type": "boolean",
+              "description": "An indicator for the state of the request."
+            },
+            {
+              "name": "message",
+              "type": "string",
+              "description": "A short description of the error."
+            },
+            {
+              "name": "meta",
+              "type": "object",
+              "description": "Extra detail about the error.",
+              "children": [
+                {
+                  "name": "nextStep",
+                  "type": "string",
+                  "description": "A summarised solution for the error."
+                }
+              ]
+            },
+            {
+              "name": "type",
+              "type": "string",
+              "description": "A tag to indicate the type of the error: validation_error, processor_error or api_error."
+            },
+            {
+              "name": "code",
+              "type": "string",
+              "description": "The error code."
+            },
+            {
+              "name": "errorCodeMappingNotFound",
+              "type": "boolean",
+              "description": "An indicator for error mapping for the request."
+            }
+          ]
+        },
+        {
+          "label": "Unauthorized (401)",
+          "fields": [
+            {
+              "name": "status",
+              "type": "boolean",
+              "description": "An indicator for the state of the request."
+            },
+            {
+              "name": "message",
+              "type": "string",
+              "description": "A short description of the error."
+            },
+            {
+              "name": "meta",
+              "type": "object",
+              "description": "Extra detail about the error.",
+              "children": [
+                {
+                  "name": "nextStep",
+                  "type": "string",
+                  "description": "A summarised solution for the error."
+                }
+              ]
+            },
+            {
+              "name": "type",
+              "type": "string",
+              "description": "A tag to indicate the type of the error: validation_error, processor_error or api_error."
+            },
+            {
+              "name": "code",
+              "type": "string",
+              "description": "The error code."
+            },
+            {
+              "name": "errorCodeMappingNotFound",
+              "type": "boolean",
+              "description": "An indicator for error mapping for the request."
+            }
+          ]
+        }
+      ]
     },
     {
       "type": "external",
       "id": "ext-paystack-webhook",
       "name": "Paystack Webhook Events",
-      "kind": "system",
+      "kind": "webhook",
       "streamId": "lane-external",
       "contextId": "slice-billing"
     },
@@ -2622,9 +2851,698 @@
       "type": "external",
       "id": "ext-monnify-webhook",
       "name": "Monnify Webhook Notifications",
-      "kind": "system",
+      "kind": "webhook",
       "streamId": "lane-external",
       "contextId": "slice-billing"
+    },
+    {
+      "contextId": "slice-google-onboarding",
+      "status": "new",
+      "type": "command",
+      "id": "cmd-record-google-sign-in-started",
+      "name": "Record Google Sign-In Initiated",
+      "streamId": "lane-writes",
+      "input": [],
+      "produces": [
+        "evt-google-sign-in-started"
+      ],
+      "rejections": [],
+      "fields": [
+        {
+          "name": "google_sign_in_attempt_id",
+          "type": "auto_generated_uuid",
+          "description": "Auto-generated ID for this Google sign-in attempt."
+        },
+        {
+          "name": "state",
+          "type": "string",
+          "description": "The random value the route also sent to Google. Recorded so the return can be matched to this attempt."
+        },
+        {
+          "name": "return_to",
+          "type": "string",
+          "description": "Where to send the visitor once they are signed in."
+        }
+      ],
+      "notes": "Issued by Initiate Google Sign-In Route. Records the attempt with its state so the return from Google can be matched to it."
+    },
+    {
+      "contextId": "slice-google-onboarding",
+      "status": "new",
+      "type": "command",
+      "id": "cmd-record-google-authorization-code-received",
+      "name": "Record Google Authorization Code Received",
+      "streamId": "lane-writes",
+      "input": [],
+      "produces": [
+        "evt-google-authorization-code-received"
+      ],
+      "rejections": [],
+      "fields": [
+        {
+          "name": "google_sign_in_attempt_id",
+          "type": "uuid",
+          "description": "The sign-in attempt this return belongs to, looked up from the returned state."
+        },
+        {
+          "name": "authorization_code",
+          "type": "string",
+          "description": "The one-time code Google put in the redirect back to ApexBee."
+        }
+      ],
+      "notes": "Issued by Handle Google Sign-In Success Route, once a code arrived and the state matched the session."
+    },
+    {
+      "contextId": "slice-google-onboarding",
+      "status": "new",
+      "type": "command",
+      "id": "cmd-record-google-profile-verified",
+      "name": "Record Google Profile Verified",
+      "streamId": "lane-writes",
+      "input": [],
+      "produces": [
+        "evt-google-profile-verified"
+      ],
+      "rejections": [],
+      "fields": [
+        {
+          "name": "google_sign_in_attempt_id",
+          "type": "uuid",
+          "description": "The sign-in attempt this profile belongs to."
+        },
+        {
+          "name": "email",
+          "type": "string",
+          "description": "Verified email address from Google."
+        },
+        {
+          "name": "display_name",
+          "type": "string",
+          "description": "Name from the Google profile."
+        }
+      ],
+      "notes": "Issued by Google Profile Fetcher after Google accepts the code."
+    },
+    {
+      "contextId": "slice-google-onboarding",
+      "status": "new",
+      "type": "command",
+      "id": "cmd-record-google-sign-in-failed",
+      "name": "Record Google Sign-In Failed",
+      "streamId": "lane-writes",
+      "input": [],
+      "produces": [
+        "evt-google-sign-in-failed"
+      ],
+      "rejections": [],
+      "fields": [
+        {
+          "name": "google_sign_in_attempt_id",
+          "type": "uuid",
+          "description": "The sign-in attempt that failed."
+        },
+        {
+          "name": "reason",
+          "type": "string",
+          "description": "Why it failed: the visitor refused, the state did not match, or Google rejected the code."
+        }
+      ],
+      "notes": "Issued by Handle Google Sign-In Failure Route (refusal, no code, state mismatch) or by Google Profile Fetcher when Google rejects the code."
+    },
+    {
+      "contextId": "slice-google-onboarding",
+      "status": "new",
+      "type": "command",
+      "id": "cmd-register-user",
+      "name": "Register User",
+      "streamId": "lane-writes",
+      "input": [],
+      "produces": [
+        "evt-user-registered"
+      ],
+      "rejections": [],
+      "fields": [
+        {
+          "name": "user_id",
+          "type": "uuid",
+          "description": "User ID of the person registering."
+        },
+        {
+          "name": "hashed_email",
+          "type": "string",
+          "description": "Email address of the person registering. Open question: hashed or plain."
+        }
+      ],
+      "notes": "Issued by New User Detector when a verified Google profile has an email that is not registered yet."
+    },
+    {
+      "contextId": "slice-google-onboarding",
+      "status": "new",
+      "type": "event",
+      "id": "evt-google-sign-in-started",
+      "name": "Google Sign-In Initiated",
+      "streamId": "stream-google-sign-in",
+      "timelineIndex": 0,
+      "payload": [],
+      "fields": [
+        {
+          "name": "google_sign_in_attempt_id",
+          "type": "uuid",
+          "description": "ID of this Google sign-in attempt."
+        },
+        {
+          "name": "state",
+          "type": "string",
+          "description": "The random value sent to Google for this attempt. Google hands it back on the return."
+        },
+        {
+          "name": "return_to",
+          "type": "string",
+          "description": "Where to send the visitor afterwards."
+        }
+      ]
+    },
+    {
+      "contextId": "slice-google-onboarding",
+      "status": "new",
+      "type": "event",
+      "id": "evt-google-authorization-code-received",
+      "name": "Google Authorization Code Received",
+      "streamId": "stream-google-sign-in",
+      "timelineIndex": 1,
+      "payload": [],
+      "fields": [
+        {
+          "name": "google_sign_in_attempt_id",
+          "type": "uuid",
+          "description": "ID of this Google sign-in attempt."
+        },
+        {
+          "name": "authorization_code",
+          "type": "string",
+          "description": "The one-time code Google sent back in the redirect. A ticket to trade for the profile, not the profile itself."
+        }
+      ]
+    },
+    {
+      "contextId": "slice-google-onboarding",
+      "status": "new",
+      "type": "event",
+      "id": "evt-google-profile-verified",
+      "name": "Google Profile Verified",
+      "streamId": "stream-google-sign-in",
+      "timelineIndex": 2,
+      "payload": [],
+      "fields": [
+        {
+          "name": "google_sign_in_attempt_id",
+          "type": "uuid",
+          "description": "ID of the sign-in attempt."
+        },
+        {
+          "name": "email",
+          "type": "string",
+          "description": "Verified email address from Google."
+        },
+        {
+          "name": "display_name",
+          "type": "string",
+          "description": "Name from the Google profile."
+        }
+      ]
+    },
+    {
+      "contextId": "slice-google-onboarding",
+      "status": "new",
+      "type": "event",
+      "id": "evt-google-sign-in-failed",
+      "name": "Google Sign-In Failed",
+      "streamId": "stream-google-sign-in",
+      "timelineIndex": 3,
+      "payload": [],
+      "fields": [
+        {
+          "name": "google_sign_in_attempt_id",
+          "type": "uuid",
+          "description": "ID of the sign-in attempt."
+        },
+        {
+          "name": "reason",
+          "type": "string",
+          "description": "Why it failed: the visitor refused, the state did not match, or Google rejected the code."
+        }
+      ]
+    },
+    {
+      "contextId": "slice-google-onboarding",
+      "status": "new",
+      "type": "dataTable",
+      "id": "data-table-google-sign-in-attempts",
+      "name": "Google Sign-In Attempts",
+      "streamId": "lane-writes",
+      "fedBy": [
+        "evt-google-sign-in-started"
+      ],
+      "fields": [
+        {
+          "name": "google_sign_in_attempt_id",
+          "type": "uuid",
+          "optional": false,
+          "source": {
+            "kind": "fromEvent",
+            "eventId": "evt-google-sign-in-started",
+            "field": "google_sign_in_attempt_id"
+          }
+        },
+        {
+          "name": "state",
+          "type": "string",
+          "optional": false,
+          "source": {
+            "kind": "fromEvent",
+            "eventId": "evt-google-sign-in-started",
+            "field": "state"
+          }
+        },
+        {
+          "name": "return_to",
+          "type": "string",
+          "optional": false,
+          "source": {
+            "kind": "fromEvent",
+            "eventId": "evt-google-sign-in-started",
+            "field": "return_to"
+          }
+        }
+      ]
+    },
+    {
+      "contextId": "slice-google-onboarding",
+      "status": "new",
+      "type": "dataTable",
+      "id": "data-table-pending-google-sign-ins",
+      "name": "Pending Google Sign-Ins",
+      "streamId": "lane-writes",
+      "fedBy": [
+        "evt-google-authorization-code-received"
+      ],
+      "fields": [
+        {
+          "name": "google_sign_in_attempt_id",
+          "type": "uuid",
+          "optional": false,
+          "source": {
+            "kind": "fromEvent",
+            "eventId": "evt-google-authorization-code-received",
+            "field": "google_sign_in_attempt_id"
+          }
+        },
+        {
+          "name": "authorization_code",
+          "type": "string",
+          "optional": false,
+          "source": {
+            "kind": "fromEvent",
+            "eventId": "evt-google-authorization-code-received",
+            "field": "authorization_code"
+          }
+        }
+      ]
+    },
+    {
+      "contextId": "slice-google-onboarding",
+      "status": "new",
+      "type": "dataTable",
+      "id": "data-table-verified-google-profiles",
+      "name": "Verified Google Profiles",
+      "streamId": "lane-writes",
+      "fedBy": [
+        "evt-google-profile-verified"
+      ],
+      "fields": [
+        {
+          "name": "google_sign_in_attempt_id",
+          "type": "uuid",
+          "optional": false,
+          "source": {
+            "kind": "fromEvent",
+            "eventId": "evt-google-profile-verified",
+            "field": "google_sign_in_attempt_id"
+          }
+        },
+        {
+          "name": "email",
+          "type": "string",
+          "optional": false,
+          "source": {
+            "kind": "fromEvent",
+            "eventId": "evt-google-profile-verified",
+            "field": "email"
+          }
+        },
+        {
+          "name": "display_name",
+          "type": "string",
+          "optional": false,
+          "source": {
+            "kind": "fromEvent",
+            "eventId": "evt-google-profile-verified",
+            "field": "display_name"
+          }
+        }
+      ]
+    },
+    {
+      "contextId": "slice-google-onboarding",
+      "status": "new",
+      "type": "bridge",
+      "faces": "person",
+      "id": "bridge-google-sign-in-button",
+      "name": "Sign In With Google Button",
+      "streamId": "lane-visitor",
+      "actor": "Visitor",
+      "parents": [
+        "Google sign-in"
+      ],
+      "notes": "The visitor clicks this. It calls the app's sign-in route in the browser."
+    },
+    {
+      "contextId": "slice-google-onboarding",
+      "status": "new",
+      "type": "bridge",
+      "faces": "internal",
+      "id": "bridge-google-sign-in-route",
+      "name": "Initiate Google Sign-In Route",
+      "streamId": "lane-visitor",
+      "appRoute": true,
+      "fields": [
+        {
+          "name": "client_id",
+          "type": "string",
+          "description": "ApexBee's Google app ID, read from configuration.",
+          "source": "config"
+        },
+        {
+          "name": "redirect_uri",
+          "type": "string",
+          "description": "ApexBee's return address (/auth/google/callback) on an allowed host, from configuration.",
+          "source": "config"
+        },
+        {
+          "name": "response_type",
+          "type": "string",
+          "description": "Always code: ask Google for a one-time code, not tokens.",
+          "source": "config"
+        },
+        {
+          "name": "scope",
+          "type": "string",
+          "description": "What ApexBee asks to see: openid email profile.",
+          "source": "config"
+        },
+        {
+          "name": "access_type",
+          "type": "string",
+          "description": "Always online: no long-lived refresh token.",
+          "source": "config"
+        },
+        {
+          "name": "prompt",
+          "type": "string",
+          "description": "Always select_account: show the account picker.",
+          "source": "config"
+        },
+        {
+          "name": "state",
+          "type": "auto_generated_string",
+          "description": "Random anti-forgery value made by this route, then stored in the session, sent to Google and recorded in the Initiated event so the return can be matched to its attempt.",
+          "source": "session"
+        },
+        {
+          "name": "return_to",
+          "type": "string",
+          "description": "Where to send the visitor once signed in. Optional return_to query parameter of the request.",
+          "source": "url"
+        }
+      ],
+      "notes": "ApexBee's own route (GET /auth/google), run on the server. Issues Record Google Sign-In Initiated, then redirects the browser to Google's consent screen."
+    },
+    {
+      "contextId": "slice-google-onboarding",
+      "status": "new",
+      "type": "bridge",
+      "faces": "person",
+      "id": "bridge-google-consent-screen",
+      "name": "Google Consent Screen",
+      "streamId": "lane-visitor",
+      "actor": "Visitor",
+      "hostedExternally": true,
+      "fields": [
+        {
+          "name": "client_id",
+          "type": "string",
+          "description": "Tells Google which app is asking; Google shows its name.",
+          "source": "url"
+        },
+        {
+          "name": "redirect_uri",
+          "type": "string",
+          "description": "Where Google sends the browser back to.",
+          "source": "url"
+        },
+        {
+          "name": "response_type",
+          "type": "string",
+          "description": "code: a one-time code is wanted.",
+          "source": "url"
+        },
+        {
+          "name": "scope",
+          "type": "string",
+          "description": "What the visitor is asked to share: identity, email, profile.",
+          "source": "url"
+        },
+        {
+          "name": "access_type",
+          "type": "string",
+          "description": "online: no long-lived refresh token.",
+          "source": "url"
+        },
+        {
+          "name": "prompt",
+          "type": "string",
+          "description": "select_account: always show the account picker.",
+          "source": "url"
+        },
+        {
+          "name": "state",
+          "type": "string",
+          "description": "Handed back unchanged when Google returns the browser.",
+          "source": "url"
+        }
+      ],
+      "notes": "Hosted by Google. The visitor approves and Google sends them back with a code."
+    },
+    {
+      "contextId": "slice-google-onboarding",
+      "status": "new",
+      "type": "bridge",
+      "faces": "internal",
+      "id": "bridge-google-sign-in-return",
+      "name": "Handle Google Sign-In Response Route",
+      "streamId": "lane-visitor",
+      "appRoute": true,
+      "fields": [
+        {
+          "name": "state",
+          "type": "string",
+          "description": "Value Google sent back. Must match the state in the session. Passed on to the success or failure route.",
+          "source": "url"
+        },
+        {
+          "name": "authorization_code",
+          "type": "string",
+          "description": "The one-time code Google sent back. Missing when the visitor refused.",
+          "source": "url"
+        },
+        {
+          "name": "error",
+          "type": "string",
+          "description": "Google's error value (for example access_denied) when the visitor refused or Google hit a problem.",
+          "source": "url"
+        }
+      ],
+      "notes": "Where Google sends the visitor back, with a code on success or an error on refusal. Checks the state against the session, then redirects to the success or the failure route."
+    },
+    {
+      "contextId": "slice-google-onboarding",
+      "status": "new",
+      "type": "bridge",
+      "faces": "internal",
+      "id": "bridge-google-authorization-success-route",
+      "name": "Handle Google Sign-In Success Route",
+      "streamId": "lane-visitor",
+      "appRoute": true,
+      "fields": [
+        {
+          "name": "authorization_code",
+          "type": "string",
+          "description": "The one-time code, passed on from the handling route.",
+          "source": "url"
+        },
+        {
+          "name": "state",
+          "type": "string",
+          "description": "The returned state, passed on from the handling route.",
+          "source": "url"
+        },
+        {
+          "name": "google_sign_in_attempt_id",
+          "type": "uuid",
+          "description": "Looked up from Google Sign-In Attempts using the returned state.",
+          "source": "dataTable"
+        }
+      ],
+      "notes": "Reached when a code arrived and the state matched. Issues Record Google Authorization Code Received."
+    },
+    {
+      "contextId": "slice-google-onboarding",
+      "status": "new",
+      "type": "bridge",
+      "faces": "internal",
+      "id": "bridge-google-authorization-failure-route",
+      "name": "Handle Google Sign-In Failure Route",
+      "streamId": "lane-visitor",
+      "appRoute": true,
+      "fields": [
+        {
+          "name": "error",
+          "type": "string",
+          "description": "Why it failed: Google's error value, passed on from the handling route.",
+          "source": "url"
+        },
+        {
+          "name": "state",
+          "type": "string",
+          "description": "The returned state, passed on from the handling route. Missing when no state came back.",
+          "source": "url"
+        },
+        {
+          "name": "google_sign_in_attempt_id",
+          "type": "uuid",
+          "description": "Looked up from Google Sign-In Attempts using the returned state.",
+          "source": "dataTable"
+        }
+      ],
+      "notes": "Reached when the visitor refused, no code arrived or the state did not match. Issues Record Google Sign-In Failed, then sends the visitor to the home page with a failed-sign-in notice."
+    },
+    {
+      "contextId": "slice-google-onboarding",
+      "status": "new",
+      "type": "bridge",
+      "faces": "external",
+      "id": "bridge-google-profile-fetcher",
+      "name": "Google Profile Fetcher",
+      "streamId": "lane-visitor",
+      "observes": [
+        "data-table-pending-google-sign-ins"
+      ],
+      "externalName": "Google's OAuth Token And UserInfo API",
+      "notes": "Watches Pending Google Sign-Ins, trades the code for the profile with Google, and records the result.",
+      "fields": [
+        {
+          "name": "google_sign_in_attempt_id",
+          "type": "uuid",
+          "description": "From Pending Google Sign-Ins.",
+          "source": "dataTable"
+        },
+        {
+          "name": "authorization_code",
+          "type": "string",
+          "description": "From Pending Google Sign-Ins.",
+          "source": "dataTable"
+        },
+        {
+          "name": "email",
+          "type": "string",
+          "description": "Verified email from Google's response.",
+          "source": "externalApiResponse"
+        },
+        {
+          "name": "display_name",
+          "type": "string",
+          "description": "Name from Google's response.",
+          "source": "externalApiResponse"
+        }
+      ]
+    },
+    {
+      "contextId": "slice-google-onboarding",
+      "status": "new",
+      "type": "bridge",
+      "faces": "internal",
+      "id": "bridge-new-user-detector",
+      "name": "New User Detector",
+      "streamId": "lane-visitor",
+      "observes": [
+        "data-table-verified-google-profiles",
+        "data-table-registered-emails"
+      ],
+      "notes": "Watches Verified Google Profiles against Registered Emails. Registers the user only when the email is new.",
+      "fields": [
+        {
+          "name": "email",
+          "type": "string",
+          "description": "From Verified Google Profiles.",
+          "source": "dataTable"
+        },
+        {
+          "name": "display_name",
+          "type": "string",
+          "description": "From Verified Google Profiles.",
+          "source": "dataTable"
+        }
+      ]
+    },
+    {
+      "contextId": "slice-google-onboarding",
+      "status": "new",
+      "type": "bridge",
+      "faces": "internal",
+      "id": "bridge-trial-starter",
+      "name": "Trial Starter",
+      "streamId": "lane-visitor",
+      "observes": [
+        "data-table-registered-emails"
+      ],
+      "notes": "Watches Registered Emails and starts the trial for each newly registered user."
+    },
+    {
+      "contextId": "slice-google-onboarding",
+      "status": "new",
+      "type": "external",
+      "id": "ext-google-sign-in-button",
+      "name": "Visitor",
+      "kind": "person",
+      "streamId": "lane-external"
+    },
+    {
+      "contextId": "slice-google-onboarding",
+      "status": "new",
+      "type": "external",
+      "id": "ext-google-consent-screen",
+      "name": "Visitor",
+      "kind": "person",
+      "streamId": "lane-external"
+    },
+    {
+      "contextId": "slice-google-onboarding",
+      "status": "new",
+      "type": "external",
+      "id": "ext-google-profile-fetcher",
+      "name": "Google's OAuth Token And UserInfo API",
+      "kind": "api",
+      "streamId": "lane-external"
     }
   ],
   "edges": [
@@ -2799,7 +3717,7 @@
     {
       "id": "em-issue-10",
       "from": "bridge-subscription-charge",
-      "to": "cmd-initiate-single-charge",
+      "to": "cmd-record-single-charge-initiation",
       "rel": "issues"
     },
     {
@@ -3092,8 +4010,8 @@
     },
     {
       "id": "em-issue-60",
-      "from": "bridge-window-opening-form",
-      "to": "cmd-open-cohort-window",
+      "from": "bridge-mmdp-window-opening-form",
+      "to": "cmd-open-mmdp-cohort-window",
       "rel": "issues"
     },
     {
@@ -3133,9 +4051,9 @@
       "rel": "produces"
     },
     {
-      "id": "em-produce-cmd-open-cohort-window-evt-cohort-window-opened",
-      "from": "cmd-open-cohort-window",
-      "to": "evt-cohort-window-opened",
+      "id": "em-produce-cmd-open-mmdp-cohort-window-evt-mmdp-cohort-window-opened",
+      "from": "cmd-open-mmdp-cohort-window",
+      "to": "evt-mmdp-cohort-window-opened",
       "rel": "produces"
     },
     {
@@ -3169,8 +4087,8 @@
       "rel": "produces"
     },
     {
-      "id": "em-produce-cmd-initiate-single-charge-evt-single-charge-initiated",
-      "from": "cmd-initiate-single-charge",
+      "id": "em-produce-cmd-record-single-charge-initiation-evt-single-charge-initiated",
+      "from": "cmd-record-single-charge-initiation",
       "to": "evt-single-charge-initiated",
       "rel": "produces"
     },
@@ -3421,14 +4339,14 @@
       "rel": "rendersOn"
     },
     {
-      "id": "em-update-data-table-open-cohort-windows-evt-cohort-window-opened",
-      "from": "evt-cohort-window-opened",
+      "id": "em-update-data-table-open-cohort-windows-evt-mmdp-cohort-window-opened",
+      "from": "evt-mmdp-cohort-window-opened",
       "to": "data-table-open-cohort-windows",
       "rel": "updates"
     },
     {
-      "id": "em-update-data-table-open-windows-evt-cohort-window-opened",
-      "from": "evt-cohort-window-opened",
+      "id": "em-update-data-table-open-windows-evt-mmdp-cohort-window-opened",
+      "from": "evt-mmdp-cohort-window-opened",
       "to": "data-table-open-windows",
       "rel": "updates"
     },
@@ -3664,7 +4582,10 @@
       "id": "em-redirect-scr-payment-page-bridge-paystack-checkout",
       "from": "scr-payment-page",
       "to": "bridge-paystack-checkout",
-      "rel": "redirectsTo"
+      "rel": "redirectsTo",
+      "passes": [
+        "access_code"
+      ]
     },
     {
       "id": "em-redirect-bridge-paystack-checkout-bridge-auto-redirect-success",
@@ -3697,8 +4618,8 @@
       "rel": "observes"
     },
     {
-      "id": "em-update-data-table-cohort-window-prices-evt-cohort-window-opened",
-      "from": "evt-cohort-window-opened",
+      "id": "em-update-data-table-cohort-window-prices-evt-mmdp-cohort-window-opened",
+      "from": "evt-mmdp-cohort-window-opened",
       "to": "data-table-cohort-window-prices",
       "rel": "updates"
     },
@@ -3721,21 +4642,38 @@
       "rel": "observes"
     },
     {
-      "id": "ex-bridge-window-opening-form",
-      "from": "bridge-window-opening-form",
-      "to": "ext-window-opening-form",
+      "id": "ex-bridge-mmdp-window-opening-form",
+      "from": "bridge-mmdp-window-opening-form",
+      "to": "ext-mmdp-window-opening-form",
       "rel": "exchangesWith",
       "collects": [
-        "program",
-        "name",
-        "price_in_kobo"
+        "cohort_window_name",
+        "basic_price_in_naira",
+        "premium_price_in_naira"
       ]
     },
     {
       "id": "ex-bridge-open-window-list",
       "from": "bridge-open-window-list",
       "to": "ext-open-window-list",
-      "rel": "exchangesWith"
+      "rel": "exchangesWith",
+      "presents": [
+        "cohort_window_name",
+        "basic_price_in_kobo",
+        "premium_price_in_kobo"
+      ],
+      "shownAs": {
+        "basic_price_in_kobo": {
+          "name": "basic_price_in_naira",
+          "type": "decimal",
+          "description": "Basic price in Naira for licenses in this MMDP cohort window, converted from Kobo for display."
+        },
+        "premium_price_in_kobo": {
+          "name": "premium_price_in_naira",
+          "type": "decimal",
+          "description": "Premium price in Naira for licenses in this MMDP cohort window, converted from Kobo for display."
+        }
+      }
     },
     {
       "id": "ex-bridge-license-checkout-modal",
@@ -3743,13 +4681,26 @@
       "to": "ext-license-checkout-modal",
       "rel": "exchangesWith",
       "presents": [
-        "cohort_window_id",
-        "name",
-        "price_in_kobo"
+        "cohort_window_name",
+        "basic_price_in_kobo",
+        "premium_price_in_kobo"
       ],
       "collects": [
+        "license_type",
         "payment_method"
-      ]
+      ],
+      "shownAs": {
+        "basic_price_in_kobo": {
+          "name": "basic_price_in_naira",
+          "type": "decimal",
+          "description": "Basic price in Naira for licenses in this MMDP cohort window, converted from Kobo for display."
+        },
+        "premium_price_in_kobo": {
+          "name": "premium_price_in_naira",
+          "type": "decimal",
+          "description": "Premium price in Naira for licenses in this MMDP cohort window, converted from Kobo for display."
+        }
+      }
     },
     {
       "id": "ex-bridge-available-license-cards",
@@ -3757,8 +4708,7 @@
       "to": "ext-available-license-cards",
       "rel": "exchangesWith",
       "presents": [
-        "cohort_window_id",
-        "name"
+        "cohort_window_name"
       ]
     },
     {
@@ -3785,10 +4735,14 @@
       "to": "ext-subscription-charge",
       "rel": "exchangesWith",
       "presents": [
-        "email",
-        "amount_in_kobo",
-        "success_url",
-        "failure_url"
+        "email"
+      ],
+      "collects": [
+        "status",
+        "message",
+        "authorization_url",
+        "access_code",
+        "reference"
       ]
     },
     {
@@ -3802,6 +4756,205 @@
       "from": "bridge-monnify-webhook",
       "to": "ext-monnify-webhook",
       "rel": "exchangesWith"
+    },
+    {
+      "id": "gob-exchangesWith-bridge-google-sign-in-button-ext-google-sign-in-button",
+      "from": "bridge-google-sign-in-button",
+      "to": "ext-google-sign-in-button",
+      "rel": "exchangesWith"
+    },
+    {
+      "id": "gob-exchangesWith-bridge-google-consent-screen-ext-google-consent-screen",
+      "from": "bridge-google-consent-screen",
+      "to": "ext-google-consent-screen",
+      "rel": "exchangesWith"
+    },
+    {
+      "id": "gob-exchangesWith-bridge-google-profile-fetcher-ext-google-profile-fetcher",
+      "from": "bridge-google-profile-fetcher",
+      "to": "ext-google-profile-fetcher",
+      "rel": "exchangesWith",
+      "presents": [
+        "authorization_code"
+      ],
+      "collects": [
+        "email",
+        "display_name"
+      ]
+    },
+    {
+      "id": "gob-calls-bridge-google-sign-in-button-bridge-google-sign-in-route",
+      "from": "bridge-google-sign-in-button",
+      "to": "bridge-google-sign-in-route",
+      "rel": "calls",
+      "request": "GET Request"
+    },
+    {
+      "id": "gob-issues-bridge-google-sign-in-route-cmd-record-google-sign-in-started",
+      "from": "bridge-google-sign-in-route",
+      "to": "cmd-record-google-sign-in-started",
+      "rel": "issues"
+    },
+    {
+      "id": "gob-produces-cmd-record-google-sign-in-started-evt-google-sign-in-started",
+      "from": "cmd-record-google-sign-in-started",
+      "to": "evt-google-sign-in-started",
+      "rel": "produces"
+    },
+    {
+      "id": "gob-redirectsTo-bridge-google-sign-in-route-bridge-google-consent-screen",
+      "from": "bridge-google-sign-in-route",
+      "to": "bridge-google-consent-screen",
+      "rel": "redirectsTo",
+      "passes": [
+        "client_id",
+        "redirect_uri",
+        "response_type",
+        "scope",
+        "access_type",
+        "prompt",
+        "state"
+      ]
+    },
+    {
+      "id": "gob-redirectsTo-bridge-google-consent-screen-bridge-google-sign-in-return",
+      "from": "bridge-google-consent-screen",
+      "to": "bridge-google-sign-in-return",
+      "rel": "redirectsTo"
+    },
+    {
+      "id": "gob-redirectsTo-bridge-google-sign-in-return-bridge-google-authorization-success-route",
+      "from": "bridge-google-sign-in-return",
+      "to": "bridge-google-authorization-success-route",
+      "rel": "redirectsTo",
+      "passes": [
+        "state",
+        "authorization_code"
+      ]
+    },
+    {
+      "id": "gob-redirectsTo-bridge-google-sign-in-return-bridge-google-authorization-failure-route",
+      "from": "bridge-google-sign-in-return",
+      "to": "bridge-google-authorization-failure-route",
+      "rel": "redirectsTo",
+      "passes": [
+        "state",
+        "error"
+      ]
+    },
+    {
+      "id": "gob-issues-bridge-google-authorization-success-route-cmd-record-google-authorization-code-received",
+      "from": "bridge-google-authorization-success-route",
+      "to": "cmd-record-google-authorization-code-received",
+      "rel": "issues"
+    },
+    {
+      "id": "gob-issues-bridge-google-authorization-failure-route-cmd-record-google-sign-in-failed",
+      "from": "bridge-google-authorization-failure-route",
+      "to": "cmd-record-google-sign-in-failed",
+      "rel": "issues"
+    },
+    {
+      "id": "gob-produces-cmd-record-google-authorization-code-received-evt-google-authorization-code-received",
+      "from": "cmd-record-google-authorization-code-received",
+      "to": "evt-google-authorization-code-received",
+      "rel": "produces"
+    },
+    {
+      "id": "gob-updates-evt-google-sign-in-started-data-table-google-sign-in-attempts",
+      "from": "evt-google-sign-in-started",
+      "to": "data-table-google-sign-in-attempts",
+      "rel": "updates"
+    },
+    {
+      "id": "gob-rendersOn-data-table-google-sign-in-attempts-bridge-google-authorization-success-route",
+      "from": "data-table-google-sign-in-attempts",
+      "to": "bridge-google-authorization-success-route",
+      "rel": "rendersOn"
+    },
+    {
+      "id": "gob-rendersOn-data-table-google-sign-in-attempts-bridge-google-authorization-failure-route",
+      "from": "data-table-google-sign-in-attempts",
+      "to": "bridge-google-authorization-failure-route",
+      "rel": "rendersOn"
+    },
+    {
+      "id": "gob-updates-evt-google-authorization-code-received-data-table-pending-google-sign-ins",
+      "from": "evt-google-authorization-code-received",
+      "to": "data-table-pending-google-sign-ins",
+      "rel": "updates"
+    },
+    {
+      "id": "gob-observes-data-table-pending-google-sign-ins-bridge-google-profile-fetcher",
+      "from": "data-table-pending-google-sign-ins",
+      "to": "bridge-google-profile-fetcher",
+      "rel": "observes"
+    },
+    {
+      "id": "gob-issues-bridge-google-profile-fetcher-cmd-record-google-profile-verified",
+      "from": "bridge-google-profile-fetcher",
+      "to": "cmd-record-google-profile-verified",
+      "rel": "issues"
+    },
+    {
+      "id": "gob-issues-bridge-google-profile-fetcher-cmd-record-google-sign-in-failed",
+      "from": "bridge-google-profile-fetcher",
+      "to": "cmd-record-google-sign-in-failed",
+      "rel": "issues"
+    },
+    {
+      "id": "gob-produces-cmd-record-google-profile-verified-evt-google-profile-verified",
+      "from": "cmd-record-google-profile-verified",
+      "to": "evt-google-profile-verified",
+      "rel": "produces"
+    },
+    {
+      "id": "gob-produces-cmd-record-google-sign-in-failed-evt-google-sign-in-failed",
+      "from": "cmd-record-google-sign-in-failed",
+      "to": "evt-google-sign-in-failed",
+      "rel": "produces"
+    },
+    {
+      "id": "gob-updates-evt-google-profile-verified-data-table-verified-google-profiles",
+      "from": "evt-google-profile-verified",
+      "to": "data-table-verified-google-profiles",
+      "rel": "updates"
+    },
+    {
+      "id": "gob-observes-data-table-verified-google-profiles-bridge-new-user-detector",
+      "from": "data-table-verified-google-profiles",
+      "to": "bridge-new-user-detector",
+      "rel": "observes"
+    },
+    {
+      "id": "gob-observes-data-table-registered-emails-bridge-new-user-detector",
+      "from": "data-table-registered-emails",
+      "to": "bridge-new-user-detector",
+      "rel": "observes"
+    },
+    {
+      "id": "gob-issues-bridge-new-user-detector-cmd-register-user",
+      "from": "bridge-new-user-detector",
+      "to": "cmd-register-user",
+      "rel": "issues"
+    },
+    {
+      "id": "gob-produces-cmd-register-user-evt-user-registered",
+      "from": "cmd-register-user",
+      "to": "evt-user-registered",
+      "rel": "produces"
+    },
+    {
+      "id": "gob-observes-data-table-registered-emails-bridge-trial-starter",
+      "from": "data-table-registered-emails",
+      "to": "bridge-trial-starter",
+      "rel": "observes"
+    },
+    {
+      "id": "gob-issues-bridge-trial-starter-cmd-start-trial",
+      "from": "bridge-trial-starter",
+      "to": "cmd-start-trial",
+      "rel": "issues"
     }
   ],
   "stories": [
@@ -3836,7 +4989,7 @@
           "event": "evt-user-registered"
         },
         {
-          "event": "evt-cohort-window-opened"
+          "event": "evt-mmdp-cohort-window-opened"
         },
         {
           "event": "evt-license-purchase-initiated"
@@ -3855,16 +5008,41 @@
     {
       "id": "story-onboarding",
       "name": "Onboarding",
-      "description": "DRAFT: a person signs up, their device is registered and their trial starts. Membership is a first guess for review; User Registered is the part that does not exist in ApexBee yet.",
+      "description": "DRAFT: a person signs in, their device is registered and their trial starts. Membership is a first guess for review.",
       "steps": [
-        {
-          "event": "evt-user-registered"
-        },
         {
           "event": "evt-device-registered"
         },
         {
           "event": "evt-trial-started"
+        }
+      ]
+    },
+    {
+      "id": "story-google-onboarding",
+      "name": "Google onboarding",
+      "description": "DRAFT sketch: a visitor clicks Sign In With Google, approves on Google's page, and Google sends them back with a one-time code; an automation verifies the profile with Google's API, a new email is registered, the trial starts and the device is registered. Target design for implementing registration; today's code does all of this in one request.",
+      "steps": [
+        {
+          "event": "evt-google-sign-in-started"
+        },
+        {
+          "event": "evt-google-authorization-code-received"
+        },
+        {
+          "event": "evt-google-profile-verified"
+        },
+        {
+          "event": "evt-google-sign-in-failed"
+        },
+        {
+          "event": "evt-user-registered"
+        },
+        {
+          "event": "evt-trial-started"
+        },
+        {
+          "event": "evt-device-registered"
         }
       ]
     }

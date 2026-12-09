@@ -30,9 +30,9 @@ const COMMAND_FOR_EVENT = {
   "evt-device-revoked": { cmdId: "cmd-revoke-device", cmdName: "Revoke Device", slice: "slice-auth" },
   "evt-entitlement-imported": { cmdId: "cmd-import-entitlement", cmdName: "Import Entitlement", slice: "slice-ops" },
   "evt-trial-started": { cmdId: "cmd-start-trial", cmdName: "Start Trial", slice: "slice-auth" },
-  "evt-cohort-window-opened": {
-    cmdId: "cmd-open-cohort-window",
-    cmdName: "Open Cohort Window",
+  "evt-mmdp-cohort-window-opened": {
+    cmdId: "cmd-open-mmdp-cohort-window",
+    cmdName: "Open MMDP Cohort Window",
     slice: "slice-billing",
   },
   "evt-license-purchase-initiated": {
@@ -57,8 +57,8 @@ const COMMAND_FOR_EVENT = {
   },
   "evt-payment-initiated": { cmdId: "cmd-initiate-payment", cmdName: "Initiate Payment", slice: "slice-billing" },
   "evt-single-charge-initiated": {
-    cmdId: "cmd-initiate-single-charge",
-    cmdName: "Initiate Single Charge",
+    cmdId: "cmd-record-single-charge-initiation",
+    cmdName: "Record Single Charge Initiation",
     slice: "slice-billing",
   },
   "evt-customer-redirected-to-success": {
@@ -316,7 +316,7 @@ const AUTOMATIONS = [
       "data-table-cohort-window-prices",
     ],
     notes:
-      "Watches Initiated License Purchases, Registered Emails, and Cohort Window Prices, and issues Initiate Single Charge to start Paystack checkout",
+      "Watches Initiated License Purchases, Registered Emails, and Cohort Window Prices, and issues Record Single Charge Initiation once Paystack has created the checkout",
   },
   {
     id: "bridge-paystack-webhook",
@@ -450,7 +450,7 @@ const DATA_TABLES = [
     id: "data-table-cohort-window-prices",
     name: "Cohort Window Prices",
     slice: "slice-billing",
-    fedBy: ["evt-cohort-window-opened"],
+    fedBy: ["evt-mmdp-cohort-window-opened"],
     rendersOn: [],
     fields: [
       {
@@ -459,7 +459,7 @@ const DATA_TABLES = [
         optional: false,
         source: {
           kind: "fromEvent",
-          eventId: "evt-cohort-window-opened",
+          eventId: "evt-mmdp-cohort-window-opened",
           field: "cohort_window_id",
         },
       },
@@ -469,7 +469,7 @@ const DATA_TABLES = [
         optional: false,
         source: {
           kind: "fromEvent",
-          eventId: "evt-cohort-window-opened",
+          eventId: "evt-mmdp-cohort-window-opened",
           field: "price_in_kobo",
         },
       },
@@ -491,7 +491,7 @@ const DATA_TABLES = [
     id: "data-table-open-cohort-windows",
     name: "Open Cohort Windows",
     slice: "slice-available-license-cards",
-    fedBy: ["evt-cohort-window-opened"],
+    fedBy: ["evt-mmdp-cohort-window-opened"],
     rendersOn: ["bridge-available-license-cards", "bridge-license-checkout-modal"],
     fields: [
       {
@@ -500,7 +500,7 @@ const DATA_TABLES = [
         optional: false,
         source: {
           kind: "fromEvent",
-          eventId: "evt-cohort-window-opened",
+          eventId: "evt-mmdp-cohort-window-opened",
           field: "cohort_window_id",
         },
       },
@@ -510,7 +510,7 @@ const DATA_TABLES = [
         optional: false,
         source: {
           kind: "fromEvent",
-          eventId: "evt-cohort-window-opened",
+          eventId: "evt-mmdp-cohort-window-opened",
           field: "name",
         },
       },
@@ -520,7 +520,7 @@ const DATA_TABLES = [
         optional: false,
         source: {
           kind: "fromEvent",
-          eventId: "evt-cohort-window-opened",
+          eventId: "evt-mmdp-cohort-window-opened",
           field: "price_in_kobo",
         },
       },
@@ -530,7 +530,7 @@ const DATA_TABLES = [
     id: "data-table-open-windows",
     name: "Open Windows",
     slice: "slice-billing",
-    fedBy: ["evt-cohort-window-opened"],
+    fedBy: ["evt-mmdp-cohort-window-opened"],
     rendersOn: ["bridge-open-window-list"],
     fields: [
       {
@@ -539,7 +539,7 @@ const DATA_TABLES = [
         optional: false,
         source: {
           kind: "fromEvent",
-          eventId: "evt-cohort-window-opened",
+          eventId: "evt-mmdp-cohort-window-opened",
           field: "cohort_window_id",
         },
       },
@@ -549,7 +549,7 @@ const DATA_TABLES = [
         optional: false,
         source: {
           kind: "fromEvent",
-          eventId: "evt-cohort-window-opened",
+          eventId: "evt-mmdp-cohort-window-opened",
           field: "program",
         },
       },
@@ -559,7 +559,7 @@ const DATA_TABLES = [
         optional: false,
         source: {
           kind: "fromEvent",
-          eventId: "evt-cohort-window-opened",
+          eventId: "evt-mmdp-cohort-window-opened",
           field: "name",
         },
       },
@@ -569,7 +569,7 @@ const DATA_TABLES = [
         optional: false,
         source: {
           kind: "fromEvent",
-          eventId: "evt-cohort-window-opened",
+          eventId: "evt-mmdp-cohort-window-opened",
           field: "price_in_kobo",
         },
       },
@@ -673,8 +673,8 @@ const ISSUES = [
   ["scr-subscription", "cmd-initiate-payment"],
   ["scr-subscription", "cmd-cancel-subscription"],
   ["bridge-license-checkout-modal", "cmd-initiate-license-purchase"],
-  ["bridge-window-opening-form", "cmd-open-cohort-window"],
-  ["bridge-subscription-charge", "cmd-initiate-single-charge"],
+  ["bridge-mmdp-window-opening-form", "cmd-open-mmdp-cohort-window"],
+  ["bridge-subscription-charge", "cmd-record-single-charge-initiation"],
   ["bridge-auto-redirect-success", "cmd-record-customer-redirect-success"],
   ["bridge-auto-redirect-failure", "cmd-record-customer-redirect-failure"],
   ["scr-mobile-billing", "cmd-initiate-payment"],
@@ -880,7 +880,7 @@ for (const [evtId, meta] of Object.entries(COMMAND_FOR_EVENT)) {
     streamId: "lane-writes",
     contextId: meta.slice,
     input:
-      meta.cmdId === "cmd-initiate-single-charge"
+      meta.cmdId === "cmd-record-single-charge-initiation"
         ? [
             { name: "email", type: "string", optional: false, source: { kind: "user" } },
             { name: "amount_in_kobo", type: "number", optional: false, source: { kind: "user" } },
@@ -907,7 +907,7 @@ for (const [evtId, meta] of Object.entries(COMMAND_FOR_EVENT)) {
                 source: { kind: "user" },
               },
             ]
-          : meta.cmdId === "cmd-open-cohort-window"
+          : meta.cmdId === "cmd-open-mmdp-cohort-window"
             ? [
                 {
                   name: "cohort_window_id",
@@ -925,7 +925,7 @@ for (const [evtId, meta] of Object.entries(COMMAND_FOR_EVENT)) {
     ...(evtId === "evt-member-left"
       ? { notes: "Command exists; no product UI wired yet (LeaveGroup)" }
       : {}),
-    ...(meta.cmdId === "cmd-initiate-single-charge"
+    ...(meta.cmdId === "cmd-record-single-charge-initiation"
       ? {
           fields: INITIATE_SINGLE_CHARGE_FIELDS,
         }
@@ -957,7 +957,7 @@ for (const [evtId, meta] of Object.entries(COMMAND_FOR_EVENT)) {
           ],
         }
       : {}),
-    ...(meta.cmdId === "cmd-open-cohort-window"
+    ...(meta.cmdId === "cmd-open-mmdp-cohort-window"
       ? {
           fields: [
             {
@@ -1005,8 +1005,8 @@ const personBridges = [
   {
     type: "bridge",
     faces: "person",
-    id: "bridge-window-opening-form",
-    name: "Window Opening Form",
+    id: "bridge-mmdp-window-opening-form",
+    name: "MMDP Window Opening Form",
     streamId: "lane-product-admin",
     contextId: "slice-billing",
     actor: "Product admin",
@@ -1025,9 +1025,10 @@ const personBridges = [
         category: "collected",
       },
       {
-        name: "price_in_kobo",
-        type: "integer",
-        description: "Price in cobalt for licenses in this cohort window.",
+        name: "price_in_naira",
+        type: "decimal",
+        description:
+          "Price in Naira for licenses in this cohort window. Converted to Kobo before it reaches the Open MMDP Cohort Window command.",
         category: "collected",
       },
     ],
@@ -1041,6 +1042,26 @@ const personBridges = [
     contextId: "slice-billing",
     actor: "Product admin",
     parents: ["Cohort Window Page"],
+    fields: [
+      {
+        name: "program",
+        type: "atom",
+        description: "Program this window reflects.",
+        category: "presented",
+      },
+      {
+        name: "name",
+        type: "string",
+        description: "Display name of the cohort window.",
+        category: "presented",
+      },
+      {
+        name: "price_in_naira",
+        type: "decimal",
+        description: "Price in Naira for licenses in this cohort window. Converted from price_in_kobo in Open Windows.",
+        category: "presented",
+      },
+    ],
   },
   {
     type: "bridge",
@@ -1055,8 +1076,8 @@ const personBridges = [
       {
         name: "cohort_window_id",
         type: "uuid",
-        description: "ID of the cohort window being checked out.",
-        category: "presented",
+        description: "ID of the cohort window being checked out. Held for the command, never shown to the learner.",
+        category: "metadata",
       },
       {
         name: "name",
@@ -1065,9 +1086,9 @@ const personBridges = [
         category: "presented",
       },
       {
-        name: "price_in_kobo",
-        type: "integer",
-        description: "Price in cobalt for licenses in this cohort window.",
+        name: "price_in_naira",
+        type: "decimal",
+        description: "Price in Naira for licenses in this cohort window. Converted from price_in_kobo in Cohort Window Prices.",
         category: "presented",
       },
       {
@@ -1099,8 +1120,8 @@ const personBridges = [
       {
         name: "cohort_window_id",
         type: "uuid",
-        description: "ID of the open cohort window shown on this card.",
-        category: "presented",
+        description: "ID of the open cohort window on this card. Held for the command, never shown to the learner.",
+        category: "metadata",
       },
       {
         name: "name",

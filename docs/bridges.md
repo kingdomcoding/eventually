@@ -37,6 +37,7 @@ waiting bridges show a `Context: <who>` line in the header. Every bridge shows `
 | `observes` | data tables watched (reactive) |
 | `externalName` | outside system called, shown as a `Context:` line |
 | `hostedExternally` | the page lives outside the product (kind label External Web Page) |
+| `appRoute` | one of the app's own routes that a page element calls (kind label App Route); linked from the element by a `calls` edge |
 | `autoRedirect` | return URL such as Paystack success or failure (kind label Auto-Redirect URL) |
 | `parents` | page names this control sits on |
 | `fields` | everything the bridge has, each with a `source` (below). Which ones cross is on its links |
@@ -51,10 +52,9 @@ cross also carry a small source tag:
 | `dataTable` | Data Table Fields | read from a data table in the system |
 | `session` | Session Fields | from the signed-in session (for example the user id) |
 | `url` | URL Fields | from the page URL, path or query |
-| `generated` | Generated Fields | made by the bridge (a reference, a timestamp) |
 | `config` | Configuration Fields | a configured constant |
 | `userInput` | User Input Fields | typed or chosen by a person |
-| `externalSystem` | External System Fields | sent or returned by an outside system (API response, webhook payload) |
+| `externalApiResponse` | External API Response Fields | picked from what an outside API returns (e.g. the checkout URL and reference Paystack sends back) |
 
 ## Externals and links
 
@@ -68,7 +68,7 @@ Externals sit in their own timeline row, **Outside Entities**, directly above th
 A bridge connects to its external with an `exchangesWith` edge. The edge carries two lists of the bridge's
 field names: `presents` (shown to the external) and `collects` (taken from it). The external card shows those
 fields named from the external's side: *Info Shown To User* and *Fields Collected From User* for a person,
-*Data Sent To External System* and *Data Received From External System* for a system. Bridge cards have no presented / collected
+*Data Sent To External System* and *Data Received From External System* for a system, with *API* or *Webhook* in place of *System* for an External API or External Webhook. Bridge cards have no presented / collected
 groups: they only group fields by source (below). What crosses is read off the outside card.
 
 System externals are named by the exact endpoint, page or webhook, not the company: Paystack Initialize
@@ -83,7 +83,7 @@ presented / collected / metadata categories onto the links. Run it after the enr
 ## Kind labels on cards
 
 Derived, not stored: External Web Page, Auto-Redirect URL, Web Page, Component In Web Page, Element On Mobile
-App (waiting bridges); Internal Bridge and External Bridge (reactive bridges); User and External System (externals). The timeline row that held
+App (waiting bridges); Automation (reactive bridges); User, External API, External Webhook and External System (externals). The timeline row that held
 the old Triggers is now **Bridges**.
 
 ## Migration

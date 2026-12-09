@@ -22,7 +22,7 @@ test("a called story is expanded in place, in order", () => {
   const ids = storyEventIds(sample, "story-license-purchase");
   assert.deepEqual(ids, [
     "evt-user-registered",
-    "evt-cohort-window-opened",
+    "evt-mmdp-cohort-window-opened",
     "evt-license-purchase-initiated",
     "evt-single-charge-initiated",
     "evt-customer-redirected-to-success",
@@ -36,7 +36,7 @@ test("a called story is expanded in place, in order", () => {
 
 test("one event can belong to several stories", () => {
   const names = storiesContainingEvent(sample, "evt-user-registered").map((s) => s.id);
-  assert.deepEqual(names, ["story-license-purchase", "story-onboarding"]);
+  assert.deepEqual(names, ["story-license-purchase", "story-google-onboarding"]);
 });
 
 test("a sub-story knows who calls it and can be viewed alone", () => {
@@ -61,7 +61,7 @@ test("scoping narrows the model without copying it", () => {
     assert.ok(scoped.nodes.some((n) => n.id === e.from) && scoped.nodes.some((n) => n.id === e.to));
   }
   // The full model is untouched.
-  assert.equal(sample.nodes.filter((n) => n.type === "event").length, 38);
+  assert.equal(sample.nodes.filter((n) => n.type === "event").length, 42);
 });
 
 test("no story, or an unknown story, means the whole model", () => {
@@ -94,7 +94,7 @@ test("suggesting a story from one event follows causes across streams", async ()
   const { suggestStoryEvents } = await import("./storyDraft.js");
   const ids = suggestStoryEvents(sample, "evt-single-charge-initiated");
   // Reaches back through the bridge's views to the events that feed it.
-  for (const id of ["evt-user-registered", "evt-cohort-window-opened", "evt-license-purchase-initiated"]) {
+  for (const id of ["evt-user-registered", "evt-mmdp-cohort-window-opened", "evt-license-purchase-initiated"]) {
     assert.ok(ids.includes(id), `${id} should be suggested`);
   }
   // Stays out of unrelated areas.

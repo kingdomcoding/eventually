@@ -23,6 +23,7 @@ import {
   formatParentsLabel,
   formatStickyKindLabel,
   formatBridgeFieldGroupLabel,
+  formatBridgeFieldSourceLabel,
   formatExternalGroupLabel,
   sourceTag,
   formatUiCategoryLabel,
@@ -231,13 +232,13 @@ test("apex timeline places external Paystack checkout with the payment page colu
   assert.deepEqual(payBridge.parents, ["License Purchase Page"]);
   assert.deepEqual(
     payBridge.fields?.map((f) => f.name),
-    ["cohort_window_id", "name", "price_in_kobo", "payment_method", "user_id"],
+    ["cohort_window_id", "cohort_window_name", "basic_price_in_kobo", "premium_price_in_kobo", "license_type", "payment_method", "user_id"],
   );
   const crossing = bridgeFieldsBySource(payBridge);
   assert.deepEqual(
     crossing.map((f) => f.source),
-    ["dataTable", "dataTable", "dataTable", "userInput", "session"],
-    "License Checkout Modal: three from data tables, one typed by the user, one from the session",
+    ["dataTable", "dataTable", "dataTable", "dataTable", "userInput", "userInput", "session"],
+    "License Checkout Modal: four from data tables (prices stay in Kobo on the bridge), two typed by the user, one from the session",
   );
   assert.equal(
     payBridge.fields?.find((f) => f.name === "payment_method")?.type,
@@ -261,6 +262,7 @@ test("apex timeline places external Paystack checkout with the payment page colu
       ["license_purchase_id", "auto_generated_uuid"],
       ["user_id", "uuid"],
       ["cohort_window_id", "uuid"],
+      ["license_type", "atom"],
       ["payment_method", "atom"],
     ],
   );
@@ -275,7 +277,7 @@ test("apex timeline places external Paystack checkout with the payment page colu
   );
   assert.deepEqual(
     initiateLicense.input.map((f) => f.name),
-    ["license_purchase_id", "user_id", "cohort_window_id", "payment_method"],
+    ["license_purchase_id", "user_id", "cohort_window_id", "license_type", "payment_method"],
   );
   assert.equal(
     initiateLicense.input.find((f) => f.name === "payment_method")?.type,
@@ -291,6 +293,7 @@ test("apex timeline places external Paystack checkout with the payment page colu
       ["license_purchase_id", "uuid"],
       ["user_id", "uuid"],
       ["cohort_window_id", "uuid"],
+      ["license_type", "atom"],
       ["payment_method", "atom"],
     ],
   );
@@ -326,6 +329,7 @@ test("apex timeline places external Paystack checkout with the payment page colu
       ["license_purchase_id", "uuid"],
       ["user_id", "uuid"],
       ["cohort_window_id", "uuid"],
+      ["license_type", "atom"],
     ],
   );
   assert.equal(
@@ -338,10 +342,10 @@ test("apex timeline places external Paystack checkout with the payment page colu
   assert.ok(openCohortWindows?.type === "dataTable");
   assert.equal(openCohortWindows.name, "Open Cohort Windows");
   assert.equal(openCohortWindows.contextId, "slice-available-license-cards");
-  assert.deepEqual(openCohortWindows.fedBy, ["evt-cohort-window-opened"]);
+  assert.deepEqual(openCohortWindows.fedBy, ["evt-mmdp-cohort-window-opened"]);
   assert.deepEqual(
     openCohortWindows.fields.map((f) => f.name),
-    ["cohort_window_id", "name", "price_in_kobo"],
+    ["cohort_window_id", "cohort_window_name", "basic_price_in_kobo", "premium_price_in_kobo"],
   );
   assert.equal(
     openCohortWindows.fields.some((f) => f.name === "program"),
@@ -355,7 +359,7 @@ test("apex timeline places external Paystack checkout with the payment page colu
   assert.deepEqual(availableLicenseCards.parents, ["License Purchase Page"]);
   assert.deepEqual(
     availableLicenseCards.fields?.map((f) => f.name),
-    ["cohort_window_id", "name"],
+    ["cohort_window_id", "cohort_window_name"],
   );
   assert.equal(
     availableLicenseCards.fields?.some((f) => f.name === "price_in_kobo"),
@@ -376,37 +380,28 @@ test("apex timeline places external Paystack checkout with the payment page colu
   assert.equal(apex.nodes.find((n) => n.id === "bridge-pay-with-paystack"), undefined);
   assert.equal(apex.nodes.find((n) => n.id === "bridge-license-checkout-page"), undefined);
   
-  const cohortOpened = apex.nodes.find((n) => n.id === "evt-cohort-window-opened");
+  const cohortOpened = apex.nodes.find((n) => n.id === "evt-mmdp-cohort-window-opened");
   assert.ok(cohortOpened?.type === "event");
-  assert.equal(cohortOpened.name, "Cohort Window Opened");
+  assert.equal(cohortOpened.name, "MMDP Cohort Window Opened");
   assert.deepEqual(
     cohortOpened.fields?.map((f) => f.name),
-    ["cohort_window_id", "program", "name", "price_in_kobo"],
+    ["cohort_window_id", "cohort_window_name", "basic_price_in_kobo", "premium_price_in_kobo"],
   );
-  assert.ok(
-    cohortOpened.fields?.some((f) => f.name === "price_in_kobo"),
-    "Cohort Window Opened event still keeps price",
-  );
-  assert.equal(cohortOpened.fields?.find((f) => f.name === "price_in_kobo")?.type, "integer");
-  assert.match(
-    String(cohortOpened.fields?.find((f) => f.name === "price_in_kobo")?.description),
-    /cobalt/i,
-  );
+  for (const price of ["basic_price_in_kobo", "premium_price_in_kobo"]) {
+    assert.equal(cohortOpened.fields?.find((f) => f.name === price)?.type, "integer");
+    assert.match(String(cohortOpened.fields?.find((f) => f.name === price)?.description), /Kobo/);
+  }
   assert.equal(cohortOpened.fields?.find((f) => f.name === "cohort_window_id")?.type, "uuid");
-  assert.equal(cohortOpened.fields?.find((f) => f.name === "program")?.type, "atom");
-  assert.match(
-    String(cohortOpened.fields?.find((f) => f.name === "program")?.description),
-    /MMDP and Assistant Director/,
-  );
-  const openCohortWindowFields = apex.nodes.find((n) => n.id === "cmd-open-cohort-window");
+  assert.equal(cohortOpened.fields?.some((f) => f.name === "program"), false, "MMDP windows have no program field");
+  const openCohortWindowFields = apex.nodes.find((n) => n.id === "cmd-open-mmdp-cohort-window");
   assert.ok(openCohortWindowFields?.type === "command");
   assert.deepEqual(
     openCohortWindowFields.fields?.map((f) => [f.name, f.type]),
     [
       ["cohort_window_id", "auto_generated_uuid"],
-      ["program", "atom"],
-      ["name", "string"],
-      ["price_in_kobo", "integer"],
+      ["cohort_window_name", "string"],
+      ["basic_price_in_kobo", "integer"],
+      ["premium_price_in_kobo", "integer"],
     ],
   );
   assert.equal(openCohortWindowFields.input[0]?.source.kind, "generated");
@@ -414,7 +409,7 @@ test("apex timeline places external Paystack checkout with the payment page colu
     openCohortWindowFields.fields?.find((f) => f.name === "cohort_window_id")?.description,
     "Auto-generated ID for this cohort window.",
   );
-  for (const name of ["program", "name", "price_in_kobo"]) {
+  for (const name of ["cohort_window_name", "basic_price_in_kobo", "premium_price_in_kobo"]) {
     assert.equal(
       openCohortWindowFields.fields?.find((f) => f.name === name)?.description,
       cohortOpened.fields?.find((f) => f.name === name)?.description,
@@ -517,23 +512,20 @@ test("apex timeline places external Paystack checkout with the payment page colu
     bridgeFieldsBySource(subChargeAuto).map((field) => [field.name, field.type, field.source]),
     [
       ["email", "string", "dataTable"],
-      ["amount_in_kobo", "integer", "dataTable"],
-      ["success_url", "string", "dataTable"],
-      ["failure_url", "string", "dataTable"],
+      ["license_purchase_id", "uuid", "dataTable"],
+      ["license_type", "atom", "dataTable"],
+      ["basic_price_in_kobo", "integer", "dataTable"],
+      ["premium_price_in_kobo", "integer", "dataTable"],
+      ["status", "boolean", "externalApiResponse"],
+      ["message", "string", "externalApiResponse"],
+      ["authorization_url", "string", "externalApiResponse"],
+      ["access_code", "string", "externalApiResponse"],
+      ["reference", "string", "externalApiResponse"],
     ],
   );
   assert.match(String(subChargeAuto.fields?.find((field) => field.name === "email")?.description), /Derived directly from Registered Emails/);
-  assert.match(String(subChargeAuto.fields?.find((field) => field.name === "amount_in_kobo")?.description), /Derived from the price_in_kobo field of Cohort Window Prices/);
-  assert.match(String(subChargeAuto.fields?.find((field) => field.name === "success_url")?.description), /Derived from the license purchase ID on Initiated License Purchases/);
-  assert.match(String(subChargeAuto.fields?.find((field) => field.name === "success_url")?.description), /callback_url/);
-  assert.match(String(subChargeAuto.fields?.find((field) => field.name === "failure_url")?.description), /Derived from the same license purchase ID on Initiated License Purchases/);
-  assert.match(String(subChargeAuto.fields?.find((field) => field.name === "failure_url")?.description), /cancel_action/);
   assert.equal(formatExternalLabel(subChargeAuto.externalName), "External: Paystack's Initialize Transaction API Endpoint");
-  assert.deepEqual(
-    subChargeAuto.apiClientResponse?.map((responseCase) => responseCase.label),
-    ["Success", "Error"],
-  );
-  const singleCharge = apex.nodes.find((n) => n.id === "cmd-initiate-single-charge");
+  const singleCharge = apex.nodes.find((n) => n.id === "cmd-record-single-charge-initiation");
   assert.ok(singleCharge?.type === "command");
   assert.equal(singleCharge.apiClientResponse, undefined);
   assert.ok(
@@ -550,7 +542,7 @@ test("apex timeline places external Paystack checkout with the payment page colu
       (e) =>
         e.rel === "issues" &&
         e.from === "bridge-license-checkout-modal" &&
-        e.to === "cmd-initiate-single-charge",
+        e.to === "cmd-record-single-charge-initiation",
     ),
     false,
   );
@@ -559,9 +551,9 @@ test("apex timeline places external Paystack checkout with the payment page colu
       (e) =>
         e.rel === "issues" &&
         e.from === "bridge-subscription-charge" &&
-        e.to === "cmd-initiate-single-charge",
+        e.to === "cmd-record-single-charge-initiation",
     ),
-    "Paystack Payment Initiator should issue Initiate Single Charge",
+    "Paystack Payment Initiator should issue Record Single Charge Initiation",
   );
   const observeEdge = apex.edges.find(
     (e) =>
@@ -585,7 +577,7 @@ test("apex timeline places external Paystack checkout with the payment page colu
   );
   assert.equal(
     formatDataTableLaneLabel(apex, registeredEmails.id),
-    "For: Paystack Payment Initiator",
+    "For: Paystack Payment Initiator, New User Detector, Trial Starter",
   );
   assert.ok(
     apex.edges.some(
@@ -607,7 +599,7 @@ test("apex timeline places external Paystack checkout with the payment page colu
   const initiatedLicensePos = layout.positions.get("data-table-initiated-license-purchases");
   const registeredEmailsPos = layout.positions.get("data-table-registered-emails");
   const subChargePos = layout.positions.get("bridge-subscription-charge");
-  const singleChargePos = layout.positions.get("cmd-initiate-single-charge");
+  const singleChargePos = layout.positions.get("cmd-record-single-charge-initiation");
   assert.ok(
     initiateLicensePos &&
       licenseInitiatedPos &&
@@ -621,7 +613,7 @@ test("apex timeline places external Paystack checkout with the payment page colu
   const userRegistered = apex.nodes.find((n) => n.id === "evt-user-registered");
   assert.ok(userRegistered?.type === "event");
   assert.equal(userRegistered.name, "User Registered");
-  assert.equal(userRegistered.streamId, "stream-user");
+  assert.equal(userRegistered.streamId, "stream-licensing");
   assert.deepEqual(
     userRegistered.fields?.map((field) => [field.name, field.type]),
     [
@@ -639,19 +631,19 @@ test("apex timeline places external Paystack checkout with the payment page colu
     registeredEmail?.source.kind === "fromEvent" ? registeredEmail.source.note : undefined,
     "Decrypted from the hashed email.",
   );
-  assert.equal(
-    apex.nodes.some((n) => n.type === "command" && n.produces.includes("evt-user-registered")),
-    false,
-    "User Registered is not wired to a command",
+  assert.deepEqual(
+    apex.nodes.filter((n) => n.type === "command" && n.produces.includes("evt-user-registered")).map((n) => n.name),
+    ["Register User"],
+    "User Registered is produced by Register User (Google onboarding sketch)",
   );
   assert.deepEqual(
-    apex.edges.filter((e) => e.from === "evt-user-registered" || e.to === "evt-user-registered").map((e) => e.rel),
-    ["updates"],
+    apex.edges.filter((e) => e.from === "evt-user-registered" || e.to === "evt-user-registered").map((e) => e.rel).sort(),
+    ["produces", "updates"],
   );
   assert.deepEqual(registeredEmails.fedBy, ["evt-user-registered"]);
   const userRegisteredPos = layout.positions.get("evt-user-registered");
   assert.ok(userRegisteredPos);
-  assert.equal(userRegisteredPos.x, registeredEmailsPos.x);
+  // User Registered now has its own command and automation column (Register User), so it need not sit under the table.
   assert.equal(userRegisteredPos.y, licenseInitiatedPos.y);
   const cohortWindowPrices = apex.nodes.find((n) => n.id === "data-table-cohort-window-prices");
   assert.ok(cohortWindowPrices?.type === "dataTable");
@@ -660,10 +652,11 @@ test("apex timeline places external Paystack checkout with the payment page colu
     cohortWindowPrices.fields.map((field) => [field.name, field.type]),
     [
       ["cohort_window_id", "uuid"],
-      ["price_in_kobo", "integer"],
+      ["basic_price_in_kobo", "integer"],
+      ["premium_price_in_kobo", "integer"],
     ],
   );
-  assert.deepEqual(cohortWindowPrices.fedBy, ["evt-cohort-window-opened"]);
+  assert.deepEqual(cohortWindowPrices.fedBy, ["evt-mmdp-cohort-window-opened"]);
   assert.equal(
     formatDataTableLaneLabel(apex, cohortWindowPrices.id),
     "For: Paystack Payment Initiator",
@@ -672,10 +665,10 @@ test("apex timeline places external Paystack checkout with the payment page colu
     apex.edges.some(
       (e) =>
         e.rel === "updates" &&
-        e.from === "evt-cohort-window-opened" &&
+        e.from === "evt-mmdp-cohort-window-opened" &&
         e.to === "data-table-cohort-window-prices",
     ),
-    "Cohort Window Opened should feed Cohort Window Prices",
+    "MMDP Cohort Window Opened should feed Cohort Window Prices",
   );
   assert.ok(
     apex.edges.some(
@@ -686,41 +679,41 @@ test("apex timeline places external Paystack checkout with the payment page colu
     ),
     "Cohort Window Prices should connect into Paystack Payment Initiator",
   );
-  const cohortOpenedPos = layout.positions.get("evt-cohort-window-opened");
+  const cohortOpenedPos = layout.positions.get("evt-mmdp-cohort-window-opened");
   const cohortWindowPricesPos = layout.positions.get("data-table-cohort-window-prices");
   assert.ok(cohortOpenedPos && cohortWindowPricesPos);
   assert.equal(cohortWindowPricesPos.y, registeredEmailsPos.y);
   assert.ok(cohortWindowPricesPos.x > registeredEmailsPos.x);
   assert.ok(cohortOpenedPos.x < licenseInitiatedPos.x);
-  const openCohortWindow = apex.nodes.find((n) => n.id === "cmd-open-cohort-window");
+  const openCohortWindow = apex.nodes.find((n) => n.id === "cmd-open-mmdp-cohort-window");
   assert.ok(openCohortWindow?.type === "command");
-  assert.equal(openCohortWindow.name, "Open Cohort Window");
-  assert.deepEqual(openCohortWindow.produces, ["evt-cohort-window-opened"]);
+  assert.equal(openCohortWindow.name, "Open MMDP Cohort Window");
+  assert.deepEqual(openCohortWindow.produces, ["evt-mmdp-cohort-window-opened"]);
   assert.ok(
     apex.edges.some(
       (e) =>
         e.rel === "produces" &&
-        e.from === "cmd-open-cohort-window" &&
-        e.to === "evt-cohort-window-opened",
+        e.from === "cmd-open-mmdp-cohort-window" &&
+        e.to === "evt-mmdp-cohort-window-opened",
     ),
-    "Open Cohort Window should produce Cohort Window Opened",
+    "Open MMDP Cohort Window should produce MMDP Cohort Window Opened",
   );
-  const openCohortWindowPos = layout.positions.get("cmd-open-cohort-window");
+  const openCohortWindowPos = layout.positions.get("cmd-open-mmdp-cohort-window");
   assert.ok(openCohortWindowPos);
   assert.equal(openCohortWindowPos.x, cohortOpenedPos.x);
   assert.ok(openCohortWindowPos.y < cohortOpenedPos.y);
-  const windowOpeningForm = apex.nodes.find((n) => n.id === "bridge-window-opening-form");
+  const windowOpeningForm = apex.nodes.find((n) => n.id === "bridge-mmdp-window-opening-form");
   assert.ok(windowOpeningForm?.type === "bridge");
-  assert.equal(windowOpeningForm.name, "Window Opening Form");
+  assert.equal(windowOpeningForm.name, "MMDP Window Opening Form");
   assert.equal(windowOpeningForm.notes, undefined);
   assert.deepEqual(windowOpeningForm.parents, ["Cohort Window Page"]);
   assert.equal(windowOpeningForm.actor, "Product admin");
   assert.deepEqual(
     groupBridgeFields(bridgeFieldsBySource(windowOpeningForm)).map((group) => [group.label, group.fields.map((field) => [field.name, field.type])]),
     [["User Input Fields", [
-      ["program", "atom"],
-      ["name", "string"],
-      ["price_in_kobo", "integer"],
+      ["cohort_window_name", "string"],
+      ["basic_price_in_naira", "decimal"],
+      ["premium_price_in_naira", "decimal"],
     ]]],
   );
   assert.equal(
@@ -733,11 +726,11 @@ test("apex timeline places external Paystack checkout with the payment page colu
   );
   assert.ok(
     apex.edges.some(
-      (e) => e.rel === "issues" && e.from === "bridge-window-opening-form" && e.to === "cmd-open-cohort-window",
+      (e) => e.rel === "issues" && e.from === "bridge-mmdp-window-opening-form" && e.to === "cmd-open-mmdp-cohort-window",
     ),
-    "Window Opening Form should issue Open Cohort Window",
+    "MMDP Window Opening Form should issue Open MMDP Cohort Window",
   );
-  const windowOpeningFormPos = layout.positions.get("bridge-window-opening-form");
+  const windowOpeningFormPos = layout.positions.get("bridge-mmdp-window-opening-form");
   assert.ok(windowOpeningFormPos);
   assert.equal(windowOpeningFormPos.x, openCohortWindowPos.x);
   assert.ok(windowOpeningFormPos.y < openCohortWindowPos.y);
@@ -753,14 +746,14 @@ test("apex timeline places external Paystack checkout with the payment page colu
   const openWindows = apex.nodes.find((n) => n.id === "data-table-open-windows");
   assert.ok(openWindows?.type === "dataTable");
   assert.equal(openWindows.name, "Open Windows");
-  assert.deepEqual(openWindows.fedBy, ["evt-cohort-window-opened"]);
+  assert.deepEqual(openWindows.fedBy, ["evt-mmdp-cohort-window-opened"]);
   assert.deepEqual(
     openWindows.fields.map((field) => [field.name, field.type]),
     [
       ["cohort_window_id", "uuid"],
-      ["program", "atom"],
-      ["name", "string"],
-      ["price_in_kobo", "integer"],
+      ["cohort_window_name", "string"],
+      ["basic_price_in_kobo", "integer"],
+      ["premium_price_in_kobo", "integer"],
     ],
   );
   assert.equal(formatDataTableLaneLabel(apex, openWindows.id), "For: Cohort Window Page");
@@ -768,10 +761,10 @@ test("apex timeline places external Paystack checkout with the payment page colu
     apex.edges.some(
       (e) =>
         e.rel === "updates" &&
-        e.from === "evt-cohort-window-opened" &&
+        e.from === "evt-mmdp-cohort-window-opened" &&
         e.to === "data-table-open-windows",
     ),
-    "Cohort Window Opened should feed Open Windows",
+    "MMDP Cohort Window Opened should feed Open Windows",
   );
   assert.ok(
     apex.edges.some(
@@ -795,7 +788,7 @@ test("apex timeline places external Paystack checkout with the payment page colu
   assert.ok(Math.abs(subChargePos.x - singleChargePos.x) < 1);
   assert.ok(
     payButton.x <= initiateLicensePos.x && initiateLicensePos.x < singleChargePos.x,
-    "License Checkout Modal → Initiate License Purchase column should precede Initiate Single Charge",
+    "License Checkout Modal → Initiate License Purchase column should precede Record Single Charge Initiation",
   );
   const redirect = apex.edges.find(
     (e) =>
@@ -1070,7 +1063,7 @@ test("Location (parent) and Context share quieter meta style vs Who lane, except
   assert.match(stickySrc, /<summary>\{label\}<\/summary>/);
   assert.doesNotMatch(stickySrc, /API Client Response/);
   assert.match(stickySrc, /formatExternalLabel/);
-  assert.match(stickySrc, /toContext\(externalLabel\)/);
+  assert.doesNotMatch(stickySrc, /toContext\(externalLabel\)/, "the outside system is not a Context line");
   assert.doesNotMatch(stickySrc, /sticky-who-below-line/);
   // Context on commands/events reuses Location's sticky-parents class in the header.
   assert.match(
@@ -1172,7 +1165,11 @@ test("formatUiCategoryLabel maps UI stickies to singular bridge-lane categories"
   );
   assert.equal(
     formatUiCategoryLabel({ kind: "bridge", faces: "external", reactive: true, name: "Paystack webhook" }),
-    "External Bridge",
+    "Automation",
+  );
+  assert.equal(
+    formatUiCategoryLabel({ kind: "bridge", faces: "internal", reactive: true, name: "Billing poll" }),
+    "Automation",
   );
   assert.equal(formatUiCategoryLabel({ kind: "event", name: "Paid" }), undefined);
   assert.equal(
@@ -1323,7 +1320,7 @@ test("timeline stickies carry Who:/For:/Context: lane labels on every item type"
   assert.ok(chargeEvt && chargeEvt.type === "event");
   assert.match(String(laneFor(chargeEvt.streamId)), /^Context: /);
 
-  const initiateCmd = apex.nodes.find((n) => n.id === "cmd-initiate-single-charge");
+  const initiateCmd = apex.nodes.find((n) => n.id === "cmd-record-single-charge-initiation");
   assert.ok(initiateCmd && initiateCmd.type === "command");
   assert.match(String(laneFor(commandStreamId(initiateCmd.id) ?? initiateCmd.streamId)), /^Context: /);
 
@@ -1368,12 +1365,13 @@ test("each external is its own and shows only its slice's exchange", () => {
   assert.equal(b.name, "Subscriber");
   assert.notEqual(a.id, b.id, "same person, separate external per slice");
   assert.deepEqual(externalExchangeFields(apex, a).map((f) => [f.name, f.category]), [
-    ["cohort_window_id", "presented"],
-    ["name", "presented"],
-    ["price_in_kobo", "presented"],
+    ["cohort_window_name", "presented"],
+    ["basic_price_in_naira", "presented"],
+    ["premium_price_in_naira", "presented"],
+    ["license_type", "collected"],
     ["payment_method", "collected"],
   ]);
-  assert.deepEqual(externalExchangeFields(apex, b).map((f) => f.name), ["cohort_window_id", "name"]);
+  assert.deepEqual(externalExchangeFields(apex, b).map((f) => f.name), ["cohort_window_name"]);
 });
 
 test("external cards name their groups from the external's side", () => {
@@ -1440,9 +1438,9 @@ test("bridge-to-outside links point the way the data flows", () => {
   const cards = flow.find((e) => e.id === "ex-bridge-available-license-cards")!;
   assert.ok(cards.markerEnd && !cards.markerStart, "presents only: one arrow toward the outside");
   assert.equal(cards.source, "bridge-available-license-cards");
-  const form = flow.find((e) => e.id === "ex-bridge-window-opening-form")!;
+  const form = flow.find((e) => e.id === "ex-bridge-mmdp-window-opening-form")!;
   assert.ok(form.markerEnd && !form.markerStart, "collects only: one arrow toward the bridge");
-  assert.equal(form.target, "bridge-window-opening-form", "collected-only link runs from the outside to the bridge");
+  assert.equal(form.target, "bridge-mmdp-window-opening-form", "collected-only link runs from the outside to the bridge");
   const issue = flow.find((e) => e.id === "em-issue-10")!;
   assert.equal(modal.style?.strokeWidth, issue.style?.strokeWidth, "same weight, so arrowheads match");
 });
@@ -1460,4 +1458,99 @@ test("outside cards never get a Dev, Live or version pill", () => {
   assert.equal(statusPill({ type: "external", name: "Paystack", status: "exists" }), null);
   assert.equal(statusPill({ type: "bridge", name: "Form", status: "new" }), "Dev");
   for (const n of apex.nodes) if (n.type === "external") assert.equal(statusPill(n), null);
+});
+
+test("Open Window List holds Kobo prices from the data table and shows Naira to the outside user", () => {
+  const list = apex.nodes.find((n) => n.id === "bridge-open-window-list");
+  assert.ok(list?.type === "bridge");
+  assert.deepEqual(
+    list.fields?.map((f) => [f.name, f.source]),
+    [
+      ["cohort_window_name", "dataTable"],
+      ["basic_price_in_kobo", "dataTable"],
+      ["premium_price_in_kobo", "dataTable"],
+    ],
+  );
+  const user = apex.nodes.find((n) => n.id === "ext-open-window-list");
+  assert.ok(user?.type === "external");
+  assert.deepEqual(
+    externalExchangeFields(apex, user).map((f) => [f.name, f.type, f.category]),
+    [
+      ["cohort_window_name", "string", "presented"],
+      ["basic_price_in_naira", "decimal", "presented"],
+      ["premium_price_in_naira", "decimal", "presented"],
+    ],
+  );
+});
+
+test("the Paystack endpoint carries Paystack's exact nested request and response shapes", () => {
+  const system = apex.nodes.find((n) => n.id === "ext-subscription-charge");
+  assert.ok(system?.type === "external" && system.kind === "api", "the endpoint is an External API");
+  const sent = system.sentShape ?? [];
+  assert.deepEqual(sent.filter((f) => f.required).map((f) => f.name), ["email", "amount"]);
+  assert.ok(sent.some((f) => f.name === "callback_url"), "callback_url is Paystack's name, not success_url");
+  assert.equal(sent.some((f) => f.name === "success_url" || f.name === "amount_in_kobo"), false, "not the bridge's flat names");
+  assert.deepEqual(sent.map((f) => f.name), ["email", "amount", "callback_url", "metadata"]);
+  assert.deepEqual(sent.find((f) => f.name === "metadata")?.children?.map((c) => c.name), ["cancel_action"]);
+  assert.deepEqual(system.receivedShapes?.map((c) => c.label), ["Success (200)", "Bad Request (400)", "Unauthorized (401)"]);
+  const success = system.receivedShapes?.[0].fields ?? [];
+  assert.deepEqual(success.map((f) => f.name), ["status", "message", "data"]);
+  assert.deepEqual(success[2].children?.map((c) => c.name), ["authorization_url", "access_code", "reference"]);
+  const bad = system.receivedShapes?.[1].fields ?? [];
+  assert.deepEqual(bad.map((f) => f.name), ["status", "message", "meta", "type", "code", "errorCodeMappingNotFound"]);
+  assert.deepEqual(bad.find((f) => f.name === "meta")?.children?.map((c) => c.name), ["nextStep"]);
+  const link = apex.edges.find((e) => e.id === "ex-bridge-subscription-charge");
+  assert.ok(link?.presents?.length && link.collects?.length);
+  assert.equal(exchangeDirection(link.presents, link.collects), "both");
+});
+
+test("the bridge behind the Paystack endpoint reads the purchase ID, license type and both prices; URLs and amount are computed", () => {
+  const bridge = apex.nodes.find((n) => n.id === "bridge-subscription-charge");
+  assert.ok(bridge?.type === "bridge");
+  assert.deepEqual(bridge.fields?.map((f) => f.name), ["email", "license_purchase_id", "license_type", "basic_price_in_kobo", "premium_price_in_kobo", "status", "message", "authorization_url", "access_code", "reference"]);
+  assert.deepEqual(bridge.fields?.map((f) => f.source), ["dataTable", "dataTable", "dataTable", "dataTable", "dataTable", "externalApiResponse", "externalApiResponse", "externalApiResponse", "externalApiResponse", "externalApiResponse"]);
+  assert.equal(bridge.apiClientResponse, undefined, "no Success / Error parents on the bridge");
+  assert.equal(bridge.fields?.some((f) => f.name === "amount_in_kobo"), false, "the amount is computed, not a data table field");
+  assert.equal(formatBridgeFieldSourceLabel("externalApiResponse"), "External API Response Fields");
+  const system = apex.nodes.find((n) => n.id === "ext-subscription-charge");
+  assert.ok(system?.type === "external");
+  const sent = system.sentShape ?? [];
+  assert.match(String(sent.find((f) => f.name === "callback_url")?.description), /derived from the license purchase ID/);
+  assert.match(String(sent.find((f) => f.name === "amount")?.description), /Computed from the Basic or Premium price/);
+  assert.match(
+    String(sent.find((f) => f.name === "metadata")?.children?.find((c) => c.name === "cancel_action")?.description),
+    /derived from the license purchase ID/,
+  );
+});
+
+test("kind labels: User, External API, External System; the checkout page is used by the learner", () => {
+  assert.equal(formatUiCategoryLabel({ kind: "external", name: "x", externalKind: "api" }), "External API");
+  assert.equal(formatUiCategoryLabel({ kind: "external", name: "x", externalKind: "system" }), "External System");
+  assert.equal(formatUiCategoryLabel({ kind: "external", name: "x", externalKind: "person" }), "User");
+  assert.equal(formatUiCategoryLabel({ kind: "external", name: "x", externalKind: "webhook" }), "External Webhook");
+  assert.equal(formatExternalGroupLabel("collected", "webhook"), "Data Received From External Webhook");
+  for (const id of ["ext-paystack-webhook", "ext-monnify-webhook"]) {
+    const hook = apex.nodes.find((n) => n.id === id);
+    assert.ok(hook?.type === "external" && hook.kind === "webhook");
+  }
+  assert.equal(formatExternalGroupLabel("presented", "api"), "Data Sent To External API");
+  assert.equal(formatExternalGroupLabel("collected", "api"), "Data Received From External API");
+  const checkout = apex.nodes.find((n) => n.id === "ext-paystack-checkout");
+  assert.ok(checkout?.type === "external");
+  assert.equal(checkout.kind, "person");
+  assert.equal(checkout.name, "Authenticated Learner");
+});
+
+test("the Paystack Payment Initiator and its data tables take the context of what it triggers", () => {
+  const nodeById = new Map(apex.nodes.map((n) => [n.id, n]));
+  const issued = apex.edges.filter((e) => e.rel === "issues" && e.from === "bridge-subscription-charge");
+  assert.equal(issued.length, 1);
+  const command = nodeById.get(issued[0].to);
+  assert.ok(command?.type === "command");
+  const event = nodeById.get(command.produces[0]);
+  assert.ok(event?.type === "event");
+  const stream = apex.streams.find((s) => s.id === event.streamId);
+  assert.equal(stream?.name, "company wants profit");
+  const feeding = apex.edges.filter((e) => e.rel === "observes" && e.to === "bridge-subscription-charge");
+  assert.equal(feeding.length, 3, "three data tables feed it");
 });

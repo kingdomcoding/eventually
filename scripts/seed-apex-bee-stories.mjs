@@ -15,7 +15,7 @@ const doc = JSON.parse(readFileSync(path, "utf8"));
 
 const NEW_EVENTS = new Set([
   "evt-user-registered",
-  "evt-cohort-window-opened",
+  "evt-mmdp-cohort-window-opened",
   "evt-cohort-window-closed",
   "evt-license-purchase-initiated",
   "evt-license-issued",
@@ -28,7 +28,7 @@ const NEW_EVENTS = new Set([
 
 // New UI / bridge pieces of the license-purchase flow (no route or module in ApexBee yet).
 const NEW_OTHER = new Set([
-  "bridge-window-opening-form",
+  "bridge-mmdp-window-opening-form",
   "bridge-open-window-list",
   "bridge-license-checkout-modal",
   "bridge-available-license-cards",
@@ -76,7 +76,7 @@ doc.stories = [
       "A registered user buys a license in an open cohort window, paying through Paystack. Presumes User Registered, which ApexBee does not emit yet.",
     steps: [
       { event: "evt-user-registered" },
-      { event: "evt-cohort-window-opened" },
+      { event: "evt-mmdp-cohort-window-opened" },
       { event: "evt-license-purchase-initiated" },
       { story: "story-paystack-checkout" },
       { event: "evt-license-issued" },
@@ -87,9 +87,8 @@ doc.stories = [
     id: "story-onboarding",
     name: "Onboarding",
     description:
-      "DRAFT: a person signs up, their device is registered and their trial starts. Membership is a first guess for review; User Registered is the part that does not exist in ApexBee yet.",
+      "DRAFT: a person signs in, their device is registered and their trial starts. Membership is a first guess for review.",
     steps: [
-      { event: "evt-user-registered" },
       { event: "evt-device-registered" },
       { event: "evt-trial-started" },
     ],
