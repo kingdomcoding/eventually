@@ -8,6 +8,7 @@ export const DETAIL_EDGE_RELS = new Set([
   "rendersOn",
   "observes",
   "redirectsTo",
+  "calls",
 ]);
 
 export type GraphIndex = {

@@ -7,11 +7,14 @@ import {
   Cog,
   Globe,
   Server,
+  Plug,
+  Webhook,
   Command,
   Table,
   Zap,
   MousePointer2,
   Smartphone,
+  Route,
   SquareArrowOutUpRight,
   UserRound,
 } from "lucide-react";
@@ -26,20 +29,18 @@ export type BridgeFieldSource =
   | "dataTable"
   | "session"
   | "url"
-  | "generated"
   | "config"
   | "userInput"
-  | "externalSystem";
+  | "externalApiResponse";
 
 /** Plain names for where a bridge field's value comes from. */
 const BRIDGE_FIELD_SOURCE_LABEL: Record<BridgeFieldSource, string> = {
   dataTable: "Data Table Fields",
   session: "Session Fields",
   url: "URL Fields",
-  generated: "Generated Fields",
   config: "Configuration Fields",
   userInput: "User Input Fields",
-  externalSystem: "External System Fields",
+  externalApiResponse: "External API Response Fields",
 };
 const BRIDGE_FIELD_SOURCE_ORDER = Object.keys(BRIDGE_FIELD_SOURCE_LABEL) as BridgeFieldSource[];
 
@@ -73,10 +74,16 @@ export function formatBridgeFieldGroupLabel(category: BridgeFieldCategory): stri
  */
 export function formatExternalGroupLabel(
   category: BridgeFieldCategory,
-  kind: "person" | "system",
+  kind: "person" | "system" | "api" | "webhook",
 ): string {
   if (kind === "person") {
     return category === "presented" ? "Info Shown To User" : "Fields Collected From User";
+  }
+  if (kind === "webhook") {
+    return category === "presented" ? "Data Sent To External Webhook" : "Data Received From External Webhook";
+  }
+  if (kind === "api") {
+    return category === "presented" ? "Data Sent To External API" : "Data Received From External API";
   }
   return category === "presented" ? "Data Sent To External System" : "Data Received From External System";
 }
@@ -109,9 +116,18 @@ export function groupBridgeFields(
 
 /** A source label worth printing on a crossing field. Input and response are already said by the group. */
 export function sourceTag(field: StickyField): string | null {
-  if (!field.source || field.source === "userInput" || field.source === "externalSystem") return null;
+  if (!field.source || field.source === "userInput" || field.source === "externalApiResponse") return null;
   return formatBridgeFieldSourceLabel(field.source);
 }
+
+/** A nested field (request body or response) with its children kept under it. */
+export type StickyShapeField = {
+  name: string;
+  type: string;
+  required?: boolean;
+  description: string;
+  children?: StickyShapeField[];
+};
 
 export type StickyApiCase = {
   label: string;
@@ -137,13 +153,14 @@ export type StickyData = {
   fields?: StickyField[];
   /** Timeline: success/error shapes from an API client (command or bridge). */
   apiClientResponse?: StickyApiCase[];
+  /** External systems: exact nested shape sent to the system, and each exact response it can return. */
+  sentShape?: StickyShapeField[];
+  receivedShapes?: { label: string; fields: StickyShapeField[] }[];
   /** Bridge: outside system called, shown as External: under the section line. */
   externalName?: string;
   /** Report sticky box size so lane packing can clear expansions. */
   onMeasuredSize?: (nodeId: string, size: { width: number; height: number }) => void;
   isFocusAnchor?: boolean;
-  /** Names of other stories that also contain this event (Timeline, events only). */
-  alsoInStories?: string[];
   /** Small status pill: an event's version, "Live", or "Dev". Omitted = no pill. */
   pill?: string;
   selected?: boolean;
@@ -154,11 +171,12 @@ export type StickyData = {
   /** Bridges: who or what sits on the far side. */
   faces?: BridgeFaces;
   /** External nodes: a person or an outside system. */
-  externalKind?: "person" | "system";
+  externalKind?: "person" | "system" | "api" | "webhook";
   /** Bridges: reacts to events rather than waiting for a person. Formerly called automations. */
   reactive?: boolean;
   /** Auto-redirect URL bridge — drives Auto-Redirect URL kind label. */
   autoRedirect?: boolean;
+  appRoute?: boolean;
   /** Screen/page names this control sits on; grouped with kind in the sticky header band. */
   parents?: string[];
 };
@@ -201,11 +219,12 @@ export type StickyKindSource = {
   /** Bridges: who or what sits on the far side. */
   faces?: BridgeFaces;
   /** External nodes: a person or an outside system. */
-  externalKind?: "person" | "system";
+  externalKind?: "person" | "system" | "api" | "webhook";
   /** Bridges: reacts to events (watches a view, or faces the inside of the system). */
   reactive?: boolean;
   external?: boolean;
   autoRedirect?: boolean;
+  appRoute?: boolean;
   parents?: string[];
 };
 
@@ -219,13 +238,14 @@ function isMobileUiName(name: string): boolean {
  * auto-redirect URL, internal bridge, external bridge.
  */
 export function formatUiCategoryLabel(source: StickyKindSource): string | undefined {
-  const { kind, name, faces, reactive, external, autoRedirect, parents, externalKind } = source;
-  if (kind === "external") return externalKind === "person" ? "User" : "External System";
+  const { kind, name, faces, reactive, external, autoRedirect, appRoute, parents, externalKind } = source;
+  if (kind === "external") return externalKind === "person" ? "User" : externalKind === "api" ? "External API" : externalKind === "webhook" ? "External Webhook" : "External System";
   if (kind === "screen") {
     return isMobileUiName(name) ? "Mobile App Screen" : "Web Page";
   }
   if (kind === "bridge") {
-    if (reactive) return faces === "internal" ? "Internal Bridge" : "External Bridge";
+    if (appRoute) return "App Route";
+    if (reactive) return "Automation";
     if (external) return "External Web Page";
     if (autoRedirect) return "Auto-Redirect URL";
     if (parents && parents.length > 0) {
@@ -251,8 +271,11 @@ export type UiKindIconKey =
   | "reactiveBridge"
   | "user"
   | "externalSystem"
+  | "externalApi"
+  | "externalWebhook"
   | "externalWebPage"
   | "autoRedirect"
+  | "appRoute"
   | "componentInWebPage"
   | "elementOnMobile"
   | "webPage"
@@ -268,11 +291,12 @@ export function resolveUiKindIconKey(source: StickyKindSource): UiKindIconKey | 
   const category = formatUiCategoryLabel(source);
   if (!category) return null;
   switch (category) {
-    case "Internal Bridge":
-    case "External Bridge":
+    case "Automation":
       return "reactiveBridge";
     case "External Web Page":
       return "externalWebPage";
+    case "App Route":
+      return "appRoute";
     case "Auto-Redirect URL":
       return "autoRedirect";
     case "Component In Web Page":
@@ -287,6 +311,10 @@ export function resolveUiKindIconKey(source: StickyKindSource): UiKindIconKey | 
       return "user";
     case "External System":
       return "externalSystem";
+    case "External API":
+      return "externalApi";
+    case "External Webhook":
+      return "externalWebhook";
     default:
       return null;
   }
@@ -297,9 +325,12 @@ export const UI_KIND_LUCIDE_ICONS: Record<UiKindIconKey, string> = {
   reactiveBridge: "Cog",
   user: "UserRound",
   externalSystem: "Server",
+  externalApi: "Plug",
+  externalWebhook: "Webhook",
   externalWebPage: "Globe",
   /** Outbound corner arrow — shared by success and failure auto-redirect URLs. */
   autoRedirect: "SquareArrowOutUpRight",
+  appRoute: "Route",
   componentInWebPage: "MousePointer2",
   elementOnMobile: "Smartphone + Circle",
   webPage: "AppWindow",
@@ -333,8 +364,14 @@ function KindIcon({ iconKey }: { iconKey: UiKindIconKey }) {
       return <Table {...props} />;
     case "externalSystem":
       return <Server {...props} />;
+    case "externalApi":
+      return <Plug {...props} />;
+    case "externalWebhook":
+      return <Webhook {...props} />;
     case "externalWebPage":
       return <Globe {...props} />;
+    case "appRoute":
+      return <Route {...props} />;
     case "autoRedirect":
       return <SquareArrowOutUpRight {...props} />;
     case "componentInWebPage":
@@ -468,6 +505,61 @@ function StickyFields({
   );
 }
 
+/** A nested shape: fields with children are collapsible, so every child can be expanded to see its own. */
+function ShapeTree({ fields }: { fields: StickyShapeField[] }) {
+  return (
+    <div className="sticky-shape">
+      {fields.map((field) =>
+        field.children?.length ? (
+          <details key={field.name} className="sticky-api-case sticky-shape__node" onClick={stopCardClick} onDoubleClick={stopCardClick}>
+            <summary title={field.description}>
+              <span className="sticky-fields__name">{field.name}</span>
+              <span className="sticky-fields__type">{field.type}</span>
+            </summary>
+            <div className="sticky-fields__panel sticky-fields__panel--nested">
+              <ShapeTree fields={field.children} />
+            </div>
+          </details>
+        ) : (
+          <ul key={field.name} className="sticky-shape__leaf">
+            <StickyFieldRow field={{ name: field.name, type: field.type, description: field.description }} />
+          </ul>
+        ),
+      )}
+    </div>
+  );
+}
+
+function StickyShapeGroup({ label, shape, cases }: { label: string; shape?: StickyShapeField[]; cases?: { label: string; fields: StickyShapeField[] }[] }) {
+  const [expanded, setExpanded] = useState(false);
+  return (
+    <details
+      className="sticky-fields sticky-fields--api"
+      open={expanded}
+      onToggle={(event) => setExpanded(event.currentTarget.open)}
+      onClick={stopCardClick}
+      onDoubleClick={stopCardClick}
+    >
+      <summary>{label}</summary>
+      <div className="sticky-fields__panel">
+        {shape ? <ShapeTree fields={shape} /> : null}
+        {cases ? (
+          <div className="sticky-api-cases">
+            {cases.map((c) => (
+              <details key={c.label} className="sticky-api-case" onClick={stopCardClick} onDoubleClick={stopCardClick}>
+                <summary>{c.label}</summary>
+                <div className="sticky-fields__panel sticky-fields__panel--nested">
+                  <ShapeTree fields={c.fields} />
+                </div>
+              </details>
+            ))}
+          </div>
+        ) : null}
+      </div>
+    </details>
+  );
+}
+
 function StickyApiClientResponse({ cases, label }: { cases: StickyApiCase[]; label: string }) {
   const [expanded, setExpanded] = useState(false);
   return (
@@ -506,14 +598,18 @@ function StickySections({
   party,
   fields,
   apiClientResponse,
+  sentShape,
+  receivedShapes,
 }: {
   kind?: string;
   /** Externals only: who the card is, so its groups can read from the external's side. */
-  party?: { kind: "person" | "system"; name: string };
+  party?: { kind: "person" | "system" | "api" | "webhook"; name: string };
   /** Bridges only: reacts to events (shows External under the line) instead of facing a person. */
   reactive?: boolean;
   fields?: StickyField[];
   apiClientResponse?: StickyApiCase[];
+  sentShape?: StickyShapeField[];
+  receivedShapes?: { label: string; fields: StickyShapeField[] }[];
 }) {
   const reactiveBridge = kind === "bridge" && Boolean(reactive);
   const personBridge = kind === "bridge" && !reactive;
@@ -529,17 +625,30 @@ function StickySections({
       ? [{ label: "Fields", fields, showSource: false }]
       : [];
   const hasApi = Boolean(apiClientResponse && apiClientResponse.length > 0);
-  if (!fieldGroups.length && !hasApi) {
+  const hasShapes = Boolean(sentShape?.length || receivedShapes?.length);
+  if (!fieldGroups.length && !hasApi && !hasShapes) {
     return null;
   }
   return (
     <div className="sticky-sections">
+      {sentShape?.length ? (
+        <StickyShapeGroup label={formatExternalGroupLabel("presented", party?.kind ?? "system")} shape={sentShape} />
+      ) : null}
+      {receivedShapes?.length ? (
+        <StickyShapeGroup label={formatExternalGroupLabel("collected", party?.kind ?? "system")} cases={receivedShapes} />
+      ) : null}
       {fieldGroups.map((group) => (
         <StickyFields key={group.label} fields={group.fields} label={group.label} showSource={group.showSource} />
       ))}
       {hasApi ? <StickyApiClientResponse
           cases={apiClientResponse!}
-          label={kind === "bridge" ? "External System Fields (API Response)" : BRIDGE_FIELD_GROUP_LABEL.collected}
+          label={
+            kind === "bridge"
+              ? "External System Fields (API Response)"
+              : party
+                ? formatExternalGroupLabel("collected", party.kind)
+                : BRIDGE_FIELD_GROUP_LABEL.collected
+          }
         /> : null}
     </div>
   );
@@ -607,7 +716,8 @@ function StickyNodeComponent({ id, data }: NodeProps) {
   const externalLabel = d.externalName ? formatExternalLabel(d.externalName) : undefined;
   const hasSections = Boolean(
     (d.fields && d.fields.length > 0) ||
-      (d.apiClientResponse && d.apiClientResponse.length > 0),
+      (d.apiClientResponse && d.apiClientResponse.length > 0) ||
+      Boolean(d.sentShape?.length || d.receivedShapes?.length),
   );
   const kindIconKey = resolveUiKindIconKey(d);
   // Commands/events: Context: in header (quiet meta). Reactive bridges: Who in header
@@ -626,8 +736,9 @@ function StickyNodeComponent({ id, data }: NodeProps) {
   const toContext = (l: string) => l.replace(/^(Who|External):\s*/i, "Context: ");
   const contextLines: string[] = [];
   if (d.kind === "bridge" || d.kind === "screen") {
-    if (d.laneLabel) contextLines.push(toContext(d.laneLabel.startsWith("Who:") ? d.laneLabel : `Who: ${d.laneLabel}`));
-    if (reactiveBridge && externalLabel) contextLines.push(toContext(externalLabel));
+    if (d.laneLabel) {
+      contextLines.push(/^(Who|Context):/.test(d.laneLabel) ? toContext(d.laneLabel) : `Context: ${d.laneLabel}`);
+    }
   }
   const whoMetaBelow = Boolean(d.kind === "bridge" && parentsLabel);
   const whoBelowName = Boolean(
@@ -680,9 +791,6 @@ function StickyNodeComponent({ id, data }: NodeProps) {
           ) : null}
         </div>
         <div className="name">{d.name}</div>
-        {d.alsoInStories?.length ? (
-          <div className="sticky__also-in">Also in: {d.alsoInStories.join(", ")}</div>
-        ) : null}
         {d.streamTag ? (
           <div className={dataTableMetaClass}>
             <div className="sticky-data-table-context">
@@ -713,6 +821,8 @@ function StickyNodeComponent({ id, data }: NodeProps) {
           party={d.externalKind ? { kind: d.externalKind, name: d.name } : undefined}
           fields={d.fields}
           apiClientResponse={d.apiClientResponse}
+          sentShape={d.sentShape}
+          receivedShapes={d.receivedShapes}
         />
       </div>
       {showRing && ringSize.w > 0 && ringSize.h > 0 && ringW > 0 && ringH > 0 ? (

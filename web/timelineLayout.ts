@@ -220,6 +220,23 @@ function columnContentWidthAtStoryIndex(
   return Math.max(MIN_COL_WIDTH, need + SLICE_PAD);
 }
 
+/** Story columns whose command is issued by a route that a page element calls: that element needs a column before it. */
+function callerLeadInStoryIndices(
+  doc: BlueprintDocument,
+  events: Array<BlueprintNode & { type: "event" }>,
+): Set<number> {
+  const out = new Set<number>();
+  for (const call of doc.edges) {
+    if (call.rel !== "calls") continue;
+    const issue = doc.edges.find((e) => e.rel === "issues" && e.from === call.to);
+    const cmd = issue && doc.nodes.find((x) => x.id === issue.to && x.type === "command");
+    const evtId = cmd?.type === "command" ? cmd.produces[0] : undefined;
+    const evt = evtId ? events.find((e) => e.id === evtId) : undefined;
+    if (evt) out.add(storyIndexForEvent(doc, evt.id));
+  }
+  return out;
+}
+
 function buildStoryX(
   doc: BlueprintDocument,
   events: Array<BlueprintNode & { type: "event" }>,
@@ -228,8 +245,10 @@ function buildStoryX(
   storyIndices: number[],
 ): (storyIndex: number) => number {
   const xAt = new Map<number, number>();
+  const leadIn = callerLeadInStoryIndices(doc, events);
   let x = STREAM_GUTTER + MARGIN_X;
   for (const si of storyIndices) {
+    if (leadIn.has(si)) x += SCREEN_STAGGER_X;
     xAt.set(si, x);
     x += columnContentWidthAtStoryIndex(doc, si, events, viewsByAnchor, maxScreensAtSi) + INTER_COL_GAP;
   }
@@ -457,7 +476,9 @@ export function computeTimelineLayout(doc: BlueprintDocument): LayoutResult {
       continue;
     }
     if (n.type === "screen" || n.type === "bridge") {
-      const issue = doc.edges.find((e) => e.rel === "issues" && e.from === n.id);
+      // A page element that calls an app route sits one column before the route, which sits over its command.
+      const callee = doc.edges.find((e) => e.rel === "calls" && e.from === n.id)?.to;
+      const issue = doc.edges.find((e) => e.rel === "issues" && e.from === (callee ?? n.id));
       if (issue) {
         const cmdPos = positions.get(issue.to);
         const cmd = doc.nodes.find((x) => x.id === issue.to && x.type === "command");
@@ -466,7 +487,12 @@ export function computeTimelineLayout(doc: BlueprintDocument): LayoutResult {
             ? cmd.produces[0]
             : undefined;
         const si = evtId ? storyIndexForEvent(doc, evtId) : 0;
-        placeScreen(n.id, cmdPos?.x ?? xAtStory(si), si);
+        placeScreen(n.id, (cmdPos?.x ?? xAtStory(si)) - (callee ? SCREEN_STAGGER_X : 0), si);
+        continue;
+      }
+      // An app route that a redirect lands on follows the redirect, even when it reads a table.
+      if (n.type === "bridge" && n.appRoute && doc.edges.some((e) => e.rel === "redirectsTo" && e.to === n.id)) {
+        redirectLandingUi.push(n);
         continue;
       }
       const render = doc.edges.find((e) => e.rel === "rendersOn" && e.to === n.id);

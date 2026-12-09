@@ -36,7 +36,8 @@ export function externalExchangeFields(
         : e.collects?.includes(f.name)
           ? "collected"
           : undefined;
-      if (category) out.push({ name: f.name, type: f.type, description: f.description, category, source: f.source });
+      const shown = e.shownAs?.[f.name];
+      if (category) out.push({ name: shown?.name ?? f.name, type: shown?.type ?? f.type, description: shown?.description ?? f.description, category });
     }
   }
   return out;

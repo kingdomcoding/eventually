@@ -42,8 +42,8 @@ import {
 import { StoryBar } from "./StoryBar";
 import { StoryBuilder } from "./StoryBuilder";
 import { statusPill } from "./statusPill";
-import { scopeDocumentToStory } from "./storyScope";
-import { storiesContainingEvent, storyById, storyEventIds } from "../src/stories.js";
+import { scopeDocumentToStory, withoutDatalessExternals } from "./storyScope";
+import { storyById, storyEventIds } from "../src/stories.js";
 import { nextDiagramMode } from "./diagramMode";
 import { streamViewportLooksStale } from "./streamStoryCamera";
 import { BAND_LABEL_DESIGN_UI } from "./streamLabels";
@@ -185,6 +185,7 @@ function formatFocusLabel(doc: ReturnType<typeof BlueprintDocumentSchema.parse>,
     reactive: node.type === "bridge" ? isReactiveBridge(node) : undefined,
     external: node.type === "bridge" ? Boolean(node.hostedExternally) : undefined,
     autoRedirect: node.type === "bridge" ? Boolean(node.autoRedirect) : undefined,
+    appRoute: node.type === "bridge" ? Boolean(node.appRoute) : undefined,
     parents: node.type === "bridge" ? node.parents : undefined,
   });
   return `${kind} — ${node.name}`;
@@ -210,7 +211,7 @@ export function BlueprintCanvas() {
   const activeStoryId = storyById(fullDoc, session.board.activeStoryId ?? "") ? session.board.activeStoryId : null;
   /** Streams and Design always show the whole model; Timeline shows the active story (or everything). */
   const doc = useMemo(
-    () => (diagramMode === "timeline" ? scopeDocumentToStory(fullDoc, activeStoryId) : fullDoc),
+    () => (diagramMode === "timeline" ? withoutDatalessExternals(scopeDocumentToStory(fullDoc, activeStoryId)) : fullDoc),
     [fullDoc, diagramMode, activeStoryId],
   );
   const layout = useMemo(() => computeLayout(doc, diagramMode), [doc, diagramMode]);
@@ -584,13 +585,22 @@ export function BlueprintCanvas() {
         if (streamIds.size !== 1) return undefined;
         return [...streamIds][0];
       };
+      const reactiveBridgeContext = (bridgeId: string): string | undefined => {
+        const streamIds = new Set<string>();
+        for (const edge of doc.edges) {
+          if (edge.rel !== "issues" || edge.from !== bridgeId) continue;
+          const sid = nodeById.get(edge.to)?.type === "command" ? commandStreamId(edge.to) : undefined;
+          if (sid) streamIds.add(sid);
+        }
+        return streamIds.size === 1 ? laneForStream([...streamIds][0]) : undefined;
+      };
       return doc.nodes.map((n) => {
         const p = displayPositions.get(n.id) ?? { x: 0, y: 0 };
         let subtitle: string | undefined;
         let laneLabel: string | undefined;
         let contextLabel: string | undefined;
         if (diagramMode === "timeline") {
-          if (n.type === "event" || n.type === "screen" || (n.type === "bridge" && !isReactiveBridge(n))) {
+          if (n.type === "event" || n.type === "screen" || (n.type === "bridge" && (!isReactiveBridge(n) || n.appRoute))) {
             laneLabel = laneForStream(n.streamId);
           } else if (n.type === "command") {
             laneLabel = laneForStream(commandStreamId(n.id) ?? n.streamId);
@@ -604,23 +614,19 @@ export function BlueprintCanvas() {
                   ? nodeById.get(edge.to)
                   : undefined;
               if (!ui || (ui.type !== "screen" && ui.type !== "bridge")) continue;
-              const name = streamNameById.get(ui.streamId);
+              const reactiveContext = ui.type === "bridge" && isReactiveBridge(ui) && !ui.appRoute ? reactiveBridgeContext(ui.id) : undefined;
+              const name = reactiveContext ? reactiveContext.replace(/^Context:\s*/, "") : streamNameById.get(ui.streamId);
               if (name) feeders.add(titleCaseLabel(name));
             }
             if (feeders.size) laneLabel = `Context: ${[...feeders].join(", ")}`;
           } else if (n.type === "bridge") {
-            laneLabel = reactiveBridgeActorLabel(n.id, laneForStream(n.streamId));
+            // An automation's context is the context of what it triggers.
+            laneLabel = reactiveBridgeContext(n.id) ?? reactiveBridgeActorLabel(n.id, laneForStream(n.streamId));
           }
         } else if (n.type === "command" && n.rejections.length) {
           subtitle = `${n.rejections.length} rejection(s)`;
         }
         const isFocusAnchor = focusAnchorId !== null && n.id === focusAnchorId;
-        const alsoInStories =
-          diagramMode === "timeline" && n.type === "event"
-            ? storiesContainingEvent(fullDoc, n.id)
-                .filter((st) => st.id !== activeStoryId)
-                .map((st) => st.name)
-            : [];
         const selected =
           diagramMode === "stream" && n.type === "event" && openEventIds.has(n.id);
         // Seed size + handles so React Flow can place edges without DOM measurement.
@@ -652,7 +658,9 @@ export function BlueprintCanvas() {
               diagramMode === "timeline" && n.type === "bridge" && n.fields?.length
                 ? bridgeFieldsBySource(n)
                 : diagramMode === "timeline" && n.type === "external"
-                  ? externalExchangeFields(doc, n)
+                  ? n.sentShape || n.receivedShapes
+                    ? undefined
+                    : externalExchangeFields(doc, n)
                   : diagramMode === "timeline" &&
               (n.type === "event" ||
                 n.type === "bridge" ||
@@ -684,13 +692,14 @@ export function BlueprintCanvas() {
               n.apiClientResponse?.length
                 ? n.apiClientResponse
                 : undefined,
+            sentShape: diagramMode === "timeline" && n.type === "external" ? n.sentShape : undefined,
+            receivedShapes: diagramMode === "timeline" && n.type === "external" ? n.receivedShapes : undefined,
             externalName:
               diagramMode === "timeline" && n.type === "bridge" && n.externalName
                 ? n.externalName
                 : undefined,
             onMeasuredSize,
             isFocusAnchor,
-            alsoInStories: alsoInStories.length ? alsoInStories : undefined,
             pill: statusPill(n) ?? undefined,
             selected,
             faces: n.type === "bridge" ? n.faces : undefined,
@@ -698,6 +707,7 @@ export function BlueprintCanvas() {
             reactive: n.type === "bridge" ? isReactiveBridge(n) : undefined,
             external: n.type === "bridge" && Boolean(n.hostedExternally),
             autoRedirect: n.type === "bridge" && Boolean(n.autoRedirect),
+            appRoute: n.type === "bridge" && Boolean(n.appRoute),
             parents:
               n.type === "bridge" && n.parents?.length ? n.parents : undefined,
           } satisfies StickyData,

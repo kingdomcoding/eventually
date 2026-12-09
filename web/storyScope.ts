@@ -42,7 +42,7 @@ export function storyNodeIds(doc: BlueprintDocument, eventIds: readonly string[]
   while (grew) {
     grew = false;
     for (const e of doc.edges) {
-      if (e.rel === "redirectsTo" && ids.has(e.from) && !ids.has(e.to)) {
+      if ((e.rel === "redirectsTo" || e.rel === "calls") && ids.has(e.from) && !ids.has(e.to)) {
         ids.add(e.to);
         grew = true;
       }
@@ -50,7 +50,7 @@ export function storyNodeIds(doc: BlueprintDocument, eventIds: readonly string[]
   }
   // Redirect sources that point into included UI (e.g. the page that sends the customer out).
   for (const e of doc.edges) {
-    if (e.rel === "redirectsTo" && ids.has(e.to)) ids.add(e.from);
+    if ((e.rel === "redirectsTo" || e.rel === "calls") && ids.has(e.to)) ids.add(e.from);
   }
   // Commands issued by redirect-landing bridges (record the return).
   for (const e of doc.edges) {
@@ -64,6 +64,24 @@ export function storyNodeIds(doc: BlueprintDocument, eventIds: readonly string[]
     if (e.rel === "exchangesWith" && ids.has(e.from)) ids.add(e.to);
   }
   return ids;
+}
+
+/**
+ * Outside entities are only worth showing when something is presented to them or collected from them.
+ * Drops the ones whose every link carries neither, along with those links.
+ */
+export function withoutDatalessExternals(doc: BlueprintDocument): BlueprintDocument {
+  const hasData = new Set<string>();
+  for (const e of doc.edges) {
+    if (e.rel === "exchangesWith" && (e.presents?.length || e.collects?.length)) hasData.add(e.to);
+  }
+  const drop = new Set(doc.nodes.filter((n) => n.type === "external" && !hasData.has(n.id)).map((n) => n.id));
+  if (!drop.size) return doc;
+  return {
+    ...doc,
+    nodes: doc.nodes.filter((n) => !drop.has(n.id)),
+    edges: doc.edges.filter((e) => !drop.has(e.from) && !drop.has(e.to)),
+  };
 }
 
 /**

@@ -805,15 +805,6 @@ body,
   border-style: dashed;
 }
 
-.sticky__also-in {
-  margin-top: 0.3rem;
-  font-size: 0.62rem;
-  font-weight: 600;
-  line-height: 1.25;
-  color: #3b4f6b;
-  opacity: 0.9;
-}
-
 .sticky.sticky--hidden {
   opacity: 0 !important;
   pointer-events: none !important;
@@ -1153,4 +1144,60 @@ body,
 
 .app-top {
   min-width: 0;
+}
+
+/* Nested request/response shapes on outside system cards.
+   One rhythm throughout: 0.3rem between sibling rows, and the panel padding supplies the gap between a field and its first child. */
+.sticky-shape {
+  display: flex;
+  flex-direction: column;
+  gap: 0.3rem;
+}
+
+/* A field that has children reads like any other field row: arrow, name, type. */
+.sticky-shape__node > summary {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  font-size: inherit;
+  letter-spacing: 0;
+  opacity: 1;
+}
+
+/* Leaves line up with the names of their expandable siblings (past the arrow). */
+.sticky-shape__leaf {
+  margin: 0;
+  padding: 0 0 0 0.85em;
+  list-style: none;
+}
+
+.sticky-shape .sticky-fields__panel--nested {
+  /* The panel's own top padding is the one gap between a field and its first child. */
+  margin: 0 0 0 0.2rem;
+  padding: 0.3rem 0.2rem 0.3rem 0.4rem;
+}
+
+/* The info icon must not make some rows taller than others. */
+.sticky-shape .sticky-fields__info {
+  margin-block: -2px;
+}
+
+/* Cases (Success, Bad Request, ...) and their panels follow the same gap. */
+.sticky-api-cases {
+  gap: 0.3rem;
+}
+
+.sticky-fields__panel > .sticky-shape,
+.sticky-fields__panel > .sticky-api-cases {
+  margin: 0;
+}
+
+/* Long names (errorCodeMappingNotFound, bearer_subaccount) wrap instead of being cut off. */
+.sticky-field__line {
+  flex-wrap: wrap;
+}
+
+.sticky-fields__name {
+  min-width: 0;
+  overflow-wrap: anywhere;
 }

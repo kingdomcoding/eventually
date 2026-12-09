@@ -35,17 +35,16 @@ export const EventFieldSchema = z.object({
 /**
  * Where a bridge field's value comes from.
  * dataTable = read from a data table in the system; session = from the signed-in session;
- * url = from the page URL (path or query); generated = made by the bridge; config = a configured constant;
- * userInput = typed or chosen by a person; externalSystem = sent or returned by an outside system (API response, webhook payload).
+ * url = from the page URL (path or query); config = a configured constant;
+ * userInput = typed or chosen by a person; externalApiResponse = picked from what an outside API returns.
  */
 export const BridgeFieldSourceSchema = z.enum([
   "dataTable",
   "session",
   "url",
-  "generated",
   "config",
   "userInput",
-  "externalSystem",
+  "externalApiResponse",
 ]);
 
 export const BridgeFieldSchema = EventFieldSchema.extend({
@@ -123,6 +122,8 @@ export const BridgeNodeSchema = NodeBase.extend({
   hostedExternally: z.boolean().optional(),
   /** Paystack (or similar) auto-redirect URL. Kind label: Auto-Redirect URL. */
   autoRedirect: z.boolean().optional(),
+  /** An internal route of the app (e.g. GET /auth/google) that a page element calls. Kind label: App Route. */
+  appRoute: z.boolean().optional(),
   /**
    * Screen/page names this control sits on (display names).
    * Array so a component can belong to multiple pages later.
@@ -146,10 +147,33 @@ export const ScreenNodeSchema = NodeBase.extend({
   wireframeRef: z.string().optional(),
 });
 
+/** One field of a nested data shape (a request body or a response), with its children kept nested, not flattened. */
+export type ShapeField = {
+  name: string;
+  type: string;
+  required?: boolean;
+  description: string;
+  children?: ShapeField[];
+};
+
+export const ShapeFieldSchema: z.ZodType<ShapeField> = z.lazy(() =>
+  z.object({
+    name: z.string().min(1),
+    type: z.string().min(1),
+    required: z.boolean().optional(),
+    description: z.string().min(1),
+    children: z.array(ShapeFieldSchema).optional(),
+  }),
+);
+
 /** The person or outside system on the far side of one or more bridges. */
 export const ExternalNodeSchema = NodeBase.extend({
   type: z.literal("external"),
-  kind: z.enum(["person", "system"]),
+  kind: z.enum(["person", "system", "api", "webhook"]),
+  /** Systems: the exact shape of what the system expects to be sent (nested as the system defines it). */
+  sentShape: z.array(ShapeFieldSchema).optional(),
+  /** Systems: each response the system can return, with its exact nested shape. */
+  receivedShapes: z.array(z.object({ label: z.string().min(1), fields: z.array(ShapeFieldSchema).min(1) })).optional(),
 });
 
 export const BlueprintNodeSchema = z.discriminatedUnion("type", [

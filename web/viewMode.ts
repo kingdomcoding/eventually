@@ -22,7 +22,7 @@ export type PreviewPhase = "idle" | "active" | "leaving";
 
 export type DisplayTier = "hidden" | "context" | "preview" | "full";
 
-const DETAIL_RELS = new Set(["issues", "produces", "updates", "rendersOn", "observes", "redirectsTo"]);
+const DETAIL_RELS = new Set(["issues", "produces", "updates", "rendersOn", "observes", "redirectsTo", "calls"]);
 
 export function connectedNodeIds(doc: BlueprintDocument, eventId: string): Set<string> {
   return eventDetailCluster(doc, eventId);

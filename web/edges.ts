@@ -16,12 +16,13 @@ export const SOURCE_STROKE: Record<string, string> = {
 
 const REL_LABEL: Record<string, string> = {
   redirectsTo: "redirect",
+  calls: "calls",
 };
 
 function handlesFor(rel: string): { sourceHandle: string; targetHandle: string } {
   if (rel === "loopsBack") return { sourceHandle: "t-out", targetHandle: "b-in" };
   // Redirects: leave the source on the right, enter the target on top (Bezier).
-  if (rel === "redirectsTo") return { sourceHandle: "r-out", targetHandle: "t-in" };
+  if (rel === "redirectsTo" || rel === "calls") return { sourceHandle: "r-out", targetHandle: "t-in" };
   if (rel === "ordersBefore") return { sourceHandle: "r-out", targetHandle: "l-in" };
   if (rel === "updates") return { sourceHandle: "t-out", targetHandle: "b-in" };
   if (rel === "rendersOn") return { sourceHandle: "t-out", targetHandle: "b-in" };
@@ -95,8 +96,8 @@ export function buildEdges(
     // longRange only softens opacity, never stroke/arrow size.
     const isPrimary = PRIMARY_RELS.has(e.rel) && !isTimeline && !isLoop;
 
-    const label = REL_LABEL[e.rel];
-    const isRedirect = e.rel === "redirectsTo";
+    const label = (e.rel === "calls" && e.request) || REL_LABEL[e.rel];
+    const isRedirect = e.rel === "redirectsTo" || e.rel === "calls";
     const sourceType = doc.nodes.find((n) => n.id === e.from)?.type;
     const stroke = (sourceType && SOURCE_STROKE[sourceType]) || "#5a6a7a";
 

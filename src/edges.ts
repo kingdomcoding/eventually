@@ -8,6 +8,7 @@ export const EdgeRelationSchema = z.enum([
   "rendersOn",
   "observes",
   "redirectsTo",
+  "calls",
   "exchangesWith",
   "ordersBefore",
   "loopsBack",
@@ -20,10 +21,21 @@ export const BlueprintEdgeSchema = z.object({
   from: z.string().min(1),
   to: z.string().min(1),
   rel: EdgeRelationSchema,
+  /** redirectsTo only: names of the fields carried in the redirect URL. Held by the source bridge when it has them, and shown as URL Fields on the page redirected to. */
+  passes: z.array(z.string().min(1)).optional(),
+  /** calls only: the request made, shown on the line (e.g. "GET Request"). */
+  request: z.string().min(1).optional(),
   /** exchangesWith only: names of the bridge's fields it shows to the external. */
   presents: z.array(z.string().min(1)).optional(),
   /** exchangesWith only: names of the bridge's fields it gets from the external. */
   collects: z.array(z.string().min(1)).optional(),
+  /**
+   * exchangesWith only: how a presented or collected field looks to the external when it differs from the
+   * bridge's own field (e.g. the bridge holds a price in Kobo, the person is shown it in Naira). Keyed by the bridge's field name.
+   */
+  shownAs: z
+    .record(z.string(), z.object({ name: z.string().min(1), type: z.string().min(1), description: z.string().min(1) }))
+    .optional(),
 });
 
 export type BlueprintEdge = z.infer<typeof BlueprintEdgeSchema>;
@@ -41,6 +53,8 @@ export const ALLOWED_EDGES: Record<
   observes: { fromTypes: ["dataTable"], toTypes: ["bridge"] },
   /** Automatic UI handoff (e.g. in-app page → hosted checkout). */
   redirectsTo: { fromTypes: ["screen", "bridge"], toTypes: ["screen", "bridge"] },
+  /** A page element calls one of the app's own routes (not a redirect of the browser). */
+  calls: { fromTypes: ["bridge"], toTypes: ["bridge"] },
   /** A bridge faces an external person or system; the link says what crosses. */
   exchangesWith: { fromTypes: ["bridge"], toTypes: ["external"] },
   ordersBefore: { fromTypes: ["event"], toTypes: ["event"] },
