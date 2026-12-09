@@ -577,7 +577,7 @@ test("apex timeline places external Paystack checkout with the payment page colu
   );
   assert.equal(
     formatDataTableLaneLabel(apex, registeredEmails.id),
-    "For: Paystack Payment Initiator, New User Detector, Trial Starter",
+    "For: Paystack Payment Initiator, Google Account Resolver, Trial Starter, Device Registrar",
   );
   assert.ok(
     apex.edges.some(
@@ -633,8 +633,8 @@ test("apex timeline places external Paystack checkout with the payment page colu
   );
   assert.deepEqual(
     apex.nodes.filter((n) => n.type === "command" && n.produces.includes("evt-user-registered")).map((n) => n.name),
-    ["Register User"],
-    "User Registered is produced by Register User (Google onboarding sketch)",
+    ["Resolve Google Account"],
+    "User Registered is produced by Resolve Google Account (Google onboarding sketch)",
   );
   assert.deepEqual(
     apex.edges.filter((e) => e.from === "evt-user-registered" || e.to === "evt-user-registered").map((e) => e.rel).sort(),
@@ -643,7 +643,7 @@ test("apex timeline places external Paystack checkout with the payment page colu
   assert.deepEqual(registeredEmails.fedBy, ["evt-user-registered"]);
   const userRegisteredPos = layout.positions.get("evt-user-registered");
   assert.ok(userRegisteredPos);
-  // User Registered now has its own command and automation column (Register User), so it need not sit under the table.
+  // User Registered now has its own command and automation column (Resolve Google Account), so it need not sit under the table.
   assert.equal(userRegisteredPos.y, licenseInitiatedPos.y);
   const cohortWindowPrices = apex.nodes.find((n) => n.id === "data-table-cohort-window-prices");
   assert.ok(cohortWindowPrices?.type === "dataTable");

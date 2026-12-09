@@ -1,6 +1,8 @@
 // A rough sketch of Google onboarding as events (the target design, not today's single-request code).
-// Visitor signs in with Google -> code received -> profile verified by an automation calling Google's API
-// -> new user detected -> User Registered -> trial started. Idempotent. Run after the other seed scripts.
+// Visitor signs in with Google -> the response is recorded (code accepted, or attempt failed) -> an automation checks
+// the profile with Google's API (verified, or check failed) -> an account resolver registers a new user or signs a
+// returning one in -> chained automations start the trial and register the device. Each decision is one command with
+// outcomes. Idempotent. Run after the other seed scripts.
 import { readFileSync, writeFileSync } from "node:fs";
 
 const path = new URL("../samples/apex-bee.json", import.meta.url);
@@ -14,23 +16,20 @@ const ids = {
   route: "bridge-google-sign-in-route",
   consent: "bridge-google-consent-screen",
   ret: "bridge-google-sign-in-return",
-  okRoute: "bridge-google-authorization-success-route",
-  failRoute: "bridge-google-authorization-failure-route",
-  unidRoute: "bridge-google-unidentified-failure-route",
   fetcher: "bridge-google-profile-fetcher",
-  detector: "bridge-new-user-detector",
+  resolver: "bridge-google-account-resolver",
   trial: "bridge-trial-starter",
+  registrar: "bridge-device-registrar",
   cmdStarted: "cmd-record-google-sign-in-started",
   evtStarted: "evt-google-sign-in-started",
-  cmdCode: "cmd-record-google-authorization-code-received",
-  cmdVerified: "cmd-record-google-profile-verified",
-  cmdFailed: "cmd-record-google-sign-in-failed",
-  cmdUnid: "cmd-record-unidentified-google-sign-in-failure",
-  cmdRegister: "cmd-register-user",
+  cmdResponse: "cmd-record-google-sign-in-response",
+  cmdCheck: "cmd-record-google-profile-check",
+  cmdResolve: "cmd-resolve-google-account",
   evtCode: "evt-google-authorization-code-received",
   evtVerified: "evt-google-profile-verified",
   evtFailed: "evt-google-sign-in-failed",
-  evtUnid: "evt-unidentified-google-sign-in-failed",
+  evtCheckFailed: "evt-google-profile-check-failed",
+  evtSignedIn: "evt-google-user-signed-in",
   tblPending: "data-table-pending-google-sign-ins",
   tblVerified: "data-table-verified-google-profiles",
 };
@@ -41,7 +40,7 @@ if (!doc.streams.some((x) => x.id === CONTEXT_STREAM)) {
 }
 
 // Start clean so re-running changes nothing.
-const mine = (id) => id.includes("google") || id === ids.detector || id === ids.trial || id === ids.cmdRegister;
+const mine = (id) => id.includes("google") || id === ids.resolver || id === ids.trial;
 const old = new Set(
   doc.nodes.filter((n) => n.contextId === SLICE).map((n) => n.id),
 );
@@ -56,34 +55,42 @@ const tableField = (name, type, eventId) => ({ name, type, optional: false, sour
 const edge = (rel, from, to, extra = {}) => doc.edges.push({ id: `gob-${rel}-${from}-${to}`, from, to, rel, ...extra });
 
 // --- Commands
-const command = (id, name, produces, fields, notes) => ({
-  ...base, type: "command", id, name, streamId: "lane-writes", input: [], produces: [produces], rejections: [], fields, notes,
+// A command with several outcomes: side by side is "or" (exactly one happens); events inside one outcome all happen.
+const command = (id, name, outcomes, fields, notes) => ({
+  ...base, type: "command", id, name, streamId: "lane-writes", input: [], rejections: [], fields, notes,
+  produces: [...new Set(outcomes.flatMap((o) => o.produces))],
+  ...(outcomes.length === 1 && outcomes[0].produces.length === 1 ? {} : { outcomes }),
 });
 doc.nodes.push(
-  command(ids.cmdStarted, "Record Google Sign-In Initiated", ids.evtStarted, [
+  command(ids.cmdStarted, "Record Google Sign-In Initiated", [{ label: "Initiated", produces: [ids.evtStarted] }], [
     f("google_sign_in_attempt_id", "uuid", "ID of this Google sign-in attempt: the random value the route made. It is also sent to Google as state and comes back on the return."),
     f("return_to", "string", "Where to send the visitor once they are signed in."),
   ], "Issued by Initiate Google Sign-In Route. Records the attempt. Its ID doubles as the state sent to Google, so the return identifies the attempt on its own."),
-  command(ids.cmdCode, "Record Google Authorization Code Received", ids.evtCode, [
-    f("google_sign_in_attempt_id", "uuid", "The sign-in attempt this return belongs to: the returned state."),
-    f("authorization_code", "string", "The one-time code Google put in the redirect back to ApexBee."),
-  ], "Issued by Handle Google Sign-In Success Route, once a code arrived and the state matched the session."),
-  command(ids.cmdVerified, "Record Google Profile Verified", ids.evtVerified, [
-    f("google_sign_in_attempt_id", "uuid", "The sign-in attempt this profile belongs to."),
-    f("email", "string", "Verified email address from Google."),
-    f("display_name", "string", "Name from the Google profile."),
-  ], "Issued by Google Profile Fetcher after Google accepts the code."),
-  command(ids.cmdFailed, "Record Google Sign-In Attempt Failed", ids.evtFailed, [
-    f("google_sign_in_attempt_id", "uuid", "The sign-in attempt that failed."),
-    f("reason", "string", "Why it failed: the visitor refused, or Google rejected the code."),
-  ], "Issued by Handle Identified Google Sign-In Failure Route (the visitor refused, with a matching state) or by Google Profile Fetcher when Google rejects the code."),
-  command(ids.cmdUnid, "Record Unidentified Google Sign-In Failure", ids.evtUnid, [
-    f("reason", "string", "Why it failed: Google's error value, no state came back, or the state did not match the session."),
-  ], "Issued by Handle Unidentified Google Sign-In Failure Route when the failed return cannot be tied to a known attempt."),
-  command(ids.cmdRegister, "Register User", "evt-user-registered", [
-    f("user_id", "uuid", "User ID of the person registering."),
-    f("hashed_email", "string", "Email address of the person registering. Open question: hashed or plain."),
-  ], "Issued by New User Detector when a verified Google profile has an email that is not registered yet."),
+  command(ids.cmdResponse, "Record Google Sign-In Response", [
+    { label: "Code accepted", produces: [ids.evtCode] },
+    { label: "Attempt failed", produces: [ids.evtFailed] },
+    { label: "Unidentified response", produces: [], returns: "Sign-in could not be completed" },
+  ], [
+    f("google_sign_in_attempt_id", "uuid", "The sign-in attempt this return belongs to: the returned state, which matched the session."),
+    f("authorization_code", "string", "The one-time code Google put in the redirect back to ApexBee. Present when the visitor approved."),
+    f("error", "string", "Google's error value. Present when the visitor refused or Google hit a problem."),
+  ], "Issued by Handle Google Sign-In Response Route. With a state that matches the session the attempt is known: either the code is accepted or the attempt is recorded as failed, both in the attempt's stream. A missing or mismatched state cannot be tied to an attempt, so nothing is recorded and the visitor is told sign-in could not be completed."),
+  command(ids.cmdCheck, "Record Google Profile Check", [
+    { label: "Profile verified", produces: [ids.evtVerified] },
+    { label: "Check failed", produces: [ids.evtCheckFailed] },
+  ], [
+    f("google_sign_in_attempt_id", "uuid", "The sign-in attempt this check belongs to."),
+    f("email", "string", "Verified email address from Google. Present when the profile was verified."),
+    f("display_name", "string", "Name from the Google profile. Present when the profile was verified."),
+    f("reason", "string", "Why the check failed: Google rejected the code, or Google could not be reached."),
+  ], "Issued by Google Profile Fetcher after it calls Google. Either the profile is verified or the check fails (rejected or unavailable)."),
+  command(ids.cmdResolve, "Resolve Google Account", [
+    { label: "New user", produces: ["evt-user-registered"] },
+    { label: "Returning user", produces: [ids.evtSignedIn] },
+  ], [
+    f("user_id", "uuid", "The new user's ID when registering, or the existing user's ID when signing in."),
+    f("hashed_email", "string", "Email address. Open question: hashed or plain."),
+  ], "Issued by Google Account Resolver for a verified Google profile: a new email registers a user, a known email signs the user in."),
 );
 
 // --- Events
@@ -104,19 +111,35 @@ doc.nodes.push(
     f("email", "string", "Verified email address from Google."),
     f("display_name", "string", "Name from the Google profile."),
   ], 2),
+  event(ids.evtCheckFailed, "Google Profile Check Failed", [
+    f("google_sign_in_attempt_id", "uuid", "ID of the sign-in attempt."),
+    f("reason", "string", "Why the check failed: Google rejected the code, or Google could not be reached."),
+  ], 3),
   event(ids.evtFailed, "Google Sign-In Attempt Failed", [
     f("google_sign_in_attempt_id", "uuid", "ID of the sign-in attempt."),
-    f("reason", "string", "Why it failed: the visitor refused, or Google rejected the code."),
-  ], 3),
-  event(ids.evtUnid, "Unidentified Google Sign-In Failed", [
-    f("reason", "string", "Why it failed: Google's error value, no state came back, or the state did not match the session."),
+    f("error", "string", "Why it failed: Google's error value, for example the visitor refused."),
   ], 4),
+  // Joins the user's stream, next to User Registered.
+  {
+    ...base, type: "event", id: ids.evtSignedIn, name: "Google User Signed In",
+    streamId: doc.nodes.find((n) => n.id === "evt-user-registered").streamId,
+    timelineIndex:
+      1 + Math.max(...doc.nodes.filter((n) => n.type === "event" && n.id !== ids.evtSignedIn && n.streamId === doc.nodes.find((m) => m.id === "evt-user-registered").streamId).map((n) => n.timelineIndex)),
+    payload: [],
+    fields: [f("user_id", "uuid", "The existing user who signed in with Google.")],
+    notes: "Not in ApexBee yet: today a returning user's Google sign-in is not recorded as an event.",
+  },
 );
 
 // --- Data tables
 doc.nodes.push(
   { ...base, type: "dataTable", id: ids.tblPending, name: "Pending Google Sign-Ins", streamId: "lane-writes",
-    fedBy: [ids.evtCode], fields: [tableField("google_sign_in_attempt_id", "uuid", ids.evtCode), tableField("authorization_code", "string", ids.evtCode)] },
+    fedBy: [ids.evtCode, ids.evtVerified, ids.evtCheckFailed],
+    fields: [
+      tableField("google_sign_in_attempt_id", "uuid", ids.evtCode),
+      tableField("authorization_code", "string", ids.evtCode),
+      { name: "status", type: "string", optional: false, source: { kind: "derived", note: "Pending until a profile check outcome is recorded; then done, so the fetcher does not pick the attempt up again." } },
+    ] },
   { ...base, type: "dataTable", id: ids.tblVerified, name: "Verified Google Profiles", streamId: "lane-writes",
     fedBy: [ids.evtVerified], fields: [tableField("google_sign_in_attempt_id", "uuid", ids.evtVerified), tableField("email", "string", ids.evtVerified), tableField("display_name", "string", ids.evtVerified)] },
 );
@@ -153,49 +176,32 @@ doc.nodes.push(
   { ...base, type: "bridge", faces: "internal", id: ids.ret, name: "Handle Google Sign-In Response Route", streamId: "lane-visitor",
     appRoute: true,
     fields: [
-      { ...f("state", "string", "Value Google sent back: the sign-in attempt ID. Must match the state in the session. Passed on to the success or failure route."), source: "url" },
+      { ...f("state", "string", "Value Google sent back: the sign-in attempt ID. Must match the state in the session. Passed to the command."), source: "url" },
       { ...f("authorization_code", "string", "The one-time code Google sent back. Missing when the visitor refused."), source: "url" },
       { ...f("error", "string", "Google's error value (for example access_denied) when the visitor refused or Google hit a problem."), source: "url" },
     ],
-    notes: "Where Google sends the visitor back, with a code on success or an error on refusal. Checks the state against the session, then redirects to the success route, the identified failure route or the unidentified failure route." },
-  { ...base, type: "bridge", faces: "internal", id: ids.okRoute, name: "Handle Google Sign-In Success Route", streamId: "lane-visitor",
-    appRoute: true,
-    fields: [
-      { ...f("authorization_code", "string", "The one-time code, passed on from the handling route."), source: "url" },
-      { ...f("state", "uuid", "The returned state, which is the sign-in attempt ID, passed on from the handling route."), source: "url" },
-    ],
-    notes: "Reached when a code arrived and the state matched. Issues Record Google Authorization Code Received." },
-  { ...base, type: "bridge", faces: "internal", id: ids.failRoute, name: "Handle Identified Google Sign-In Failure Route", streamId: "lane-visitor",
-    appRoute: true,
-    fields: [
-      { ...f("error", "string", "Why it failed: Google's error value, passed on from the handling route."), source: "url" },
-      { ...f("state", "uuid", "The returned state, which is the sign-in attempt ID, passed on from the handling route. Matched the session."), source: "url" },
-    ],
-    notes: "Reached when the visitor refused and the returned state matched the session, so the attempt is known. Issues Record Google Sign-In Attempt Failed, then sends the visitor to the home page with a failed-sign-in notice." },
-  { ...base, type: "bridge", faces: "internal", id: ids.unidRoute, name: "Handle Unidentified Google Sign-In Failure Route", streamId: "lane-visitor",
-    appRoute: true,
-    fields: [
-      { ...f("error", "string", "Google's error value when there is one. Empty when the failure is a missing or mismatched state."), source: "url" },
-    ],
-    notes: "Reached when the failure cannot be tied to a known attempt: no state came back, or it did not match the session. The state is not trusted, so it is not passed on. Issues Record Unidentified Google Sign-In Failure, then sends the visitor to the home page with a failed-sign-in notice." },
+    notes: "Where Google sends the visitor back, with a code on success or an error on refusal. Checks the state against the session. A matching state issues Record Google Sign-In Response (code accepted or attempt failed); a missing or mismatched state is not recorded: the visitor is told sign-in could not be completed." },
   { ...base, type: "bridge", faces: "external", id: ids.fetcher, name: "Google Profile Fetcher", streamId: "lane-visitor",
     observes: [ids.tblPending], externalName: "Google's OAuth Token And UserInfo API",
-    notes: "Watches Pending Google Sign-Ins, trades the code for the profile with Google, and records the result.",
+    notes: "Watches Pending Google Sign-Ins, trades the code for the profile with Google, and records the outcome: profile verified, or check failed.",
     fields: [
       { ...f("google_sign_in_attempt_id", "uuid", "From Pending Google Sign-Ins."), source: "dataTable" },
       { ...f("authorization_code", "string", "From Pending Google Sign-Ins."), source: "dataTable" },
       { ...f("email", "string", "Verified email from Google's response."), source: "externalApiResponse" },
       { ...f("display_name", "string", "Name from Google's response."), source: "externalApiResponse" },
     ] },
-  { ...base, type: "bridge", faces: "internal", id: ids.detector, name: "New User Detector", streamId: "lane-visitor",
+  { ...base, type: "bridge", faces: "internal", id: ids.resolver, name: "Google Account Resolver", streamId: "lane-visitor",
     observes: [ids.tblVerified, "data-table-registered-emails"],
-    notes: "Watches Verified Google Profiles against Registered Emails. Registers the user only when the email is new.",
+    notes: "Watches Verified Google Profiles against Registered Emails. A new email registers a user; a known email signs the user in.",
     fields: [
       { ...f("email", "string", "From Verified Google Profiles."), source: "dataTable" },
       { ...f("display_name", "string", "From Verified Google Profiles."), source: "dataTable" },
     ] },
   { ...base, type: "bridge", faces: "internal", id: ids.trial, name: "Trial Starter", streamId: "lane-visitor",
     observes: ["data-table-registered-emails"], notes: "Watches Registered Emails and starts the trial for each newly registered user." },
+  { ...base, type: "bridge", faces: "internal", id: ids.registrar, name: "Device Registrar", streamId: "lane-visitor",
+    observes: ["data-table-registered-emails"],
+    notes: "Watches Registered Emails and registers the device for each newly registered user. Open question: the device details must be carried over from the sign-in, since Registered Emails does not hold them." },
 );
 
 // --- Outside entities (internal bridges face none)
@@ -218,45 +224,54 @@ edge("issues", ids.route, ids.cmdStarted);
 edge("produces", ids.cmdStarted, ids.evtStarted);
 edge("redirectsTo", ids.route, ids.consent, { passes: ["client_id", "redirect_uri", "response_type", "scope", "access_type", "prompt", "state"] });
 edge("redirectsTo", ids.consent, ids.ret);
-edge("redirectsTo", ids.ret, ids.okRoute, { passes: ["state", "authorization_code"] });
-edge("redirectsTo", ids.ret, ids.failRoute, { passes: ["state", "error"] });
-edge("issues", ids.okRoute, ids.cmdCode);
-edge("redirectsTo", ids.ret, ids.unidRoute, { passes: ["error"] });
-edge("issues", ids.failRoute, ids.cmdFailed);
-edge("issues", ids.unidRoute, ids.cmdUnid);
-edge("produces", ids.cmdCode, ids.evtCode);
+edge("issues", ids.ret, ids.cmdResponse);
+edge("produces", ids.cmdResponse, ids.evtCode);
+edge("produces", ids.cmdResponse, ids.evtFailed);
 edge("updates", ids.evtCode, ids.tblPending);
 edge("observes", ids.tblPending, ids.fetcher);
-edge("issues", ids.fetcher, ids.cmdVerified);
-edge("issues", ids.fetcher, ids.cmdFailed);
-edge("produces", ids.cmdVerified, ids.evtVerified);
-edge("produces", ids.cmdFailed, ids.evtFailed);
-edge("produces", ids.cmdUnid, ids.evtUnid);
+edge("issues", ids.fetcher, ids.cmdCheck);
+edge("produces", ids.cmdCheck, ids.evtVerified);
+edge("produces", ids.cmdCheck, ids.evtCheckFailed);
+// Finished attempts leave the to-do list.
+edge("updates", ids.evtVerified, ids.tblPending);
+edge("updates", ids.evtCheckFailed, ids.tblPending);
 edge("updates", ids.evtVerified, ids.tblVerified);
-edge("observes", ids.tblVerified, ids.detector);
-edge("observes", "data-table-registered-emails", ids.detector);
-edge("issues", ids.detector, ids.cmdRegister);
-edge("produces", ids.cmdRegister, "evt-user-registered");
+edge("observes", ids.tblVerified, ids.resolver);
+edge("observes", "data-table-registered-emails", ids.resolver);
+edge("issues", ids.resolver, ids.cmdResolve);
+edge("produces", ids.cmdResolve, "evt-user-registered");
+edge("produces", ids.cmdResolve, ids.evtSignedIn);
 edge("observes", "data-table-registered-emails", ids.trial);
 edge("issues", ids.trial, "cmd-start-trial");
+edge("observes", "data-table-registered-emails", ids.registrar);
+edge("issues", ids.registrar, "cmd-register-device");
 
 // --- Story
 doc.stories.push({
   id: "story-google-onboarding",
   name: "Google onboarding",
   description:
-    "DRAFT sketch: a visitor clicks Sign In With Google, approves on Google's page, and Google sends them back with a one-time code; an automation verifies the profile with Google's API, a new email is registered, the trial starts and the device is registered. Target design for implementing registration; today's code does all of this in one request.",
+    "DRAFT sketch: a visitor clicks Sign In With Google, approves on Google's page, and Google sends them back with a one-time code; the response is recorded (code accepted, or attempt failed), an automation checks the profile with Google's API (verified, or check failed), and an account resolver registers a new user or signs a returning one in; chained automations then start the trial and register the device. Target design for implementing registration; today's code does all of this in one request.",
   steps: [
     { event: ids.evtStarted },
     { event: ids.evtCode },
     { event: ids.evtVerified },
-    { event: ids.evtFailed },
-    { event: ids.evtUnid },
     { event: "evt-user-registered" },
+    { event: ids.evtSignedIn },
     { event: "evt-trial-started" },
     { event: "evt-device-registered" },
+    { event: ids.evtCheckFailed },
+    { event: ids.evtFailed },
   ],
 });
+
+// --- Stream tags: which stream each command writes to and each event lives in.
+const ATTEMPT = "Google Sign-In Attempt";
+const tags = new Map([
+  ...[ids.cmdStarted, ids.cmdResponse, ids.cmdCheck, ids.evtStarted, ids.evtCode, ids.evtVerified, ids.evtCheckFailed, ids.evtFailed].map((id) => [id, ATTEMPT]),
+  ...[ids.cmdResolve, ids.evtSignedIn, "evt-user-registered"].map((id) => [id, "Licensing"]),
+]);
+for (const n of doc.nodes) if (tags.has(n.id)) n.streamTag = tags.get(n.id);
 
 writeFileSync(path, `${JSON.stringify(doc, null, 2)}\n`);
 console.log("Google onboarding sketched");

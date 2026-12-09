@@ -142,3 +142,21 @@ test("outcome boxes: one box per outcome, a shared event is shown again in each 
   const checkEvents = sample.nodes.filter((n) => n.id === "evt-oex-google-profile-check-completed");
   assert.equal(checkEvents.length, 1, "the model itself still holds a single event");
 });
+
+test("one command writes to one stream: events of different streams in one command are flagged", () => {
+  const bad = structuredClone(sample);
+  const command = bad.nodes.find((n) => n.id === "cmd-oex-resolve-google-account");
+  const other = bad.nodes.find((n) => n.type === "event" && n.streamId === "stream-outcome-examples");
+  assert.ok(command && command.type === "command" && other);
+  command.produces.push(other.id);
+  const codes = validateBlueprint(bad).map((i) => i.code);
+  assert.ok(codes.includes("command_spans_streams"));
+});
+
+test("an outcome that records nothing must say what error it returns", () => {
+  const bad = structuredClone(sample);
+  const command = bad.nodes.find((n) => n.id === "cmd-record-google-sign-in-response");
+  assert.ok(command && command.type === "command" && command.outcomes);
+  command.outcomes.push({ label: "Nothing", produces: [] });
+  assert.ok(validateBlueprint(bad).some((i) => i.code === "outcome_empty"));
+});

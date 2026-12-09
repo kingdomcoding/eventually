@@ -8,11 +8,19 @@ const path = new URL("../samples/apex-bee.json", import.meta.url);
 const doc = JSON.parse(readFileSync(path, "utf8"));
 const SLICE = "slice-outcome-examples";
 const STREAM = "stream-outcome-examples";
+// One command writes to one stream, so each command's events share a stream. Events of other streams are reached by chained automations.
+const STREAM_ACCOUNT = "stream-outcome-examples-account";
+const STREAM_MESSAGES = "stream-outcome-examples-messages";
 const STORY = "story-outcome-examples";
 
-if (!doc.streams.some((x) => x.id === STREAM)) {
+for (const [id, name, pattern] of [
+  [STREAM, "google sign-in outcome examples", "google-sign-in-example-{exampleId}"],
+  [STREAM_ACCOUNT, "google account outcome examples", "google-account-example-{accountId}"],
+  [STREAM_MESSAGES, "welcome message outcome examples", "welcome-example-{accountId}"],
+]) {
+  if (doc.streams.some((x) => x.id === id)) continue;
   const order = Math.max(...doc.streams.map((x) => x.order ?? 0)) + 1;
-  doc.streams.push({ id: STREAM, name: "google sign-in outcome examples", band: "events", order, streamPattern: "google-sign-in-example-{exampleId}" });
+  doc.streams.push({ id, name, band: "events", order, streamPattern: pattern });
 }
 
 const old = new Set(doc.nodes.filter((n) => n.contextId === SLICE).map((n) => n.id));
@@ -35,8 +43,7 @@ const ev = {
   rej: "evt-oex-google-profile-rejected",
   unav: "evt-oex-google-profile-check-unavailable",
   reg: "evt-oex-google-user-registered",
-  trial: "evt-oex-google-trial-started",
-  dev: "evt-oex-google-device-registered",
+  session: "evt-oex-google-session-started",
   signed: "evt-oex-google-user-signed-in",
   blocked: "evt-oex-google-sign-in-blocked",
   alert: "evt-oex-google-sign-in-block-alert-raised",
@@ -67,8 +74,8 @@ const EXT = "ext-oex-google-profile-checker";
 
 // --- Events, in story order
 let index = 0;
-const event = (id, name, fields, notes) => ({
-  ...base, type: "event", id, name, streamId: STREAM, timelineIndex: index++, payload: [], fields, notes,
+const event = (id, name, fields, notes, streamId = STREAM) => ({
+  ...base, type: "event", id, name, streamId, timelineIndex: index++, payload: [], fields, notes,
 });
 doc.nodes.push(
   event(ev.req, "Google Sign-In Requested", [f("return_to", "string", "Where to send the visitor afterwards.")],
@@ -88,21 +95,19 @@ doc.nodes.push(
   event(ev.unav, "Google Profile Check Unavailable", [f("error", "string", "What went wrong reaching Google.")],
     "Example 3. Only when Google could not be reached; the check can be retried."),
   event(ev.reg, "Google User Registered", [f("email", "string", "Email of the new user."), f("display_name", "string", "Name of the new user.")],
-    "Example 4. First of three events recorded together for a new user."),
-  event(ev.trial, "Google Trial Started", [f("email", "string", "Email of the user the trial belongs to.")],
-    "Example 4. Second of three events recorded together for a new user."),
-  event(ev.dev, "Google Device Registered", [f("email", "string", "Email of the user the device belongs to.")],
-    "Example 4. Recorded for new and returning users, so it is drawn in both rows."),
+    "Example 4. First of two events recorded together for a new user.", STREAM_ACCOUNT),
+  event(ev.session, "Google Session Started", [f("email", "string", "Email of the user the session belongs to.")],
+    "Example 4. Recorded for new and returning users, so it is drawn in both rows.", STREAM_ACCOUNT),
   event(ev.signed, "Google User Signed In", [f("email", "string", "Email of the returning user.")],
-    "Example 4. Only for a returning user."),
+    "Example 4. Only for a returning user.", STREAM_ACCOUNT),
   event(ev.blocked, "Google Sign-In Blocked", [f("email", "string", "Email of the blocked account.")],
-    "Example 4. Only for a blocked account."),
+    "Example 4. Only for a blocked account.", STREAM_ACCOUNT),
   event(ev.alert, "Google Sign-In Block Alert Raised", [f("email", "string", "Email of the blocked account.")],
-    "Example 4. Recorded together with Google Sign-In Blocked."),
+    "Example 4. Recorded together with Google Sign-In Blocked.", STREAM_ACCOUNT),
   event(ev.mail, "Welcome Email Queued", [f("email", "string", "Where the email will go.")],
-    "Example 5. One outcome that records two events together."),
+    "Example 5. One outcome that records two events together.", STREAM_MESSAGES),
   event(ev.note, "Welcome Notification Queued", [f("email", "string", "Whose device gets the notification.")],
-    "Example 5. Recorded together with Welcome Email Queued."),
+    "Example 5. Recorded together with Welcome Email Queued.", STREAM_MESSAGES),
 );
 
 // --- Commands
@@ -139,10 +144,10 @@ doc.nodes.push(
     f("email", "string", "Verified email."),
     f("display_name", "string", "Name from Google."),
   ], [
-    { label: "New user", produces: [ev.reg, ev.trial, ev.dev] },
-    { label: "Returning user", produces: [ev.signed, ev.dev] },
+    { label: "New user", produces: [ev.reg, ev.session] },
+    { label: "Returning user", produces: [ev.signed, ev.session] },
     { label: "Blocked account", produces: [ev.blocked, ev.alert] },
-  ], "Example 4. Several outcomes, each with several events, and one event shared by two of them."),
+  ], "Example 4. Several outcomes, each with several events, and one event shared by two of them. All of them are in the account stream: events of other streams (a trial, a device) follow as chained automations, as in Example 5."),
   command(cmd.welcome, "Queue Welcome Messages", [f("email", "string", "Who to welcome.")],
     [{ label: "Welcome queued", produces: [ev.mail, ev.note] }],
     "Example 5. One outcome with two events recorded together (and)."),
@@ -214,7 +219,7 @@ edge("updates", ev.conf, tbl.conf);
 edge("updates", ev.chk, tbl.checkLog);
 edge("observes", tbl.conf, br.resolver);
 edge("issues", br.resolver, cmd.resolve);
-for (const e of [ev.reg, ev.trial, ev.dev, ev.signed, ev.blocked, ev.alert]) edge("produces", cmd.resolve, e);
+for (const e of [ev.reg, ev.session, ev.signed, ev.blocked, ev.alert]) edge("produces", cmd.resolve, e);
 
 edge("updates", ev.reg, tbl.newUsers);
 edge("observes", tbl.newUsers, br.welcome);
