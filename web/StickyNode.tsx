@@ -17,7 +17,6 @@ import {
   Smartphone,
   Route,
   OctagonAlert,
-  SquareArrowOutUpRight,
   UserRound,
 } from "lucide-react";
 import type { DisplayTier } from "./viewMode";
@@ -180,8 +179,6 @@ export type StickyData = {
   externalKind?: "person" | "system" | "api" | "webhook";
   /** Bridges: reacts to events rather than waiting for a person. Formerly called automations. */
   reactive?: boolean;
-  /** Auto-redirect URL bridge — drives Auto-Redirect URL kind label. */
-  autoRedirect?: boolean;
   appRoute?: boolean;
   /** Screen/page names this control sits on; grouped with kind in the sticky header band. */
   parents?: string[];
@@ -229,7 +226,6 @@ export type StickyKindSource = {
   /** Bridges: reacts to events (watches a view, or faces the inside of the system). */
   reactive?: boolean;
   external?: boolean;
-  autoRedirect?: boolean;
   appRoute?: boolean;
   parents?: string[];
 };
@@ -241,10 +237,10 @@ function isMobileUiName(name: string): boolean {
 /**
  * UI-band category for screen / bridge stickies.
  * Singular taxonomy: web page, mobile app screen, Component In Web Page, element on mobile, external web page,
- * auto-redirect URL, internal bridge, external bridge.
+ * internal bridge, external bridge.
  */
 export function formatUiCategoryLabel(source: StickyKindSource): string | undefined {
-  const { kind, name, faces, reactive, external, autoRedirect, appRoute, parents, externalKind } = source;
+  const { kind, name, faces, reactive, external, appRoute, parents, externalKind } = source;
   if (kind === "external") return externalKind === "person" ? "User" : externalKind === "api" ? "External API" : externalKind === "webhook" ? "External Webhook" : "External System";
   if (kind === "screen") {
     return isMobileUiName(name) ? "Mobile App Screen" : "Web Page";
@@ -253,7 +249,6 @@ export function formatUiCategoryLabel(source: StickyKindSource): string | undefi
     if (appRoute) return "App Route";
     if (reactive) return "Automation";
     if (external) return "External Web Page";
-    if (autoRedirect) return "Auto-Redirect URL";
     if (parents && parents.length > 0) {
       const onMobile =
         isMobileUiName(name) || parents.every((p) => isMobileUiName(p));
@@ -271,7 +266,6 @@ export function formatStickyKindLabel(source: StickyKindSource): string {
 
 /**
  * Icon key for UI-band stickies (screens and bridges).
- * Auto-Redirect URLs split success vs failure by name so each is recognizable.
  */
 export type UiKindIconKey =
   | "reactiveBridge"
@@ -280,7 +274,6 @@ export type UiKindIconKey =
   | "externalApi"
   | "externalWebhook"
   | "externalWebPage"
-  | "autoRedirect"
   | "appRoute"
   | "errorOutcome"
   | "componentInWebPage"
@@ -304,8 +297,6 @@ export function resolveUiKindIconKey(source: StickyKindSource): UiKindIconKey | 
       return "externalWebPage";
     case "App Route":
       return "appRoute";
-    case "Auto-Redirect URL":
-      return "autoRedirect";
     case "Component In Web Page":
       return "componentInWebPage";
     case "Element On Mobile App":
@@ -335,8 +326,6 @@ export const UI_KIND_LUCIDE_ICONS: Record<UiKindIconKey, string> = {
   externalApi: "Plug",
   externalWebhook: "Webhook",
   externalWebPage: "Globe",
-  /** Outbound corner arrow — shared by success and failure auto-redirect URLs. */
-  autoRedirect: "SquareArrowOutUpRight",
   appRoute: "Route",
   errorOutcome: "OctagonAlert",
   componentInWebPage: "MousePointer2",
@@ -382,8 +371,6 @@ function KindIcon({ iconKey }: { iconKey: UiKindIconKey }) {
       return <Route {...props} />;
     case "errorOutcome":
       return <OctagonAlert {...props} />;
-    case "autoRedirect":
-      return <SquareArrowOutUpRight {...props} />;
     case "componentInWebPage":
       return <MousePointer2 {...props} />;
     case "elementOnMobile":

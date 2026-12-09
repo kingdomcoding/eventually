@@ -202,7 +202,6 @@ function formatFocusLabel(doc: ReturnType<typeof BlueprintDocumentSchema.parse>,
     faces: node.type === "bridge" ? node.faces : undefined,
     reactive: node.type === "bridge" ? isReactiveBridge(node) : undefined,
     external: node.type === "bridge" ? Boolean(node.hostedExternally) : undefined,
-    autoRedirect: node.type === "bridge" ? Boolean(node.autoRedirect) : undefined,
     appRoute: node.type === "bridge" ? Boolean(node.appRoute) : undefined,
     parents: node.type === "bridge" ? node.parents : undefined,
   });
@@ -790,7 +789,6 @@ export function BlueprintCanvas() {
             externalKind: n.type === "external" ? n.kind : undefined,
             reactive: n.type === "bridge" ? isReactiveBridge(n) : undefined,
             external: n.type === "bridge" && Boolean(n.hostedExternally),
-            autoRedirect: n.type === "bridge" && Boolean(n.autoRedirect),
             appRoute: n.type === "bridge" && Boolean(n.appRoute),
             parents:
               n.type === "bridge" && n.parents?.length ? n.parents : undefined,

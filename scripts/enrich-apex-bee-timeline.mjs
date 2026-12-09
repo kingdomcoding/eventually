@@ -195,7 +195,7 @@ const SCREENS = [
     actor: "Authenticated Learner",
     slice: "slice-paystack-checkout",
     notes:
-      "In-app landing page after Paystack auto-redirect URLs. Stands alone — does not issue a command.",
+      "In-app landing page after Paystack return routes. Stands alone — does not issue a command.",
   },
   {
     id: "scr-pay-return",
@@ -987,13 +987,13 @@ for (const [evtId, meta] of Object.entries(COMMAND_FOR_EVENT)) {
     ...(meta.cmdId === "cmd-record-customer-redirect-success"
       ? {
           notes:
-            "Issued from the Success Auto-Redirect URL after Paystack checkout. Produces Customer Redirected From Checkout Page To Success URL.",
+            "Issued from the Paystack Success Return Route after Paystack checkout. Produces Customer Redirected From Checkout Page To Success URL.",
         }
       : {}),
     ...(meta.cmdId === "cmd-record-customer-redirect-failure"
       ? {
           notes:
-            "Issued from the Failure Auto-Redirect URL after Paystack checkout. Produces Customer Redirected From Checkout Page To Cancel URL.",
+            "Issued from the Paystack Failure Return Route after Paystack checkout. Produces Customer Redirected From Checkout Page To Cancel URL.",
         }
       : {}),
   });
@@ -1147,11 +1147,11 @@ const personBridges = [
     type: "bridge",
     faces: "person",
     id: "bridge-auto-redirect-success",
-    name: "Success Auto-Redirect URL",
+    name: "Paystack Success Return Route",
     streamId: "lane-authenticated-learner",
     contextId: "slice-paystack-checkout",
     actor: "Authenticated Learner",
-    autoRedirect: true,
+    appRoute: true,
     notes:
       "Paystack success return URL. Issues Record Customer Redirect From Checkout Page To Success URL, then redirects to the Transaction Status Page.",
   },
@@ -1159,11 +1159,11 @@ const personBridges = [
     type: "bridge",
     faces: "person",
     id: "bridge-auto-redirect-failure",
-    name: "Failure Auto-Redirect URL",
+    name: "Paystack Failure Return Route",
     streamId: "lane-authenticated-learner",
     contextId: "slice-paystack-checkout",
     actor: "Authenticated Learner",
-    autoRedirect: true,
+    appRoute: true,
     notes:
       "Paystack failure/cancel return URL. Issues Record Customer Redirect From Checkout Page To Cancel URL, then redirects to the Transaction Status Page.",
   },

@@ -84,7 +84,7 @@ export function expandOutcomes(doc: BlueprintDocument): { doc: BlueprintDocument
         const template = eventById.get(node.produces[0] ?? "") ?? [...eventById.values()][0];
         if (template) {
           const errorId = `${node.id}${ERROR_MARK}${k}`;
-          clones.push({ ...template, id: errorId, name: outcome.returns, fields: [], notes: undefined, streamTag: undefined } as EventNode);
+          clones.push({ ...template, id: errorId, name: outcome.returns.replace(/\b\p{L}/gu, (c) => c.toUpperCase()), fields: [], notes: undefined, streamTag: undefined } as EventNode);
           extraEdges.push({ id: `outcome-copy-${node.id}-${errorId}`, from: node.id, to: errorId, rel: "produces" });
           ids.push(errorId);
         }

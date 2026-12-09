@@ -135,8 +135,6 @@ export const BridgeNodeSchema = NodeBase.extend({
   apiClientResponse: z.array(ApiClientResponseCaseSchema).optional(),
   /** Hosted outside the product (e.g. Paystack checkout page). Kind label: External Web Page. */
   hostedExternally: z.boolean().optional(),
-  /** Paystack (or similar) auto-redirect URL. Kind label: Auto-Redirect URL. */
-  autoRedirect: z.boolean().optional(),
   /** An internal route of the app (e.g. GET /auth/google) that a page element calls. Kind label: App Route. */
   appRoute: z.boolean().optional(),
   /**

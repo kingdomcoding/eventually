@@ -56,7 +56,7 @@ choose, aim and change. The open questions are (a) what is the unit you select,
   (which also observes `Registered Emails`, fed by `User Registered`, and
   `Cohort Window Prices`) → `Record Single Charge Initiation` → `Single Charge Initiated`;
   then `redirectsTo` edges through the external `Paystack Checkout Page` and the two
-  auto-redirect URLs back to `Transaction Status Page`. Story order is carried by
+  return routes back to `Transaction Status Page`. Story order is carried by
   `produces`, `updates`, `observes`, `issues` and `redirectsTo`, crossing three
   streams (`stream-user`, `stream-licensing`, `stream-paystack-transaction`). No
   `ordersBefore` edge crosses a stream. **So a cross-stream story is a *path through

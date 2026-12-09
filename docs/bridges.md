@@ -16,7 +16,7 @@ A bridge does up to three things:
 
 | faces | Far side | Examples in ApexBee |
 | --- | --- | --- |
-| `person` | A human using a page, form or app | Window Opening Form, License Checkout Modal, Success Auto-Redirect URL |
+| `person` | A human using a page, form or app | Window Opening Form, License Checkout Modal, Paystack Success Return Route |
 | `external` | Another system's API, page or webhook | Paystack Payment Initiator, Paystack webhook, Monnify webhook |
 | `internal` | Another part of this system, reacting to events through a view | Device cap, Billing reconcile, Billing poll, Ops migration |
 
@@ -38,7 +38,6 @@ waiting bridges show a `Context: <who>` line in the header. Every bridge shows `
 | `externalName` | outside system called, shown as a `Context:` line |
 | `hostedExternally` | the page lives outside the product (kind label External Web Page) |
 | `appRoute` | one of the app's own routes that a page element calls (kind label App Route); linked from the element by a `calls` edge |
-| `autoRedirect` | return URL such as Paystack success or failure (kind label Auto-Redirect URL) |
 | `parents` | page names this control sits on |
 | `fields` | everything the bridge has, each with a `source` (below). Which ones cross is on its links |
 
@@ -82,7 +81,7 @@ presented / collected / metadata categories onto the links. Run it after the enr
 
 ## Kind labels on cards
 
-Derived, not stored: External Web Page, Auto-Redirect URL, Web Page, Component In Web Page, Element On Mobile
+Derived, not stored: External Web Page, Web Page, Component In Web Page, Element On Mobile
 App (waiting bridges); Automation (reactive bridges); User, External API, External Webhook and External System (externals). The timeline row that held
 the old Triggers is now **Bridges**.
 
