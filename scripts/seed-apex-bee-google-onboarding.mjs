@@ -1,7 +1,7 @@
-// A rough sketch of Google onboarding as events (the target design, not today's single-request code).
+// A rough sketch of Google authentication as events (the target design, not today's single-request code).
 // Visitor signs in with Google -> the response is recorded (code accepted, or attempt failed) -> an automation checks
 // the profile with Google's API (verified, or check failed) -> an account resolver registers a new user or signs a
-// returning one in -> chained automations start the trial and register the device. Each decision is one command with
+// returning one in. Starting a trial or registering a device is not part of this story. Each decision is one command with
 // outcomes. Idempotent. Run after the other seed scripts.
 import { readFileSync, writeFileSync } from "node:fs";
 
@@ -18,8 +18,6 @@ const ids = {
   ret: "bridge-google-sign-in-return",
   fetcher: "bridge-google-profile-fetcher",
   resolver: "bridge-google-account-resolver",
-  trial: "bridge-trial-starter",
-  registrar: "bridge-device-registrar",
   cmdStarted: "cmd-record-google-sign-in-started",
   evtStarted: "evt-google-sign-in-started",
   cmdResponse: "cmd-record-google-sign-in-response",
@@ -40,13 +38,13 @@ if (!doc.streams.some((x) => x.id === CONTEXT_STREAM)) {
 }
 
 // Start clean so re-running changes nothing.
-const mine = (id) => id.includes("google") || id === ids.resolver || id === ids.trial;
+const mine = (id) => id.includes("google") || id === ids.resolver || id === "bridge-trial-starter" || id === "bridge-device-registrar";
 const old = new Set(
   doc.nodes.filter((n) => n.contextId === SLICE).map((n) => n.id),
 );
 doc.nodes = doc.nodes.filter((n) => !old.has(n.id));
 doc.edges = doc.edges.filter((e) => !old.has(e.from) && !old.has(e.to) && !e.id.startsWith("gob-"));
-doc.stories = doc.stories.filter((s) => s.id !== "story-google-onboarding");
+doc.stories = doc.stories.filter((s) => s.id !== "story-google-onboarding" && s.id !== "story-google-auth");
 void mine;
 
 const base = { contextId: SLICE, status: "new" };
@@ -197,11 +195,6 @@ doc.nodes.push(
       { ...f("email", "string", "From Verified Google Profiles."), source: "dataTable" },
       { ...f("display_name", "string", "From Verified Google Profiles."), source: "dataTable" },
     ] },
-  { ...base, type: "bridge", faces: "internal", id: ids.trial, name: "Trial Starter", streamId: "lane-visitor",
-    observes: ["data-table-registered-emails"], notes: "Watches Registered Emails and starts the trial for each newly registered user." },
-  { ...base, type: "bridge", faces: "internal", id: ids.registrar, name: "Device Registrar", streamId: "lane-visitor",
-    observes: ["data-table-registered-emails"],
-    notes: "Watches Registered Emails and registers the device for each newly registered user. Open question: the device details must be carried over from the sign-in, since Registered Emails does not hold them." },
 );
 
 // --- Outside entities (internal bridges face none)
@@ -241,25 +234,19 @@ edge("observes", "data-table-registered-emails", ids.resolver);
 edge("issues", ids.resolver, ids.cmdResolve);
 edge("produces", ids.cmdResolve, "evt-user-registered");
 edge("produces", ids.cmdResolve, ids.evtSignedIn);
-edge("observes", "data-table-registered-emails", ids.trial);
-edge("issues", ids.trial, "cmd-start-trial");
-edge("observes", "data-table-registered-emails", ids.registrar);
-edge("issues", ids.registrar, "cmd-register-device");
 
 // --- Story
 doc.stories.push({
-  id: "story-google-onboarding",
-  name: "Google onboarding",
+  id: "story-google-auth",
+  name: "Google Auth",
   description:
-    "DRAFT sketch: a visitor clicks Sign In With Google, approves on Google's page, and Google sends them back with a one-time code; the response is recorded (code accepted, or attempt failed), an automation checks the profile with Google's API (verified, or check failed), and an account resolver registers a new user or signs a returning one in; chained automations then start the trial and register the device. Target design for implementing registration; today's code does all of this in one request.",
+    "DRAFT sketch: a visitor clicks Sign In With Google, approves on Google's page, and Google sends them back with a one-time code; the response is recorded (code accepted, or attempt failed), an automation checks the profile with Google's API (verified, or check failed), and an account resolver registers a new user or signs a returning one in; nothing after sign-in (trial, entitlement, device) belongs here. Target design for implementing Google authentication; today's code does all of this in one request.",
   steps: [
     { event: ids.evtStarted },
     { event: ids.evtCode },
     { event: ids.evtVerified },
     { event: "evt-user-registered" },
     { event: ids.evtSignedIn },
-    { event: "evt-trial-started" },
-    { event: "evt-device-registered" },
     { event: ids.evtCheckFailed },
     { event: ids.evtFailed },
   ],
@@ -274,4 +261,4 @@ const tags = new Map([
 for (const n of doc.nodes) if (tags.has(n.id)) n.streamTag = tags.get(n.id);
 
 writeFileSync(path, `${JSON.stringify(doc, null, 2)}\n`);
-console.log("Google onboarding sketched");
+console.log("Google Auth sketched");

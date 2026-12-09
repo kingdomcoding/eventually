@@ -155,7 +155,7 @@ test("apex timeline places external Paystack checkout with the payment page colu
   assert.ok(successAutoRedirectPos.x < failureAutoRedirectPos.x);
   assert.ok(
     failureAutoRedirectPos.x < statusPage.x,
-    "Transaction Status Page should sit after Failure Auto-Redirect URL",
+    "Transaction Status Page should sit after Paystack Failure Return Route",
   );
   assert.equal(statusPage.y, failureAutoRedirectPos.y);
   const external = apex.nodes.find((n) => n.id === "bridge-paystack-checkout");
@@ -178,17 +178,17 @@ test("apex timeline places external Paystack checkout with the payment page colu
   assert.equal(apex.nodes.find((n) => n.id === "cmd-record-customer-redirect"), undefined);
   const successAutoRedirect = apex.nodes.find((n) => n.id === "bridge-auto-redirect-success");
   const failureAutoRedirect = apex.nodes.find((n) => n.id === "bridge-auto-redirect-failure");
-  assert.ok(successAutoRedirect?.type === "bridge" && successAutoRedirect.autoRedirect === true);
-  assert.ok(failureAutoRedirect?.type === "bridge" && failureAutoRedirect.autoRedirect === true);
-  assert.equal(successAutoRedirect.name, "Success Auto-Redirect URL");
-  assert.equal(failureAutoRedirect.name, "Failure Auto-Redirect URL");
+  assert.ok(successAutoRedirect?.type === "bridge" && successAutoRedirect.appRoute === true);
+  assert.ok(failureAutoRedirect?.type === "bridge" && failureAutoRedirect.appRoute === true);
+  assert.equal(successAutoRedirect.name, "Paystack Success Return Route");
+  assert.equal(failureAutoRedirect.name, "Paystack Failure Return Route");
   assert.equal(
     formatUiCategoryLabel({
       kind: "bridge",
       name: successAutoRedirect.name,
-      autoRedirect: true,
+      appRoute: true,
     }),
-    "Auto-Redirect URL",
+    "App Route",
   );
   const successRedirectCmd = apex.nodes.find((n) => n.id === "cmd-record-customer-redirect-success");
   const failureRedirectCmd = apex.nodes.find((n) => n.id === "cmd-record-customer-redirect-failure");
@@ -577,7 +577,7 @@ test("apex timeline places external Paystack checkout with the payment page colu
   );
   assert.equal(
     formatDataTableLaneLabel(apex, registeredEmails.id),
-    "For: Paystack Payment Initiator, Google Account Resolver, Trial Starter, Device Registrar",
+    "For: Paystack Payment Initiator, Google Account Resolver",
   );
   assert.ok(
     apex.edges.some(
@@ -634,7 +634,7 @@ test("apex timeline places external Paystack checkout with the payment page colu
   assert.deepEqual(
     apex.nodes.filter((n) => n.type === "command" && n.produces.includes("evt-user-registered")).map((n) => n.name),
     ["Resolve Google Account"],
-    "User Registered is produced by Resolve Google Account (Google onboarding sketch)",
+    "User Registered is produced by Resolve Google Account (Google Auth sketch)",
   );
   assert.deepEqual(
     apex.edges.filter((e) => e.from === "evt-user-registered" || e.to === "evt-user-registered").map((e) => e.rel).sort(),
@@ -809,8 +809,8 @@ test("apex timeline places external Paystack checkout with the payment page colu
       e.from === "bridge-paystack-checkout" &&
       e.to === "bridge-auto-redirect-failure",
   );
-  assert.ok(checkoutToSuccess, "Paystack Checkout Page should redirect to Success Auto-Redirect URL");
-  assert.ok(checkoutToFailure, "Paystack Checkout Page should redirect to Failure Auto-Redirect URL");
+  assert.ok(checkoutToSuccess, "Paystack Checkout Page should redirect to Paystack Success Return Route");
+  assert.ok(checkoutToFailure, "Paystack Checkout Page should redirect to Paystack Failure Return Route");
   const successToStatus = apex.edges.find(
     (e) =>
       e.rel === "redirectsTo" &&
@@ -823,8 +823,8 @@ test("apex timeline places external Paystack checkout with the payment page colu
       e.from === "bridge-auto-redirect-failure" &&
       e.to === "scr-transaction-status",
   );
-  assert.ok(successToStatus, "Success Auto-Redirect URL should redirect to Transaction Status Page");
-  assert.ok(failureToStatus, "Failure Auto-Redirect URL should redirect to Transaction Status Page");
+  assert.ok(successToStatus, "Paystack Success Return Route should redirect to Transaction Status Page");
+  assert.ok(failureToStatus, "Paystack Failure Return Route should redirect to Transaction Status Page");
   assert.equal(
     apex.edges.filter(
       (e) =>
@@ -1159,10 +1159,10 @@ test("formatUiCategoryLabel maps UI stickies to singular bridge-lane categories"
   assert.equal(
     formatUiCategoryLabel({
       kind: "bridge",
-      name: "Success Auto-Redirect URL",
-      autoRedirect: true,
+      name: "Paystack Success Return Route",
+      appRoute: true,
     }),
-    "Auto-Redirect URL",
+    "App Route",
   );
   assert.equal(
     formatUiCategoryLabel({ kind: "screen", name: "Transaction Status Page" }),
@@ -1199,18 +1199,18 @@ test("resolveUiKindIconKey maps each UI bridge/screen category to a distinct ico
   assert.equal(
     resolveUiKindIconKey({
       kind: "bridge",
-      name: "Success Auto-Redirect URL",
-      autoRedirect: true,
+      name: "Paystack Success Return Route",
+      appRoute: true,
     }),
-    "autoRedirect",
+    "appRoute",
   );
   assert.equal(
     resolveUiKindIconKey({
       kind: "bridge",
-      name: "Failure Auto-Redirect URL",
-      autoRedirect: true,
+      name: "Paystack Failure Return Route",
+      appRoute: true,
     }),
-    "autoRedirect",
+    "appRoute",
   );
   assert.equal(
     resolveUiKindIconKey({
@@ -1244,7 +1244,6 @@ test("resolveUiKindIconKey maps each UI bridge/screen category to a distinct ico
   assert.equal(UI_KIND_LUCIDE_ICONS.dataTable, "Table");
   assert.equal(UI_KIND_LUCIDE_ICONS.reactiveBridge, "Cog");
   assert.equal(UI_KIND_LUCIDE_ICONS.externalWebPage, "Globe");
-  assert.equal(UI_KIND_LUCIDE_ICONS.autoRedirect, "SquareArrowOutUpRight");
   assert.equal(UI_KIND_LUCIDE_ICONS.componentInWebPage, "MousePointer2");
   assert.equal(UI_KIND_LUCIDE_ICONS.elementOnMobile, "Smartphone + Circle");
   assert.equal(UI_KIND_LUCIDE_ICONS.webPage, "AppWindow");

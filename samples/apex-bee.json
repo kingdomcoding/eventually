@@ -1390,7 +1390,7 @@
         "evt-customer-redirected-to-success"
       ],
       "rejections": [],
-      "notes": "Issued from the Success Auto-Redirect URL after Paystack checkout. Produces Customer Redirected From Checkout Page To Success URL.",
+      "notes": "Issued from the Paystack Success Return Route after Paystack checkout. Produces Customer Redirected From Checkout Page To Success URL.",
       "status": "new"
     },
     {
@@ -1404,7 +1404,7 @@
         "evt-customer-redirected-to-cancel"
       ],
       "rejections": [],
-      "notes": "Issued from the Failure Auto-Redirect URL after Paystack checkout. Produces Customer Redirected From Checkout Page To Cancel URL.",
+      "notes": "Issued from the Paystack Failure Return Route after Paystack checkout. Produces Customer Redirected From Checkout Page To Cancel URL.",
       "status": "new"
     },
     {
@@ -2462,26 +2462,26 @@
     {
       "type": "bridge",
       "id": "bridge-auto-redirect-success",
-      "name": "Success Auto-Redirect URL",
+      "name": "Paystack Success Return Route",
       "streamId": "lane-authenticated-learner",
       "contextId": "slice-paystack-checkout",
       "actor": "Authenticated Learner",
-      "autoRedirect": true,
       "notes": "Paystack success return URL. Issues Record Customer Redirect From Checkout Page To Success URL, then redirects to the Transaction Status Page.",
       "status": "new",
-      "faces": "person"
+      "faces": "person",
+      "appRoute": true
     },
     {
       "type": "bridge",
       "id": "bridge-auto-redirect-failure",
-      "name": "Failure Auto-Redirect URL",
+      "name": "Paystack Failure Return Route",
       "streamId": "lane-authenticated-learner",
       "contextId": "slice-paystack-checkout",
       "actor": "Authenticated Learner",
-      "autoRedirect": true,
       "notes": "Paystack failure/cancel return URL. Issues Record Customer Redirect From Checkout Page To Cancel URL, then redirects to the Transaction Status Page.",
       "status": "new",
-      "faces": "person"
+      "faces": "person",
+      "appRoute": true
     },
     {
       "type": "bridge",
@@ -3505,32 +3505,6 @@
           "source": "dataTable"
         }
       ]
-    },
-    {
-      "contextId": "slice-google-onboarding",
-      "status": "new",
-      "type": "bridge",
-      "faces": "internal",
-      "id": "bridge-trial-starter",
-      "name": "Trial Starter",
-      "streamId": "lane-visitor",
-      "observes": [
-        "data-table-registered-emails"
-      ],
-      "notes": "Watches Registered Emails and starts the trial for each newly registered user."
-    },
-    {
-      "contextId": "slice-google-onboarding",
-      "status": "new",
-      "type": "bridge",
-      "faces": "internal",
-      "id": "bridge-device-registrar",
-      "name": "Device Registrar",
-      "streamId": "lane-visitor",
-      "observes": [
-        "data-table-registered-emails"
-      ],
-      "notes": "Watches Registered Emails and registers the device for each newly registered user. Open question: the device details must be carried over from the sign-in, since Registered Emails does not hold them."
     },
     {
       "contextId": "slice-google-onboarding",
@@ -5698,30 +5672,6 @@
       "rel": "produces"
     },
     {
-      "id": "gob-observes-data-table-registered-emails-bridge-trial-starter",
-      "from": "data-table-registered-emails",
-      "to": "bridge-trial-starter",
-      "rel": "observes"
-    },
-    {
-      "id": "gob-issues-bridge-trial-starter-cmd-start-trial",
-      "from": "bridge-trial-starter",
-      "to": "cmd-start-trial",
-      "rel": "issues"
-    },
-    {
-      "id": "gob-observes-data-table-registered-emails-bridge-device-registrar",
-      "from": "data-table-registered-emails",
-      "to": "bridge-device-registrar",
-      "rel": "observes"
-    },
-    {
-      "id": "gob-issues-bridge-device-registrar-cmd-register-device",
-      "from": "bridge-device-registrar",
-      "to": "cmd-register-device",
-      "rel": "issues"
-    },
-    {
       "id": "oex-exchangesWith-bridge-oex-google-profile-checker-ext-oex-google-profile-checker",
       "from": "bridge-oex-google-profile-checker",
       "to": "ext-oex-google-profile-checker",
@@ -5960,9 +5910,9 @@
       ]
     },
     {
-      "id": "story-google-onboarding",
-      "name": "Google onboarding",
-      "description": "DRAFT sketch: a visitor clicks Sign In With Google, approves on Google's page, and Google sends them back with a one-time code; the response is recorded (code accepted, or attempt failed), an automation checks the profile with Google's API (verified, or check failed), and an account resolver registers a new user or signs a returning one in; chained automations then start the trial and register the device. Target design for implementing registration; today's code does all of this in one request.",
+      "id": "story-google-auth",
+      "name": "Google Auth",
+      "description": "DRAFT sketch: a visitor clicks Sign In With Google, approves on Google's page, and Google sends them back with a one-time code; the response is recorded (code accepted, or attempt failed), an automation checks the profile with Google's API (verified, or check failed), and an account resolver registers a new user or signs a returning one in; nothing after sign-in (trial, entitlement, device) belongs here. Target design for implementing Google authentication; today's code does all of this in one request.",
       "steps": [
         {
           "event": "evt-google-sign-in-started"
@@ -5978,12 +5928,6 @@
         },
         {
           "event": "evt-google-user-signed-in"
-        },
-        {
-          "event": "evt-trial-started"
-        },
-        {
-          "event": "evt-device-registered"
         },
         {
           "event": "evt-google-profile-check-failed"

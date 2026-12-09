@@ -36,7 +36,7 @@ test("a called story is expanded in place, in order", () => {
 
 test("one event can belong to several stories", () => {
   const names = storiesContainingEvent(sample, "evt-user-registered").map((s) => s.id);
-  assert.deepEqual(names, ["story-license-purchase", "story-google-onboarding"]);
+  assert.deepEqual(names, ["story-license-purchase", "story-google-auth"]);
 });
 
 test("a sub-story knows who calls it and can be viewed alone", () => {

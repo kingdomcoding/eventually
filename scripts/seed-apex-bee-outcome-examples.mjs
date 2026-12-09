@@ -1,7 +1,7 @@
 // A reference story that shows every way a command can lead to events, using Google sign-in as the subject:
 //   one event | one outcome with several events (and) | several outcomes (or) | outcomes that share an event
 //   | outcomes with several events each | an API call made by an automation | a chain of automations.
-// Examples only: it sits beside the Google onboarding story and never touches it. Idempotent. Run after the other seed scripts.
+// Examples only: it sits beside the Google Auth story and never touches it. Idempotent. Run after the other seed scripts.
 import { readFileSync, writeFileSync } from "node:fs";
 
 const path = new URL("../samples/apex-bee.json", import.meta.url);
