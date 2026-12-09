@@ -85,6 +85,21 @@ export const CommandNodeSchema = NodeBase.extend({
   fields: z.array(EventFieldSchema).optional(),
   /** Shapes the internal API client returns (success and error cases). */
   apiClientResponse: z.array(ApiClientResponseCaseSchema).optional(),
+  /**
+   * What can happen when this command runs: one entry per outcome, side by side (exactly one happens: "or").
+   * Inside an outcome, every listed event is recorded ("and"). An event may appear in several outcomes.
+   */
+  outcomes: z
+    .array(
+      z.object({
+        label: z.string().min(1),
+        /** Events recorded in this outcome. Empty for an error outcome. */
+        produces: z.array(z.string().min(1)),
+        /** Error outcome: nothing is recorded; this is what the user is told (the error returned to them). */
+        returns: z.string().min(1).optional(),
+      }),
+    )
+    .optional(),
   /** Shown under the name as "stream: …". */
   streamTag: z.string().min(1).optional(),
 });

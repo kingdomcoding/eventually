@@ -1,4 +1,5 @@
 import { memo, useLayoutEffect, useRef, useState, type SyntheticEvent } from "react";
+import { SHARED_OUTCOME_COLOR, type OutcomeRow } from "./outcomes";
 import { createPortal } from "react-dom";
 import { Handle, Position, type NodeProps } from "@xyflow/react";
 import {
@@ -15,6 +16,7 @@ import {
   MousePointer2,
   Smartphone,
   Route,
+  OctagonAlert,
   SquareArrowOutUpRight,
   UserRound,
 } from "lucide-react";
@@ -136,6 +138,8 @@ export type StickyApiCase = {
 
 export type StickyData = {
   kind: string;
+  /** An outcome that returns an error and records no event. */
+  errorOutcome?: boolean;
   name: string;
   subtitle?: string;
   /**
@@ -156,6 +160,8 @@ export type StickyData = {
   /** External systems: exact nested shape sent to the system, and each exact response it can return. */
   sentShape?: StickyShapeField[];
   receivedShapes?: { label: string; fields: StickyShapeField[] }[];
+  /** Commands: what can happen, one row per outcome. */
+  outcomes?: OutcomeRow[];
   /** Bridge: outside system called, shown as External: under the section line. */
   externalName?: string;
   /** Report sticky box size so lane packing can clear expansions. */
@@ -276,6 +282,7 @@ export type UiKindIconKey =
   | "externalWebPage"
   | "autoRedirect"
   | "appRoute"
+  | "errorOutcome"
   | "componentInWebPage"
   | "elementOnMobile"
   | "webPage"
@@ -331,6 +338,7 @@ export const UI_KIND_LUCIDE_ICONS: Record<UiKindIconKey, string> = {
   /** Outbound corner arrow — shared by success and failure auto-redirect URLs. */
   autoRedirect: "SquareArrowOutUpRight",
   appRoute: "Route",
+  errorOutcome: "OctagonAlert",
   componentInWebPage: "MousePointer2",
   elementOnMobile: "Smartphone + Circle",
   webPage: "AppWindow",
@@ -372,6 +380,8 @@ function KindIcon({ iconKey }: { iconKey: UiKindIconKey }) {
       return <Globe {...props} />;
     case "appRoute":
       return <Route {...props} />;
+    case "errorOutcome":
+      return <OctagonAlert {...props} />;
     case "autoRedirect":
       return <SquareArrowOutUpRight {...props} />;
     case "componentInWebPage":
@@ -600,6 +610,7 @@ function StickySections({
   apiClientResponse,
   sentShape,
   receivedShapes,
+  outcomes,
 }: {
   kind?: string;
   /** Externals only: who the card is, so its groups can read from the external's side. */
@@ -610,6 +621,7 @@ function StickySections({
   apiClientResponse?: StickyApiCase[];
   sentShape?: StickyShapeField[];
   receivedShapes?: { label: string; fields: StickyShapeField[] }[];
+  outcomes?: OutcomeRow[];
 }) {
   const reactiveBridge = kind === "bridge" && Boolean(reactive);
   const personBridge = kind === "bridge" && !reactive;
@@ -626,11 +638,12 @@ function StickySections({
       : [];
   const hasApi = Boolean(apiClientResponse && apiClientResponse.length > 0);
   const hasShapes = Boolean(sentShape?.length || receivedShapes?.length);
-  if (!fieldGroups.length && !hasApi && !hasShapes) {
+  if (!fieldGroups.length && !hasApi && !hasShapes && !outcomes?.length) {
     return null;
   }
   return (
     <div className="sticky-sections">
+      {outcomes?.length ? <StickyOutcomes rows={outcomes} /> : null}
       {sentShape?.length ? (
         <StickyShapeGroup label={formatExternalGroupLabel("presented", party?.kind ?? "system")} shape={sentShape} />
       ) : null}
@@ -650,6 +663,32 @@ function StickySections({
                 : BRIDGE_FIELD_GROUP_LABEL.collected
           }
         /> : null}
+    </div>
+  );
+}
+
+/** Command outcomes: one row per outcome (or between rows); events inside a row happen together (and). */
+function StickyOutcomes({ rows }: { rows: OutcomeRow[] }) {
+  return (
+    <div className="sticky-outcomes">
+      <div className="sticky-outcomes__title">Outcomes</div>
+      {rows.map((row) => (
+        <div key={row.label} className="sticky-outcomes__row">
+          <div className="sticky-outcomes__strip" aria-hidden>
+            {row.events.map((ev, i) => (
+              <span
+                key={`${ev.name}-${i}`}
+                className="sticky-outcomes__square"
+                style={{ background: SHARED_OUTCOME_COLOR }}
+              />
+            ))}
+          </div>
+          <div className="sticky-outcomes__text">
+            <span className="sticky-outcomes__label">{row.label}</span>
+            <span className="sticky-outcomes__events">{row.events.map((ev) => ev.name).join(" + ")}</span>
+          </div>
+        </div>
+      ))}
     </div>
   );
 }
@@ -704,7 +743,7 @@ function StickyNodeComponent({ id, data }: NodeProps) {
     .filter(Boolean)
     .join(" ");
 
-  const classNames = ["sticky", d.kind];
+  const classNames = ["sticky", d.kind, d.errorOutcome ? "sticky--error" : ""];
   if (d.kind === "bridge" && d.reactive) classNames.push("bridge--reactive");
   if (d.selected && tier !== "hidden") classNames.push("sticky--selected");
   if (tier === "hidden") classNames.push("sticky--hidden");
@@ -717,9 +756,10 @@ function StickyNodeComponent({ id, data }: NodeProps) {
   const hasSections = Boolean(
     (d.fields && d.fields.length > 0) ||
       (d.apiClientResponse && d.apiClientResponse.length > 0) ||
-      Boolean(d.sentShape?.length || d.receivedShapes?.length),
+      Boolean(d.sentShape?.length || d.receivedShapes?.length) ||
+      Boolean(d.outcomes?.length),
   );
-  const kindIconKey = resolveUiKindIconKey(d);
+  const kindIconKey = d.errorOutcome ? "errorOutcome" : resolveUiKindIconKey(d);
   // Commands/events: Context: in header (quiet meta). Reactive bridges: Who in header
   // under the kind tag. Data tables: For: under the name. No Who line.
   // Person bridges: Location in the header; Who under the section line. Screens: Who below the name.
@@ -772,7 +812,7 @@ function StickyNodeComponent({ id, data }: NodeProps) {
         <div className="sticky-header">
           <div className="kind">
             {kindIconKey ? <KindIcon iconKey={kindIconKey} /> : null}
-            {formatStickyKindLabel(d)}
+            {d.errorOutcome ? "Error" : formatStickyKindLabel(d)}
             {d.pill ? (
               <span
                 className={`sticky-pill${d.pill === "Dev" ? " sticky-pill--dev" : ""}`}
@@ -823,6 +863,7 @@ function StickyNodeComponent({ id, data }: NodeProps) {
           apiClientResponse={d.apiClientResponse}
           sentShape={d.sentShape}
           receivedShapes={d.receivedShapes}
+          outcomes={d.outcomes}
         />
       </div>
       {showRing && ringSize.w > 0 && ringSize.h > 0 && ringW > 0 && ringH > 0 ? (

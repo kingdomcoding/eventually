@@ -1,4 +1,5 @@
 import { isReactiveBridge } from "../src/bridges.js";
+import { alignOutcomeCommands, expandOutcomes, isErrorOutcomeCard } from "./outcomes";
 import { bridgeFieldsBySource, externalExchangeFields } from "./bridgeFields";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import {
@@ -6,6 +7,7 @@ import {
   Controls,
   MiniMap,
   PanOnScrollMode,
+  MarkerType,
   Position,
   ReactFlow,
   type Node,
@@ -15,13 +17,15 @@ import {
 import sample from "../samples/apex-bee.json";
 import { BlueprintDocumentSchema, type Story } from "@schema/document.js";
 import { indexForCanvas } from "@schema/canvas-index.js";
-import { buildEdges } from "./edges";
+import { buildEdges, SOURCE_STROKE, STROKE_DASH, VERTICAL_ENTRY_EDGE_TYPE } from "./edges";
+import { OutcomeBoxNode } from "./OutcomeBoxNode";
 import { computeLayout, type DiagramMode } from "./layout";
 import { NODE_H, NODE_W } from "./layoutMetrics";
 import { packLayout, type NodeSize } from "./packLayout";
 import { LAYOUT_MORPH_MS, useLayoutMorph } from "./useLayoutMorph";
 import { StickyNode, formatStickyKindLabel, type StickyData } from "./StickyNode";
-import { VerticalEntryEdge } from "./VerticalEntryEdge";
+import { BusFeedEdge, VerticalEntryEdge } from "./VerticalEntryEdge";
+import { EventPillNode } from "./EventPillNode";
 import { computeGutterEmphasis } from "./gutterEmphasis";
 import { StreamGutter } from "./StreamGutter";
 import { usePinchZoom } from "./usePinchZoom";
@@ -89,10 +93,24 @@ function prefersReducedMotion(): boolean {
 
 const nodeTypes = {
   sticky: StickyNode,
+  outcomeBox: OutcomeBoxNode,
+  eventPill: EventPillNode,
 };
+
+let pillMeasurer: CanvasRenderingContext2D | null | undefined;
+/** Real text width of a pill label (0.78rem, semibold), plus its side padding. */
+function pillWidth(label: string): number {
+  if (pillMeasurer === undefined) pillMeasurer = document.createElement("canvas").getContext("2d");
+  if (!pillMeasurer) return Math.round(label.length * 7.4 + 32);
+  const family = getComputedStyle(document.body).fontFamily || "sans-serif";
+  const rem = parseFloat(getComputedStyle(document.documentElement).fontSize) || 16;
+  pillMeasurer.font = `600 ${0.78 * rem}px ${family}`;
+  return Math.ceil(pillMeasurer.measureText(label).width + 0.7 * rem * 2 + 2);
+}
 
 const edgeTypes = {
   verticalEntry: VerticalEntryEdge,
+  busFeed: BusFeedEdge,
 };
 
 function tierStrokeOpacity(
@@ -210,11 +228,19 @@ export function BlueprintCanvas() {
   // A saved story id can outlive the story (renamed or removed); fall back to the whole model.
   const activeStoryId = storyById(fullDoc, session.board.activeStoryId ?? "") ? session.board.activeStoryId : null;
   /** Streams and Design always show the whole model; Timeline shows the active story (or everything). */
-  const doc = useMemo(
+  const scopedDoc = useMemo(
     () => (diagramMode === "timeline" ? withoutDatalessExternals(scopeDocumentToStory(fullDoc, activeStoryId)) : fullDoc),
     [fullDoc, diagramMode, activeStoryId],
   );
-  const layout = useMemo(() => computeLayout(doc, diagramMode), [doc, diagramMode]);
+  /** Timeline: each command's outcomes become boxes of events (shared events shown again in each box). */
+  const { doc, boxes: outcomeBoxes } = useMemo(
+    () => (diagramMode === "timeline" ? expandOutcomes(scopedDoc) : { doc: scopedDoc, boxes: [] }),
+    [scopedDoc, diagramMode],
+  );
+  const layout = useMemo(() => {
+    const base = computeLayout(doc, diagramMode);
+    return outcomeBoxes.length ? { ...base, positions: alignOutcomeCommands(doc, base.positions, outcomeBoxes) } : base;
+  }, [doc, diagramMode, outcomeBoxes]);
   const { positions: morphPositions, isMorphing } = useLayoutMorph(layout.positions);
   const [nodeSizes, setNodeSizes] = useState<Map<string, NodeSize>>(() => new Map());
   const onMeasuredSize = useCallback((nodeId: string, size: NodeSize) => {
@@ -243,7 +269,64 @@ export function BlueprintCanvas() {
     return packLayout({ positions: morphPositions, streamRows: layout.streamRows }, nodeSizes);
   }, [isMorphing, morphPositions, layout.streamRows, nodeSizes]);
   const displayPositions = packed.positions;
-  const displayStreamRows = packed.streamRows;
+  const packedStreamRows = packed.streamRows;
+  /** A shared event shown in several boxes: one pill on a level bus under the copies, one line rising beside the group to the table. */
+  const sharedFeeds = useMemo(() => {
+    const groups = new Map<string, { tableId: string; baseId: string; edges: typeof doc.edges }>();
+    for (const e of doc.edges) {
+      if (e.rel !== "updates" || !e.from.includes("~")) continue;
+      const baseId = e.from.split("~")[0]!;
+      const key = `${e.to}|${baseId}`;
+      if (!groups.has(key)) groups.set(key, { tableId: e.to, baseId, edges: [] });
+    }
+    for (const e of doc.edges) {
+      if (e.rel !== "updates") continue;
+      const g = groups.get(`${e.to}|${e.from.split("~")[0]}`);
+      if (g) g.edges.push(e);
+    }
+    const out: Array<{
+      key: string;
+      pillId: string;
+      label: string;
+      width: number;
+      x: number;
+      y: number;
+      tableId: string;
+      edges: typeof doc.edges;
+    }> = [];
+    for (const [key, g] of groups) {
+      const table = displayPositions.get(g.tableId);
+      const feederBottoms = g.edges
+        .map((e) => {
+          const p = displayPositions.get(e.from);
+          return p ? p.y + (nodeSizes.get(e.from)?.height ?? NODE_H) : undefined;
+        })
+        .filter((y): y is number => y !== undefined);
+      if (!table || !feederBottoms.length) continue;
+      const tableSize = nodeSizes.get(g.tableId);
+      const cx = table.x + (tableSize?.width ?? NODE_W) / 2;
+      // The copies gather on a level line under the events row; one line then rises beside the group to the table.
+      const busY = Math.max(...feederBottoms) + 64;
+      const label = doc.nodes.find((n) => n.id === g.baseId)?.name ?? "";
+      const width = pillWidth(label);
+      out.push({ key, pillId: `shared-pill-${key}`, label, width, x: cx - width / 2, y: busY - 13, tableId: g.tableId, edges: g.edges });
+    }
+    return out;
+  }, [doc, displayPositions, nodeSizes]);
+
+  /** The events lane grows at the bottom so a shared-event pill and its gathering line sit inside the band. */
+  const displayStreamRows = useMemo(() => {
+    if (!sharedFeeds.length) return packedStreamRows;
+    return packedStreamRows.map((row) => {
+      if (row.band !== "events") return row;
+      const bottom = Math.max(
+        ...sharedFeeds.filter((s) => s.y >= row.y && s.y <= row.yLine + 200).map((s) => s.y + 26 + 24),
+        row.yLine,
+      );
+      return bottom > row.yLine ? { ...row, height: row.height + (bottom - row.yLine), yLine: bottom } : row;
+    });
+  }, [packedStreamRows, sharedFeeds]);
+
   const layoutCameraPending = useRef(false);
   const morphSyncCameraFired = useRef(false);
   const pendingTimelineFullFitRef = useRef(false);
@@ -646,6 +729,7 @@ export function BlueprintCanvas() {
           className: "nopan",
           data: {
             kind: n.type,
+            errorOutcome: isErrorOutcomeCard(n.id) || undefined,
             name: n.name,
             subtitle,
             laneLabel,
@@ -692,7 +776,7 @@ export function BlueprintCanvas() {
               n.apiClientResponse?.length
                 ? n.apiClientResponse
                 : undefined,
-            sentShape: diagramMode === "timeline" && n.type === "external" ? n.sentShape : undefined,
+                        sentShape: diagramMode === "timeline" && n.type === "external" ? n.sentShape : undefined,
             receivedShapes: diagramMode === "timeline" && n.type === "external" ? n.receivedShapes : undefined,
             externalName:
               diagramMode === "timeline" && n.type === "bridge" && n.externalName
@@ -729,17 +813,135 @@ export function BlueprintCanvas() {
     ],
   );
 
-  const allEdges = useMemo(
-    () =>
-      buildEdges(doc, displayPositions, {
-        includeStreamEdges: diagramMode === "stream",
-        includeEmEdges: diagramMode !== "design",
-      }),
-    [doc, displayPositions, diagramMode],
-  );
+  /** Where each outcome box sits: around its events, with room for the label above. */
+  const outcomeBoxNodes = useMemo((): Node[] => {
+    const PAD = 16;
+    const TOP = 14;
+    const BOTTOM = 30;
+    const out: Node[] = [];
+    for (const box of outcomeBoxes) {
+      const placed = box.eventIds
+        .map((id) => ({ p: displayPositions.get(id), size: nodeSizes.get(id) }))
+        .filter((x): x is { p: { x: number; y: number }; size: NodeSize | undefined } => Boolean(x.p));
+      if (!placed.length) continue;
+      const minX = Math.min(...placed.map((x) => x.p.x));
+      const maxX = Math.max(...placed.map((x) => x.p.x + (x.size?.width ?? NODE_W)));
+      const minY = Math.min(...placed.map((x) => x.p.y));
+      const maxY = Math.max(...placed.map((x) => x.p.y + (x.size?.height ?? NODE_H)));
+      const width = maxX - minX + PAD * 2;
+      const height = maxY - minY + TOP + BOTTOM;
+      out.push({
+        id: box.id,
+        type: "outcomeBox",
+        position: { x: minX - PAD, y: minY - TOP },
+        measured: { width, height },
+        width,
+        height,
+        handles: stickyHandles(width, height),
+        zIndex: 1,
+        draggable: false,
+        selectable: false,
+        focusable: false,
+        className: "nopan",
+        data: { label: box.label, color: box.color },
+      });
+    }
+    return out;
+  }, [outcomeBoxes, displayPositions, nodeSizes]);
+
+  const allEdges = useMemo(() => {
+    const outcomeCommandIds = new Set(outcomeBoxes.map((b) => b.commandId));
+    // Links from a command to its events are drawn as one link per outcome box instead.
+    const sharedEdgeIds = new Set(sharedFeeds.flatMap((s) => s.edges.map((e) => e.id)));
+    const shown =
+      outcomeCommandIds.size || sharedEdgeIds.size
+        ? {
+            ...doc,
+            edges: doc.edges.filter(
+              (e) => !(e.rel === "produces" && outcomeCommandIds.has(e.from)) && !sharedEdgeIds.has(e.id),
+            ),
+          }
+        : doc;
+    const base = buildEdges(shown, displayPositions, {
+      includeStreamEdges: diagramMode === "stream",
+      includeEmEdges: diagramMode !== "design",
+    });
+    const boxEdges = outcomeBoxes.map((box) => {
+      const tierEdge = doc.edges.find((e) => e.rel === "produces" && e.from === box.commandId && e.to === box.eventIds[0]);
+      return {
+        id: `outcome-link-${box.id}`,
+        source: box.commandId,
+        target: box.id,
+        sourceHandle: "b-out",
+        targetHandle: "t-in",
+        type: VERTICAL_ENTRY_EDGE_TYPE,
+        zIndex: 6,
+        markerEnd: { type: MarkerType.ArrowClosed, orient: "auto" as const, color: SOURCE_STROKE.command },
+        animated: false,
+        data: { tierEdgeId: tierEdge?.id },
+        style: { stroke: SOURCE_STROKE.command, strokeWidth: 2.5, strokeDasharray: STROKE_DASH, opacity: 0.95 },
+      };
+    });
+    const yellow = SOURCE_STROKE.event;
+    const sharedEdges = sharedFeeds.flatMap((s) => {
+      const cx = s.x + s.width / 2;
+      const feeds = s.edges.map((e) => ({
+        id: `shared-feed-${e.id}`,
+        source: e.from,
+        target: s.pillId,
+        sourceHandle: "b-out",
+        targetHandle: (displayPositions.get(e.from)?.x ?? 0) < cx ? "l-in" : "r-in",
+        type: "busFeed",
+        zIndex: 6,
+        animated: false,
+        data: { tierEdgeId: e.id },
+        style: { stroke: yellow, strokeWidth: 2.5, strokeDasharray: STROKE_DASH, opacity: 0.95 },
+      }));
+      const onward = {
+        id: `shared-out-${s.key}`,
+        source: s.pillId,
+        target: s.tableId,
+        sourceHandle: "t-out",
+        targetHandle: "b-in",
+        type: VERTICAL_ENTRY_EDGE_TYPE,
+        zIndex: 6,
+        animated: false,
+        markerEnd: { type: MarkerType.ArrowClosed, orient: "auto" as const, color: yellow },
+        data: { tierEdgeId: s.edges[0]!.id },
+        style: { stroke: yellow, strokeWidth: 2.5, strokeDasharray: STROKE_DASH, opacity: 0.95 },
+      };
+      return [...feeds, onward];
+    });
+    return [...base, ...boxEdges, ...sharedEdges];
+  }, [doc, displayPositions, diagramMode, outcomeBoxes, sharedFeeds]);
 
   const nodes = useMemo(() => {
-    return baseStickyNodes.map((n) => {
+    const boxes = outcomeBoxNodes.map((n) => {
+      const commandId = outcomeBoxes.find((b) => b.id === n.id)?.commandId;
+      const tier = commandId ? nodeDisplayTier(doc, commandId, focusState, previewPhase) : "full";
+      return { ...n, hidden: tier === "hidden" };
+    });
+    const pills = sharedFeeds.map((s) => ({
+      id: s.pillId,
+      type: "eventPill",
+      position: { x: s.x, y: s.y },
+      measured: { width: s.width, height: 26 },
+      width: s.width,
+      height: 26,
+      handles: [
+        { id: "l-in", type: "target" as const, position: Position.Left, x: -HANDLE_SIZE / 2, y: 13 - HANDLE_SIZE / 2, width: HANDLE_SIZE, height: HANDLE_SIZE },
+        { id: "r-in", type: "target" as const, position: Position.Right, x: s.width - HANDLE_SIZE / 2, y: 13 - HANDLE_SIZE / 2, width: HANDLE_SIZE, height: HANDLE_SIZE },
+        { id: "t-out", type: "source" as const, position: Position.Top, x: s.width / 2 - HANDLE_SIZE / 2, y: -HANDLE_SIZE / 2, width: HANDLE_SIZE, height: HANDLE_SIZE },
+      ],
+      zIndex: 7,
+      draggable: false,
+      selectable: false,
+      focusable: false,
+      className: "nopan",
+      hidden: edgeDisplayTier(doc, s.edges[0]!.id, focusState, previewPhase) === "hidden",
+      data: { label: s.label },
+    }));
+    const stickies = baseStickyNodes.map((n) => {
       const displayTier = nodeDisplayTier(doc, n.id, focusState, previewPhase);
       return {
         ...n,
@@ -750,11 +952,13 @@ export function BlueprintCanvas() {
         },
       };
     });
-  }, [baseStickyNodes, doc, focusState, previewPhase]);
+    return [...boxes, ...stickies, ...pills];
+  }, [baseStickyNodes, outcomeBoxNodes, outcomeBoxes, sharedFeeds, doc, focusState, previewPhase]);
 
   const edges = useMemo(() => {
     return allEdges.map((e) => {
-      const tier = edgeDisplayTier(doc, e.id, focusState, previewPhase);
+      const tierEdgeId = (e.data as { tierEdgeId?: string } | undefined)?.tierEdgeId ?? e.id;
+      const tier = edgeDisplayTier(doc, tierEdgeId, focusState, previewPhase);
       const baseOp = typeof e.style?.opacity === "number" ? e.style.opacity : 0.95;
 
       if (tier === "hidden") {

@@ -31,6 +31,38 @@ export function validateBlueprint(doc: BlueprintDocument): ValidationIssue[] {
       continue;
     }
     const lane = laneById.get(n.streamId)!;
+    if (n.type === "command" && n.outcomes?.length) {
+      const listed = new Set(n.produces);
+      const used = new Set<string>();
+      for (const o of n.outcomes) {
+        if (!o.produces.length && !o.returns) {
+          issues.push({
+            code: "outcome_empty",
+            message: `Command "${n.name}" outcome "${o.label}" records no event and returns no error`,
+            nodeId: n.id,
+          });
+        }
+        for (const id of o.produces) {
+          used.add(id);
+          if (!listed.has(id)) {
+            issues.push({
+              code: "outcome_unknown_event",
+              message: `Command "${n.name}" outcome "${o.label}" records an event it does not produce`,
+              nodeId: n.id,
+            });
+          }
+        }
+      }
+      for (const id of listed) {
+        if (!used.has(id)) {
+          issues.push({
+            code: "event_in_no_outcome",
+            message: `Command "${n.name}" produces an event that no outcome records`,
+            nodeId: n.id,
+          });
+        }
+      }
+    }
     if (n.type === "event" && lane.band !== "events") {
       issues.push({
         code: "event_not_in_events_band",

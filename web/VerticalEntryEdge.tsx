@@ -83,6 +83,22 @@ export function getVerticalEntryPath(
   ];
 }
 
+/** Leaves the event straight down, bends onto a level bus (soft corner) and runs along it into the side of the pill. */
+export function BusFeedEdge({ id, sourceX, sourceY, targetX, targetY, style, interactionWidth }: EdgeProps) {
+  const dx = targetX - sourceX;
+  const run = targetY - sourceY;
+  const s = run >= 0 ? 1 : -1;
+  const r = Math.max(0, Math.min(44, Math.abs(dx) / 2, Math.abs(run)));
+  const dir = dx > 0 ? 1 : -1;
+  const path =
+    r < 6
+      ? `M${sourceX},${sourceY} L${targetX},${targetY}`
+      : `M${sourceX},${sourceY} L${sourceX},${targetY - s * r}` +
+        ` C${sourceX},${targetY - s * r * 0.35} ${sourceX + dir * r * 0.35},${targetY} ${sourceX + dir * r},${targetY}` +
+        ` L${targetX},${targetY}`;
+  return <BaseEdge id={id} path={path} style={style} interactionWidth={interactionWidth} />;
+}
+
 export function VerticalEntryEdge({
   id,
   sourceX,

@@ -1,4 +1,5 @@
 import { MarkerType, type Edge } from "@xyflow/react";
+import { outcomeLinkStyle } from "./outcomes";
 import type { BlueprintDocument } from "@schema/document.js";
 import { NODE_W, type NodePosition } from "./layout.js";
 
@@ -61,7 +62,7 @@ export function exchangeDirection(presents?: string[], collects?: string[]): "ou
   if (inn && !out) return "in";
   return "both";
 }
-const STROKE_DASH = "7 5";
+export const STROKE_DASH = "7 5";
 
 /** Deeper handle-normal entry so the shaft meets the arrowhead cleanly. */
 export const VERTICAL_ENTRY_EDGE_TYPE = "verticalEntry";
@@ -96,7 +97,8 @@ export function buildEdges(
     // longRange only softens opacity, never stroke/arrow size.
     const isPrimary = PRIMARY_RELS.has(e.rel) && !isTimeline && !isLoop;
 
-    const label = (e.rel === "calls" && e.request) || REL_LABEL[e.rel];
+    const outcome = e.rel === "produces" ? outcomeLinkStyle(doc, e.from, e.to) : undefined;
+    const label = (e.rel === "calls" && e.request) || outcome?.label || REL_LABEL[e.rel];
     const isRedirect = e.rel === "redirectsTo" || e.rel === "calls";
     const sourceType = doc.nodes.find((n) => n.id === e.from)?.type;
     const stroke = (sourceType && SOURCE_STROKE[sourceType]) || "#5a6a7a";

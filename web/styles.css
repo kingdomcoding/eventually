@@ -160,7 +160,7 @@ body,
 
 .story-chip {
   font: inherit;
-  font-size: 0.78rem;
+  font-size: 0.82rem;
   font-weight: 600;
   padding: 0.3rem 0.7rem;
   border-radius: 999px;
@@ -1200,4 +1200,106 @@ body,
 .sticky-fields__name {
   min-width: 0;
   overflow-wrap: anywhere;
+}
+
+.sticky-outcomes {
+  display: flex;
+  flex-direction: column;
+  gap: 0.35rem;
+}
+.sticky-outcomes__title {
+  font-size: 0.68rem;
+  font-weight: 600;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+  opacity: 0.75;
+}
+.sticky-outcomes__row {
+  display: flex;
+  align-items: flex-start;
+  gap: 0.5rem;
+}
+.sticky-outcomes__strip {
+  display: flex;
+  flex: 0 0 auto;
+  gap: 3px;
+  padding-top: 0.15rem;
+}
+.sticky-outcomes__square {
+  width: 0.7rem;
+  height: 0.7rem;
+  border-radius: 2px;
+}
+.sticky-outcomes__text {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+.sticky-outcomes__label {
+  font-size: 0.78rem;
+  font-weight: 600;
+}
+.sticky-outcomes__events {
+  font-size: 0.72rem;
+  opacity: 0.85;
+}
+
+.outcome-box {
+  position: relative;
+  width: 100%;
+  height: 100%;
+  box-sizing: border-box;
+  border: 1px solid rgba(170, 180, 192, 0.18);
+  border-radius: 12px;
+  background: transparent;
+  pointer-events: none;
+}
+.outcome-box__label {
+  position: absolute;
+  bottom: 0;
+  left: 50%;
+  transform: translate(-50%, 50%);
+  padding: 0.12rem 0.65rem;
+  border-radius: 999px;
+  border: 1px solid rgba(170, 180, 192, 0.45);
+  background: #3b4a5c;
+  color: #f2f6fb;
+  font-size: 0.78rem;
+  font-weight: 600;
+  white-space: nowrap;
+}
+
+.event-pill {
+  box-sizing: border-box;
+  width: 100%;
+  height: 100%;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 0 0.7rem;
+  border-radius: 999px;
+  border: 1px solid rgba(15, 20, 25, 0.35);
+  background: #f8d04d;
+  color: #0f1419;
+  font-size: 0.78rem;
+  font-weight: 600;
+  white-space: nowrap;
+}
+
+/* An outcome that returns an error and records no event. Darker red so white text stays easy to read. */
+.sticky.event.sticky--error {
+  background: linear-gradient(165deg, #c23a2f, #9e2a21);
+  color: #fff;
+}
+.sticky.event.sticky--error .kind,
+.sticky.event.sticky--error .sticky-parents,
+.sticky.event.sticky--error .sticky-name,
+.sticky.event.sticky--error * {
+  color: #fff;
+  opacity: 1;
+}
+.sticky.event.sticky--error .sticky-pill {
+  background: rgba(255, 255, 255, 0.2);
+  color: #fff;
 }

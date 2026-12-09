@@ -72,7 +72,7 @@ test("timeline gutter rows use main labels only", () => {
   const layout = computeLayout(apex, "timeline");
   assert.equal(layout.streamRows.find((r) => r.band === "ui")?.name, "Bridges");
   assert.equal(layout.streamRows.find((r) => r.band === "commandView")?.name, "Commands · Data Tables");
-  assert.equal(layout.streamRows.find((r) => r.band === "events")?.name, "Events");
+  assert.equal(layout.streamRows.find((r) => r.band === "events")?.name, "Outcomes");
   assert.equal(layout.streamRows.find((r) => r.band === "external")?.name, "Outside Entities");
   assert.equal(layout.streamRows.length, 4);
 });
@@ -889,7 +889,12 @@ test("apex timeline places external Paystack checkout with the payment page colu
     SOURCE_STROKE.dataTable,
     "data table → bridge arrow matches the data table",
   );
+  const outcomeCommands = new Set(
+    apex.nodes.filter((n) => n.type === "command" && (n.outcomes?.length ?? 0) > 1).map((n) => n.id),
+  );
   for (const edge of apex.edges) {
+    // Links out of a command with several outcomes take their outcome's colour instead.
+    if (edge.rel === "produces" && outcomeCommands.has(edge.from)) continue;
     const flow = strokeById.get(edge.id);
     const kind = sourceType.get(edge.from);
     assert.equal(flow, kind ? SOURCE_STROKE[kind] : undefined, `${edge.id} should match its source`);
