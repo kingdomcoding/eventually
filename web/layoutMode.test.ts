@@ -1339,8 +1339,8 @@ test("externals sit in their own row above the bridges they face", () => {
   const bridgeRow = layout.streamRows.find((r) => r.band === "ui")!;
   assert.ok(externalRow.y < bridgeRow.y);
   const externals = apex.nodes.filter((n) => n.type === "external");
-  const nonInternal = apex.nodes.filter((n) => n.type === "bridge" && n.faces !== "internal");
-  assert.equal(externals.length, nonInternal.length, "one external per bridge that faces outward");
+  const exchanges = apex.edges.filter((e) => e.rel === "exchangesWith");
+  assert.equal(externals.length, exchanges.length, "one external per exchange: a bridge that speaks to two services has two");
   const ys = new Set(externals.map((n) => layout.positions.get(n.id)?.y));
   assert.equal(ys.size, 1, "all externals share one row");
   const xs = externals.map((n) => layout.positions.get(n.id)!.x).sort((a, b) => a - b);
