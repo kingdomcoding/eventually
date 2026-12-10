@@ -31,6 +31,8 @@ export function externalExchangeFields(
     const bridge = doc.nodes.find((n) => n.id === e.from);
     if (bridge?.type !== "bridge") continue;
     for (const f of bridge.fields ?? []) {
+      // A value saved into the session is a copy for a later route, not something exchanged with the outside.
+      if (f.source === "sessionSaved") continue;
       const category: BridgeFieldCategory | undefined = e.presents?.includes(f.name)
         ? "presented"
         : e.collects?.includes(f.name)

@@ -21,8 +21,6 @@ export const BlueprintEdgeSchema = z.object({
   from: z.string().min(1),
   to: z.string().min(1),
   rel: EdgeRelationSchema,
-  /** redirectsTo only: names of the fields carried in the redirect URL. Held by the source bridge when it has them, and shown as URL Fields on the page redirected to. */
-  passes: z.array(z.string().min(1)).optional(),
   /** calls only: the request made, shown on the line (e.g. "GET Request"). */
   request: z.string().min(1).optional(),
   /** exchangesWith only: names of the bridge's fields it shows to the external. */

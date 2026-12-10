@@ -101,8 +101,6 @@ const checkout = doc.nodes.find((n) => n.id === "bridge-paystack-checkout");
 checkout.fields = [
   { name: "access_code", type: "string", description: "Paystack's code for this payment, the last part of the checkout address the customer is sent to.", source: "url" },
 ];
-const handoff = doc.edges.find((e) => e.rel === "redirectsTo" && e.to === "bridge-paystack-checkout");
-handoff.passes = ["access_code"];
 
 writeFileSync(path, JSON.stringify(doc, null, 2) + "\n");
 console.log("Paystack shapes applied");

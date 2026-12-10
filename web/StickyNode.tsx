@@ -29,6 +29,7 @@ export type BridgeFieldCategory = "presented" | "collected";
 export type BridgeFieldSource =
   | "dataTable"
   | "session"
+  | "sessionSaved"
   | "url"
   | "config"
   | "userInput"
@@ -37,7 +38,8 @@ export type BridgeFieldSource =
 /** Plain names for where a bridge field's value comes from. */
 const BRIDGE_FIELD_SOURCE_LABEL: Record<BridgeFieldSource, string> = {
   dataTable: "Data Table Fields",
-  session: "Session Fields",
+  session: "Read From Session",
+  sessionSaved: "Saved To Session",
   url: "URL Fields",
   config: "Configuration Fields",
   userInput: "User Input Fields",

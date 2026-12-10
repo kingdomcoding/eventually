@@ -123,18 +123,6 @@ export function validateBlueprint(doc: BlueprintDocument): ValidationIssue[] {
         });
       }
     }
-    if (e.rel === "redirectsTo" && from?.type === "bridge" && from.fields?.length) {
-      const have = new Set(from.fields.map((f) => f.name));
-      for (const name of e.passes ?? []) {
-        if (!have.has(name)) {
-          issues.push({
-            code: "redirect_unknown_field",
-            message: `Bridge "${from.name}" passes "${name}" in a redirect but has no such field`,
-            edgeId: e.id,
-          });
-        }
-      }
-    }
     if (e.rel === "exchangesWith" && from?.type === "bridge") {
       const have = new Set([
         ...(from.fields ?? []).map((f) => f.name),

@@ -34,13 +34,14 @@ export const EventFieldSchema = z.object({
  */
 /**
  * Where a bridge field's value comes from.
- * dataTable = read from a data table in the system; session = from the signed-in session;
+ * dataTable = read from a data table in the system; session = read from the session; sessionSaved = saved into the session by this bridge;
  * url = from the page URL (path or query); config = a configured constant;
  * userInput = typed or chosen by a person; externalApiResponse = picked from what an outside API returns.
  */
 export const BridgeFieldSourceSchema = z.enum([
   "dataTable",
   "session",
+  "sessionSaved",
   "url",
   "config",
   "userInput",

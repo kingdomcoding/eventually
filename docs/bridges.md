@@ -49,7 +49,8 @@ cross also carry a small source tag:
 | source | Card label | Meaning |
 | --- | --- | --- |
 | `dataTable` | Data Table Fields | read from a data table in the system |
-| `session` | Session Fields | from the signed-in session (for example the user id) |
+| `session` | Read From Session | read from the session (for example the user id) |
+| `sessionSaved` | Saved To Session | put into the session by this bridge, for a later route to read |
 | `url` | URL Fields | from the page URL, path or query |
 | `config` | Configuration Fields | a configured constant |
 | `userInput` | User Input Fields | typed or chosen by a person |
