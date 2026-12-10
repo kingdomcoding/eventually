@@ -3222,7 +3222,7 @@
         {
           "name": "redirect_uri",
           "type": "string",
-          "description": "ApexBee's return address (/auth/google/callback) on an allowed host, from configuration.",
+          "description": "ApexBee's return address: https://<host>/auth/google/callback, built from the host of this request when that host is on ApexBee's allowed list, otherwise from configuration.",
           "source": "config"
         },
         {
@@ -3265,6 +3265,12 @@
           "name": "return_to",
           "type": "string",
           "description": "Saved into the session so the visitor can be sent there once signed in.",
+          "source": "sessionSaved"
+        },
+        {
+          "name": "redirect_uri",
+          "type": "string",
+          "description": "Saved into the session so the code exchange later uses the exact same return address.",
           "source": "sessionSaved"
         }
       ],
@@ -3393,15 +3399,51 @@
           "source": "session"
         },
         {
+          "name": "client_id",
+          "type": "string",
+          "description": "ApexBee's Google app ID, read from configuration.",
+          "source": "config"
+        },
+        {
+          "name": "client_secret",
+          "type": "string",
+          "description": "ApexBee's Google app secret, read from configuration. Never shown to the visitor.",
+          "source": "config"
+        },
+        {
+          "name": "redirect_uri",
+          "type": "string",
+          "description": "The same return address used to start the sign-in, saved in the session by Initiate Google Sign-In Route. Google checks that it matches.",
+          "source": "session"
+        },
+        {
+          "name": "grant_type",
+          "type": "string",
+          "description": "Always the fixed value authorization_code.",
+          "source": "config"
+        },
+        {
+          "name": "access_token",
+          "type": "string",
+          "description": "Short-lived token from the token call. Used once to ask for the profile and never kept.",
+          "source": "externalApiResponse"
+        },
+        {
           "name": "email",
           "type": "string",
           "description": "Verified email from Google's response.",
           "source": "externalApiResponse"
         },
         {
-          "name": "display_name",
+          "name": "verified_email",
+          "type": "boolean",
+          "description": "True when Google has verified the email. The route fails the check when it is false.",
+          "source": "externalApiResponse"
+        },
+        {
+          "name": "name",
           "type": "string",
-          "description": "Name from Google's response.",
+          "description": "The visitor's full name from Google's response. Google may leave it out.",
           "source": "externalApiResponse"
         },
         {
@@ -3411,9 +3453,9 @@
           "source": "sessionSaved"
         },
         {
-          "name": "display_name",
+          "name": "name",
           "type": "string",
-          "description": "Saved into the session for Complete Google Sign-In Route.",
+          "description": "Saved into the session for Complete Google Sign-In Route. Empty when Google gave none.",
           "source": "sessionSaved"
         }
       ],
@@ -3439,9 +3481,9 @@
           "source": "session"
         },
         {
-          "name": "display_name",
+          "name": "name",
           "type": "string",
-          "description": "The name kept in the session by Verify Google Profile Route.",
+          "description": "The name saved in the session by Verify Google Profile Route.",
           "source": "session"
         },
         {
@@ -3486,10 +3528,21 @@
       "contextId": "slice-google-onboarding",
       "status": "new",
       "type": "external",
-      "id": "ext-google-profile-api",
-      "name": "Google's OAuth Token And UserInfo API",
+      "id": "ext-google-token-api",
+      "name": "Google's OAuth Token API",
       "kind": "api",
-      "streamId": "lane-external"
+      "streamId": "lane-external",
+      "notes": "POST https://oauth2.googleapis.com/token with a form body (application/x-www-form-urlencoded), not JSON. All five sent fields are required."
+    },
+    {
+      "contextId": "slice-google-onboarding",
+      "status": "new",
+      "type": "external",
+      "id": "ext-google-userinfo-api",
+      "name": "Google's UserInfo API",
+      "kind": "api",
+      "streamId": "lane-external",
+      "notes": "GET https://www.googleapis.com/oauth2/v2/userinfo with the access token in an Authorization: Bearer header."
     },
     {
       "contextId": "slice-outcome-examples",
@@ -5478,17 +5531,48 @@
       "rel": "exchangesWith"
     },
     {
-      "id": "gob-exchangesWith-bridge-verify-google-profile-route-ext-google-profile-api",
+      "id": "gob-exchangesWith-bridge-verify-google-profile-route-ext-google-token-api",
       "from": "bridge-verify-google-profile-route",
-      "to": "ext-google-profile-api",
+      "to": "ext-google-token-api",
       "rel": "exchangesWith",
       "presents": [
-        "authorization_code"
+        "authorization_code",
+        "client_id",
+        "client_secret",
+        "redirect_uri",
+        "grant_type"
+      ],
+      "collects": [
+        "access_token"
+      ],
+      "shownAs": {
+        "authorization_code": {
+          "name": "code",
+          "type": "string",
+          "description": "The one-time authorization code Google sent back, taken from the session."
+        }
+      }
+    },
+    {
+      "id": "gob-exchangesWith-bridge-verify-google-profile-route-ext-google-userinfo-api",
+      "from": "bridge-verify-google-profile-route",
+      "to": "ext-google-userinfo-api",
+      "rel": "exchangesWith",
+      "presents": [
+        "access_token"
       ],
       "collects": [
         "email",
-        "display_name"
-      ]
+        "verified_email",
+        "name"
+      ],
+      "shownAs": {
+        "access_token": {
+          "name": "access_token",
+          "type": "string",
+          "description": "Sent in the Authorization header as a Bearer token, not in the body."
+        }
+      }
     },
     {
       "id": "gob-calls-bridge-google-sign-in-button-bridge-google-sign-in-route",

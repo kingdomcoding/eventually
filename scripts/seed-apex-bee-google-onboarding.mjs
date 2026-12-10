@@ -134,7 +134,7 @@ doc.nodes.push(
     appRoute: true,
     fields: [
       { ...f("client_id", "string", "ApexBee's Google app ID, read from configuration."), source: "config" },
-      { ...f("redirect_uri", "string", "ApexBee's return address (/auth/google/callback) on an allowed host, from configuration."), source: "config" },
+      { ...f("redirect_uri", "string", "ApexBee's return address: https://<host>/auth/google/callback, built from the host of this request when that host is on ApexBee's allowed list, otherwise from configuration."), source: "config" },
       { ...f("response_type", "string", "Always code: ask Google for a one-time code, not tokens."), source: "config" },
       { ...f("scope", "string", "What ApexBee asks to see: openid email profile."), source: "config" },
       { ...f("access_type", "string", "Always online: no long-lived refresh token."), source: "config" },
@@ -142,6 +142,7 @@ doc.nodes.push(
       { ...f("state", "auto_generated_uuid", "Random value made by this route. It is the ID of the new sign-in attempt, sent to Google as state and recorded in the Initiated event. Also saved into the session."), source: "sessionSaved" },
       { ...f("return_to", "string", "Where to send the visitor once signed in. Optional return_to query parameter of the request."), source: "url" },
       { ...f("return_to", "string", "Saved into the session so the visitor can be sent there once signed in."), source: "sessionSaved" },
+      { ...f("redirect_uri", "string", "Saved into the session so the code exchange later uses the exact same return address."), source: "sessionSaved" },
     ],
     notes: "ApexBee's own route (GET /auth/google), run on the server. Issues Record Google Sign-In Initiated, then redirects the browser to Google's consent screen." },
   { ...base, type: "bridge", faces: "person", id: ids.consent, name: "Google Consent Screen", streamId: "lane-visitor", actor: "Visitor",
@@ -171,17 +172,23 @@ doc.nodes.push(
     fields: [
       { ...f("google_sign_in_attempt_id", "uuid", "The attempt ID saved in the session by Initiate Google Sign-In Route."), source: "session" },
       { ...f("authorization_code", "string", "The one-time code saved in the session by Handle Google Sign-In Response Route. Removed from the session once used."), source: "session" },
+      { ...f("client_id", "string", "ApexBee's Google app ID, read from configuration."), source: "config" },
+      { ...f("client_secret", "string", "ApexBee's Google app secret, read from configuration. Never shown to the visitor."), source: "config" },
+      { ...f("redirect_uri", "string", "The same return address used to start the sign-in, saved in the session by Initiate Google Sign-In Route. Google checks that it matches."), source: "session" },
+      { ...f("grant_type", "string", "Always the fixed value authorization_code."), source: "config" },
+      { ...f("access_token", "string", "Short-lived token from the token call. Used once to ask for the profile and never kept."), source: "externalApiResponse" },
       { ...f("email", "string", "Verified email from Google's response."), source: "externalApiResponse" },
-      { ...f("display_name", "string", "Name from Google's response."), source: "externalApiResponse" },
+      { ...f("verified_email", "boolean", "True when Google has verified the email. The route fails the check when it is false."), source: "externalApiResponse" },
+      { ...f("name", "string", "The visitor's full name from Google's response. Google may leave it out."), source: "externalApiResponse" },
       { ...f("email", "string", "Saved into the session for Complete Google Sign-In Route."), source: "sessionSaved" },
-      { ...f("display_name", "string", "Saved into the session for Complete Google Sign-In Route."), source: "sessionSaved" },
+      { ...f("name", "string", "Saved into the session for Complete Google Sign-In Route. Empty when Google gave none."), source: "sessionSaved" },
     ],
     notes: "ApexBee's own route. Trades the code for the profile with Google and works out whether it is verified, then issues Record Google Profile Check. Verified: keeps the profile in the session and redirects to Complete Google Sign-In Route. Failed: redirects to the Landing Page with a sign-in error. A reload skips the call when the check is already recorded, since the code is single-use." },
   { ...base, type: "bridge", faces: "internal", id: ids.complete, name: "Complete Google Sign-In Route", streamId: "lane-visitor",
     appRoute: true, observes: ["data-table-registered-emails"],
     fields: [
       { ...f("email", "string", "The verified email kept in the session by Verify Google Profile Route."), source: "session" },
-      { ...f("display_name", "string", "The name kept in the session by Verify Google Profile Route."), source: "session" },
+      { ...f("name", "string", "The name saved in the session by Verify Google Profile Route."), source: "session" },
       { ...f("return_to", "string", "Where to send the visitor once signed in, kept in the session when the attempt began."), source: "session" },
     ],
     notes: "ApexBee's own route. Looks the email up in Registered Emails to tell a new user from a returning one, issues Resolve Google Account, signs the visitor in and redirects to where they were going." },
@@ -197,13 +204,24 @@ const external = (id, name, kind) => ({ ...base, type: "external", id, name, kin
 doc.nodes.push(
   external("ext-google-sign-in-button", "Visitor", "person"),
   external("ext-google-consent-screen", "Visitor", "person"),
-  external("ext-google-profile-api", "Google's OAuth Token And UserInfo API", "api"),
+  { ...external("ext-google-token-api", "Google's OAuth Token API", "api"), notes: "POST https://oauth2.googleapis.com/token with a form body (application/x-www-form-urlencoded), not JSON. All five sent fields are required." },
+  { ...external("ext-google-userinfo-api", "Google's UserInfo API", "api"), notes: "GET https://www.googleapis.com/oauth2/v2/userinfo with the access token in an Authorization: Bearer header." },
 );
 edge("exchangesWith", ids.button, "ext-google-sign-in-button");
 edge("exchangesWith", ids.consent, "ext-google-consent-screen");
-edge("exchangesWith", ids.verify, "ext-google-profile-api", {
-  presents: ["authorization_code"],
-  collects: ["email", "display_name"],
+edge("exchangesWith", ids.verify, "ext-google-token-api", {
+  presents: ["authorization_code", "client_id", "client_secret", "redirect_uri", "grant_type"],
+  collects: ["access_token"],
+  shownAs: {
+    authorization_code: { name: "code", type: "string", description: "The one-time authorization code Google sent back, taken from the session." },
+  },
+});
+edge("exchangesWith", ids.verify, "ext-google-userinfo-api", {
+  presents: ["access_token"],
+  collects: ["email", "verified_email", "name"],
+  shownAs: {
+    access_token: { name: "access_token", type: "string", description: "Sent in the Authorization header as a Bearer token, not in the body." },
+  },
 });
 
 // --- Wiring
