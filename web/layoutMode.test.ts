@@ -250,7 +250,7 @@ test("apex timeline places external Paystack checkout with the payment page colu
   );
   assert.deepEqual(
     groupBridgeFields(crossing).map((group) => group.label),
-    ["Data Table Fields", "Read From Session", "User Input Fields"],
+    ["Gotten From Data Table", "Gotten From User Input", "Gotten From Session"],
   );
   const initiateLicense = apex.nodes.find((n) => n.id === "cmd-initiate-license-purchase");
   assert.ok(initiateLicense?.type === "command");
@@ -710,7 +710,7 @@ test("apex timeline places external Paystack checkout with the payment page colu
   assert.equal(windowOpeningForm.actor, "Product admin");
   assert.deepEqual(
     groupBridgeFields(bridgeFieldsBySource(windowOpeningForm)).map((group) => [group.label, group.fields.map((field) => [field.name, field.type])]),
-    [["User Input Fields", [
+    [["Gotten From User Input", [
       ["cohort_window_name", "string"],
       ["basic_price_in_naira", "decimal"],
       ["premium_price_in_naira", "decimal"],
@@ -1421,12 +1421,12 @@ test("bridge cards group by source only; outside cards keep crossing groups with
   assert.deepEqual(groups.map((g) => g.label), [
     "Data Presented",
     "Data Collected",
-    "Read From Session",
-    "URL Fields",
+    "Gotten From URL",
     "Source Not Set",
+    "Gotten From Session",
   ]);
   assert.deepEqual(groups.map((g) => g.showSource), [true, true, false, false, false]);
-  assert.equal(sourceTag({ name: "p", type: "t", description: "d", source: "dataTable" }), "Data Table Fields");
+  assert.equal(sourceTag({ name: "p", type: "t", description: "d", source: "dataTable" }), "Gotten From Data Table");
   assert.equal(sourceTag({ name: "p", type: "t", description: "d", source: "userInput" }), null);
 });
 
@@ -1515,7 +1515,7 @@ test("the bridge behind the Paystack endpoint reads the purchase ID, license typ
   assert.deepEqual(bridge.fields?.map((f) => f.source), ["dataTable", "dataTable", "dataTable", "dataTable", "dataTable", "externalApiResponse", "externalApiResponse", "externalApiResponse", "externalApiResponse", "externalApiResponse"]);
   assert.equal(bridge.apiClientResponse, undefined, "no Success / Error parents on the bridge");
   assert.equal(bridge.fields?.some((f) => f.name === "amount_in_kobo"), false, "the amount is computed, not a data table field");
-  assert.equal(formatBridgeFieldSourceLabel("externalApiResponse"), "External API Response Fields");
+  assert.equal(formatBridgeFieldSourceLabel("externalApiResponse"), "Gotten From External API Response");
   const system = apex.nodes.find((n) => n.id === "ext-subscription-charge");
   assert.ok(system?.type === "external");
   const sent = system.sentShape ?? [];

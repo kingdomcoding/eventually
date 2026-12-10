@@ -48,13 +48,13 @@ cross also carry a small source tag:
 
 | source | Card label | Meaning |
 | --- | --- | --- |
-| `dataTable` | Data Table Fields | read from a data table in the system |
-| `session` | Read From Session | read from the session (for example the user id) |
+| `dataTable` | Gotten From Data Table | read from a data table in the system |
+| `session` | Gotten From Session | read from the session (for example the user id) |
 | `sessionSaved` | Saved To Session | put into the session by this bridge, for a later route to read |
-| `url` | URL Fields | from the page URL, path or query |
-| `config` | Configuration Fields | a configured constant |
-| `userInput` | User Input Fields | typed or chosen by a person |
-| `externalApiResponse` | External API Response Fields | picked from what an outside API returns (e.g. the checkout URL and reference Paystack sends back) |
+| `url` | Gotten From URL | from the page URL, path or query |
+| `config` | Gotten From Configuration | a configured constant |
+| `userInput` | Gotten From User Input | typed or chosen by a person |
+| `externalApiResponse` | Gotten From External API Response | picked from what an outside API returns (e.g. the checkout URL and reference Paystack sends back) |
 
 ## Externals and links
 

@@ -37,13 +37,13 @@ export type BridgeFieldSource =
 
 /** Plain names for where a bridge field's value comes from. */
 const BRIDGE_FIELD_SOURCE_LABEL: Record<BridgeFieldSource, string> = {
-  dataTable: "Data Table Fields",
-  session: "Read From Session",
+  dataTable: "Gotten From Data Table",
+  session: "Gotten From Session",
   sessionSaved: "Saved To Session",
-  url: "URL Fields",
-  config: "Configuration Fields",
-  userInput: "User Input Fields",
-  externalApiResponse: "External API Response Fields",
+  url: "Gotten From URL",
+  config: "Gotten From Configuration",
+  userInput: "Gotten From User Input",
+  externalApiResponse: "Gotten From External API Response",
 };
 const BRIDGE_FIELD_SOURCE_ORDER = Object.keys(BRIDGE_FIELD_SOURCE_LABEL) as BridgeFieldSource[];
 
@@ -106,14 +106,20 @@ export function groupBridgeFields(
       return grouped.length ? [{ label: labelFor(category), fields: grouped, showSource: true }] : [];
     });
   const held = fields.filter((field) => !field.category);
-  for (const source of BRIDGE_FIELD_SOURCE_ORDER) {
+  const pushSource = (source: BridgeFieldSource) => {
     const grouped = held.filter((field) => field.source === source);
     if (grouped.length) {
       groups.push({ label: formatBridgeFieldSourceLabel(source), fields: grouped, showSource: false });
     }
+  };
+  for (const source of BRIDGE_FIELD_SOURCE_ORDER) {
+    if (source !== "session" && source !== "sessionSaved") pushSource(source);
   }
   const unsourced = held.filter((field) => !field.source);
   if (unsourced.length) groups.push({ label: "Source Not Set", fields: unsourced, showSource: false });
+  // Session reads then saves always close the card.
+  pushSource("session");
+  pushSource("sessionSaved");
   return groups;
 }
 
