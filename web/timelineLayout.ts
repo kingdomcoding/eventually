@@ -220,19 +220,32 @@ function columnContentWidthAtStoryIndex(
   return Math.max(MIN_COL_WIDTH, need + SLICE_PAD);
 }
 
-/** Story columns whose command is issued by a route that a page element calls: that element needs a column before it. */
+/** A page that holds an element calling a route, and is otherwise placed by nothing: it opens the flow, one column before that element. */
+function isFlowOpeningScreen(doc: BlueprintDocument, screen: BlueprintNode): boolean {
+  if (screen.type !== "screen" || screen.layout) return false;
+  if (doc.edges.some((e) => (e.rel === "issues" && e.from === screen.id) || (e.rel === "rendersOn" && e.to === screen.id))) return false;
+  return doc.nodes.some(
+    (b) => b.type === "bridge" && b.parents?.includes(screen.name) && doc.edges.some((e) => e.rel === "calls" && e.from === b.id),
+  );
+}
+
+/** Story columns whose command is issued by a route that a page element calls: that element needs a column before it (and its page one more). */
 function callerLeadInStoryIndices(
   doc: BlueprintDocument,
   events: Array<BlueprintNode & { type: "event" }>,
-): Set<number> {
-  const out = new Set<number>();
+): Map<number, number> {
+  const out = new Map<number, number>();
   for (const call of doc.edges) {
     if (call.rel !== "calls") continue;
     const issue = doc.edges.find((e) => e.rel === "issues" && e.from === call.to);
     const cmd = issue && doc.nodes.find((x) => x.id === issue.to && x.type === "command");
     const evtId = cmd?.type === "command" ? cmd.produces[0] : undefined;
     const evt = evtId ? events.find((e) => e.id === evtId) : undefined;
-    if (evt) out.add(storyIndexForEvent(doc, evt.id));
+    if (!evt) continue;
+    const caller = doc.nodes.find((n) => n.id === call.from);
+    const opensFlow = caller?.type === "bridge" && doc.nodes.some((n) => isFlowOpeningScreen(doc, n) && caller.parents?.includes(n.name));
+    const si = storyIndexForEvent(doc, evt.id);
+    out.set(si, Math.max(out.get(si) ?? 0, opensFlow ? 2 : 1));
   }
   return out;
 }
@@ -248,7 +261,7 @@ function buildStoryX(
   const leadIn = callerLeadInStoryIndices(doc, events);
   let x = STREAM_GUTTER + MARGIN_X;
   for (const si of storyIndices) {
-    if (leadIn.has(si)) x += SCREEN_STAGGER_X;
+    x += (leadIn.get(si) ?? 0) * SCREEN_STAGGER_X;
     xAt.set(si, x);
     x += columnContentWidthAtStoryIndex(doc, si, events, viewsByAnchor, maxScreensAtSi) + INTER_COL_GAP;
   }
@@ -469,6 +482,7 @@ export function computeTimelineLayout(doc: BlueprintDocument): LayoutResult {
 
   /** Screens that only receive redirects (no issues) — place after redirect sources. */
   const redirectLandingUi: BlueprintNode[] = [];
+  const flowOpeningUi: BlueprintNode[] = [];
 
   for (const n of doc.nodes) {
     if (n.layout) {
@@ -502,6 +516,10 @@ export function computeTimelineLayout(doc: BlueprintDocument): LayoutResult {
         placeScreen(n.id, viewPos?.x ?? xAtStory(0), si);
         continue;
       }
+      if (isFlowOpeningScreen(doc, n)) {
+        flowOpeningUi.push(n);
+        continue;
+      }
       const isRedirectLanding = doc.edges.some((e) => e.rel === "redirectsTo" && e.to === n.id);
       if (isRedirectLanding) {
         redirectLandingUi.push(n);
@@ -519,6 +537,15 @@ export function computeTimelineLayout(doc: BlueprintDocument): LayoutResult {
       }
       placeScreen(n.id, xAtStory(si), si);
     }
+  }
+
+  // A page that opens the flow sits one column before the element it holds that starts the flow.
+  for (const n of flowOpeningUi) {
+    const heldX = doc.nodes
+      .filter((b) => b.type === "bridge" && b.parents?.includes(n.name))
+      .map((b) => positions.get(b.id)?.x)
+      .filter((x): x is number => x !== undefined);
+    placeScreen(n.id, (heldX.length ? Math.min(...heldX) : xAtStory(0)) - SCREEN_STAGGER_X, screenStoryIndex(doc, n, events));
   }
 
   for (const n of redirectLandingUi) {

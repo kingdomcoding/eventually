@@ -250,7 +250,7 @@ test("apex timeline places external Paystack checkout with the payment page colu
   );
   assert.deepEqual(
     groupBridgeFields(crossing).map((group) => group.label),
-    ["Data Table Fields", "Session Fields", "User Input Fields"],
+    ["Data Table Fields", "Read From Session", "User Input Fields"],
   );
   const initiateLicense = apex.nodes.find((n) => n.id === "cmd-initiate-license-purchase");
   assert.ok(initiateLicense?.type === "command");
@@ -577,7 +577,7 @@ test("apex timeline places external Paystack checkout with the payment page colu
   );
   assert.equal(
     formatDataTableLaneLabel(apex, registeredEmails.id),
-    "For: Paystack Payment Initiator, Google Account Resolver",
+    "For: Paystack Payment Initiator, Complete Google Sign-In Route",
   );
   assert.ok(
     apex.edges.some(
@@ -1421,7 +1421,7 @@ test("bridge cards group by source only; outside cards keep crossing groups with
   assert.deepEqual(groups.map((g) => g.label), [
     "Data Presented",
     "Data Collected",
-    "Session Fields",
+    "Read From Session",
     "URL Fields",
     "Source Not Set",
   ]);

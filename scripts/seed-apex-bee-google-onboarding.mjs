@@ -16,8 +16,9 @@ const ids = {
   route: "bridge-google-sign-in-route",
   consent: "bridge-google-consent-screen",
   ret: "bridge-google-sign-in-return",
-  fetcher: "bridge-google-profile-fetcher",
-  resolver: "bridge-google-account-resolver",
+  verify: "bridge-verify-google-profile-route",
+  complete: "bridge-complete-google-sign-in-route",
+  landing: "scr-google-sign-in-landing",
   cmdStarted: "cmd-record-google-sign-in-started",
   evtStarted: "evt-google-sign-in-started",
   cmdResponse: "cmd-record-google-sign-in-response",
@@ -28,8 +29,6 @@ const ids = {
   evtFailed: "evt-google-sign-in-failed",
   evtCheckFailed: "evt-google-profile-check-failed",
   evtSignedIn: "evt-google-user-signed-in",
-  tblPending: "data-table-pending-google-sign-ins",
-  tblVerified: "data-table-verified-google-profiles",
 };
 
 if (!doc.streams.some((x) => x.id === CONTEXT_STREAM)) {
@@ -38,14 +37,12 @@ if (!doc.streams.some((x) => x.id === CONTEXT_STREAM)) {
 }
 
 // Start clean so re-running changes nothing.
-const mine = (id) => id.includes("google") || id === ids.resolver || id === "bridge-trial-starter" || id === "bridge-device-registrar";
 const old = new Set(
   doc.nodes.filter((n) => n.contextId === SLICE).map((n) => n.id),
 );
 doc.nodes = doc.nodes.filter((n) => !old.has(n.id));
 doc.edges = doc.edges.filter((e) => !old.has(e.from) && !old.has(e.to) && !e.id.startsWith("gob-"));
 doc.stories = doc.stories.filter((s) => s.id !== "story-google-onboarding" && s.id !== "story-google-auth");
-void mine;
 
 const base = { contextId: SLICE, status: "new" };
 const f = (name, type, description) => ({ name, type, description });
@@ -72,7 +69,7 @@ doc.nodes.push(
     f("google_sign_in_attempt_id", "uuid", "The sign-in attempt this return belongs to: the returned state, which matched the session."),
     f("authorization_code", "string", "The one-time code Google put in the redirect back to ApexBee. Present when the visitor approved."),
     f("error", "string", "Google's error value. Present when the visitor refused or Google hit a problem."),
-  ], "Issued by Handle Google Sign-In Response Route. With a state that matches the session the attempt is known: either the code is accepted or the attempt is recorded as failed, both in the attempt's stream. A missing or mismatched state cannot be tied to an attempt, so nothing is recorded and the visitor is told sign-in could not be completed."),
+  ], "Issued by Handle Google Sign-In Response Route, which works out the case from Google's redirect: a code means the code is accepted, an error means the attempt failed, both in the attempt's stream. A missing or mismatched state cannot be tied to an attempt, so nothing is recorded and the visitor is told sign-in could not be completed."),
   command(ids.cmdCheck, "Record Google Profile Check", [
     { label: "Profile verified", produces: [ids.evtVerified] },
     { label: "Check failed", produces: [ids.evtCheckFailed] },
@@ -81,14 +78,14 @@ doc.nodes.push(
     f("email", "string", "Verified email address from Google. Present when the profile was verified."),
     f("display_name", "string", "Name from the Google profile. Present when the profile was verified."),
     f("reason", "string", "Why the check failed: Google rejected the code, or Google could not be reached."),
-  ], "Issued by Google Profile Fetcher after it calls Google. Either the profile is verified or the check fails (rejected or unavailable)."),
+  ], "Issued by Verify Google Profile Route after it calls Google, which tells it the case: the profile is verified, or the check fails (code rejected or Google unreachable)."),
   command(ids.cmdResolve, "Resolve Google Account", [
     { label: "New user", produces: ["evt-user-registered"] },
     { label: "Returning user", produces: [ids.evtSignedIn] },
   ], [
     f("user_id", "uuid", "The new user's ID when registering, or the existing user's ID when signing in."),
     f("hashed_email", "string", "Email address. Open question: hashed or plain."),
-  ], "Issued by Google Account Resolver for a verified Google profile: a new email registers a user, a known email signs the user in."),
+  ], "Issued by Complete Google Sign-In Route for a verified Google profile. The route looks the email up in Registered Emails: a new email registers a user, a known email signs the user in."),
 );
 
 // --- Events
@@ -129,23 +126,10 @@ doc.nodes.push(
   },
 );
 
-// --- Data tables
-doc.nodes.push(
-  { ...base, type: "dataTable", id: ids.tblPending, name: "Pending Google Sign-Ins", streamId: "lane-writes",
-    fedBy: [ids.evtCode, ids.evtVerified, ids.evtCheckFailed],
-    fields: [
-      tableField("google_sign_in_attempt_id", "uuid", ids.evtCode),
-      tableField("authorization_code", "string", ids.evtCode),
-      { name: "status", type: "string", optional: false, source: { kind: "derived", note: "Pending until a profile check outcome is recorded; then done, so the fetcher does not pick the attempt up again." } },
-    ] },
-  { ...base, type: "dataTable", id: ids.tblVerified, name: "Verified Google Profiles", streamId: "lane-writes",
-    fedBy: [ids.evtVerified], fields: [tableField("google_sign_in_attempt_id", "uuid", ids.evtVerified), tableField("email", "string", ids.evtVerified), tableField("display_name", "string", ids.evtVerified)] },
-);
-
 // --- Bridges
 doc.nodes.push(
   { ...base, type: "bridge", faces: "person", id: ids.button, name: "Sign In With Google Button", streamId: "lane-visitor", actor: "Visitor",
-    parents: ["Google sign-in"], notes: "The visitor clicks this. It calls the app's sign-in route in the browser." },
+    parents: ["Landing Page"], notes: "The visitor clicks this on the Landing Page. It calls the app's sign-in route in the browser." },
   { ...base, type: "bridge", faces: "internal", id: ids.route, name: "Initiate Google Sign-In Route", streamId: "lane-visitor",
     appRoute: true,
     fields: [
@@ -155,8 +139,9 @@ doc.nodes.push(
       { ...f("scope", "string", "What ApexBee asks to see: openid email profile."), source: "config" },
       { ...f("access_type", "string", "Always online: no long-lived refresh token."), source: "config" },
       { ...f("prompt", "string", "Always select_account: show the account picker."), source: "config" },
-      { ...f("state", "auto_generated_uuid", "Random value made by this route. It is the ID of the new sign-in attempt, stored in the session, sent to Google as state and recorded in the Initiated event."), source: "session" },
+      { ...f("state", "auto_generated_uuid", "Random value made by this route. It is the ID of the new sign-in attempt, sent to Google as state and recorded in the Initiated event. Also saved into the session."), source: "sessionSaved" },
       { ...f("return_to", "string", "Where to send the visitor once signed in. Optional return_to query parameter of the request."), source: "url" },
+      { ...f("return_to", "string", "Saved into the session so the visitor can be sent there once signed in."), source: "sessionSaved" },
     ],
     notes: "ApexBee's own route (GET /auth/google), run on the server. Issues Record Google Sign-In Initiated, then redirects the browser to Google's consent screen." },
   { ...base, type: "bridge", faces: "person", id: ids.consent, name: "Google Consent Screen", streamId: "lane-visitor", actor: "Visitor",
@@ -177,36 +162,46 @@ doc.nodes.push(
       { ...f("state", "string", "Value Google sent back: the sign-in attempt ID. Must match the state in the session. Passed to the command."), source: "url" },
       { ...f("authorization_code", "string", "The one-time code Google sent back. Missing when the visitor refused."), source: "url" },
       { ...f("error", "string", "Google's error value (for example access_denied) when the visitor refused or Google hit a problem."), source: "url" },
+      { ...f("google_sign_in_attempt_id", "uuid", "The attempt ID the Initiate route saved in the session. Compared with the state Google sent back."), source: "session" },
+      { ...f("authorization_code", "string", "Saved into the session for Verify Google Profile Route to use."), source: "sessionSaved" },
     ],
-    notes: "Where Google sends the visitor back, with a code on success or an error on refusal. Checks the state against the session. A matching state issues Record Google Sign-In Response (code accepted or attempt failed); a missing or mismatched state is not recorded: the visitor is told sign-in could not be completed." },
-  { ...base, type: "bridge", faces: "external", id: ids.fetcher, name: "Google Profile Fetcher", streamId: "lane-visitor",
-    observes: [ids.tblPending], externalName: "Google's OAuth Token And UserInfo API",
-    notes: "Watches Pending Google Sign-Ins, trades the code for the profile with Google, and records the outcome: profile verified, or check failed.",
+    notes: "Where Google sends the visitor back, with a code on success or an error on refusal. Checks the state against the session, then issues Record Google Sign-In Response. A code redirects to Verify Google Profile Route, keeping the attempt ID and the code in the session (never in the URL). A refusal, or a missing or mismatched state, redirects to the Landing Page with a sign-in error." },
+  { ...base, type: "bridge", faces: "external", id: ids.verify, name: "Verify Google Profile Route", streamId: "lane-visitor",
+    appRoute: true, externalName: "Google's OAuth Token And UserInfo API",
     fields: [
-      { ...f("google_sign_in_attempt_id", "uuid", "From Pending Google Sign-Ins."), source: "dataTable" },
-      { ...f("authorization_code", "string", "From Pending Google Sign-Ins."), source: "dataTable" },
+      { ...f("google_sign_in_attempt_id", "uuid", "The attempt ID saved in the session by Initiate Google Sign-In Route."), source: "session" },
+      { ...f("authorization_code", "string", "The one-time code saved in the session by Handle Google Sign-In Response Route. Removed from the session once used."), source: "session" },
       { ...f("email", "string", "Verified email from Google's response."), source: "externalApiResponse" },
       { ...f("display_name", "string", "Name from Google's response."), source: "externalApiResponse" },
-    ] },
-  { ...base, type: "bridge", faces: "internal", id: ids.resolver, name: "Google Account Resolver", streamId: "lane-visitor",
-    observes: [ids.tblVerified, "data-table-registered-emails"],
-    notes: "Watches Verified Google Profiles against Registered Emails. A new email registers a user; a known email signs the user in.",
+      { ...f("email", "string", "Saved into the session for Complete Google Sign-In Route."), source: "sessionSaved" },
+      { ...f("display_name", "string", "Saved into the session for Complete Google Sign-In Route."), source: "sessionSaved" },
+    ],
+    notes: "ApexBee's own route. Trades the code for the profile with Google and works out whether it is verified, then issues Record Google Profile Check. Verified: keeps the profile in the session and redirects to Complete Google Sign-In Route. Failed: redirects to the Landing Page with a sign-in error. A reload skips the call when the check is already recorded, since the code is single-use." },
+  { ...base, type: "bridge", faces: "internal", id: ids.complete, name: "Complete Google Sign-In Route", streamId: "lane-visitor",
+    appRoute: true, observes: ["data-table-registered-emails"],
     fields: [
-      { ...f("email", "string", "From Verified Google Profiles."), source: "dataTable" },
-      { ...f("display_name", "string", "From Verified Google Profiles."), source: "dataTable" },
-    ] },
+      { ...f("email", "string", "The verified email kept in the session by Verify Google Profile Route."), source: "session" },
+      { ...f("display_name", "string", "The name kept in the session by Verify Google Profile Route."), source: "session" },
+      { ...f("return_to", "string", "Where to send the visitor once signed in, kept in the session when the attempt began."), source: "session" },
+    ],
+    notes: "ApexBee's own route. Looks the email up in Registered Emails to tell a new user from a returning one, issues Resolve Google Account, signs the visitor in and redirects to where they were going." },
 );
+
+doc.nodes.push({
+  ...base, type: "screen", id: ids.landing, name: "Landing Page", streamId: "lane-visitor", actor: "Visitor", bindings: [],
+  notes: "Where the flow starts and ends. It holds the Sign In With Google button. The visitor comes back here signed in, or sees one sign-in error message whichever step failed. It does not issue a command.",
+});
 
 // --- Outside entities (internal bridges face none)
 const external = (id, name, kind) => ({ ...base, type: "external", id, name, kind, streamId: EXTERNAL_LANE });
 doc.nodes.push(
   external("ext-google-sign-in-button", "Visitor", "person"),
   external("ext-google-consent-screen", "Visitor", "person"),
-  external("ext-google-profile-fetcher", "Google's OAuth Token And UserInfo API", "api"),
+  external("ext-google-profile-api", "Google's OAuth Token And UserInfo API", "api"),
 );
 edge("exchangesWith", ids.button, "ext-google-sign-in-button");
 edge("exchangesWith", ids.consent, "ext-google-consent-screen");
-edge("exchangesWith", ids.fetcher, "ext-google-profile-fetcher", {
+edge("exchangesWith", ids.verify, "ext-google-profile-api", {
   presents: ["authorization_code"],
   collects: ["email", "display_name"],
 });
@@ -215,32 +210,33 @@ edge("exchangesWith", ids.fetcher, "ext-google-profile-fetcher", {
 edge("calls", ids.button, ids.route, { request: "GET Request" });
 edge("issues", ids.route, ids.cmdStarted);
 edge("produces", ids.cmdStarted, ids.evtStarted);
-edge("redirectsTo", ids.route, ids.consent, { passes: ["client_id", "redirect_uri", "response_type", "scope", "access_type", "prompt", "state"] });
+edge("redirectsTo", ids.route, ids.consent);
 edge("redirectsTo", ids.consent, ids.ret);
 edge("issues", ids.ret, ids.cmdResponse);
 edge("produces", ids.cmdResponse, ids.evtCode);
 edge("produces", ids.cmdResponse, ids.evtFailed);
-edge("updates", ids.evtCode, ids.tblPending);
-edge("observes", ids.tblPending, ids.fetcher);
-edge("issues", ids.fetcher, ids.cmdCheck);
+// Handle Google Sign-In Response Route: a code carries on, anything else ends at the landing page.
+edge("redirectsTo", ids.ret, ids.verify);
+edge("redirectsTo", ids.ret, ids.landing);
+// Verify Google Profile Route calls Google itself, records the check and redirects by what it found.
+edge("issues", ids.verify, ids.cmdCheck);
 edge("produces", ids.cmdCheck, ids.evtVerified);
 edge("produces", ids.cmdCheck, ids.evtCheckFailed);
-// Finished attempts leave the to-do list.
-edge("updates", ids.evtVerified, ids.tblPending);
-edge("updates", ids.evtCheckFailed, ids.tblPending);
-edge("updates", ids.evtVerified, ids.tblVerified);
-edge("observes", ids.tblVerified, ids.resolver);
-edge("observes", "data-table-registered-emails", ids.resolver);
-edge("issues", ids.resolver, ids.cmdResolve);
+edge("redirectsTo", ids.verify, ids.complete);
+edge("redirectsTo", ids.verify, ids.landing);
+// Complete Google Sign-In Route looks the email up, resolves the account and lands the visitor.
+edge("observes", "data-table-registered-emails", ids.complete);
+edge("issues", ids.complete, ids.cmdResolve);
 edge("produces", ids.cmdResolve, "evt-user-registered");
 edge("produces", ids.cmdResolve, ids.evtSignedIn);
+edge("redirectsTo", ids.complete, ids.landing);
 
 // --- Story
 doc.stories.push({
   id: "story-google-auth",
   name: "Google Auth",
   description:
-    "DRAFT sketch: a visitor clicks Sign In With Google, approves on Google's page, and Google sends them back with a one-time code; the response is recorded (code accepted, or attempt failed), an automation checks the profile with Google's API (verified, or check failed), and an account resolver registers a new user or signs a returning one in; nothing after sign-in (trial, entitlement, device) belongs here. Target design for implementing Google authentication; today's code does all of this in one request.",
+    "DRAFT sketch: a visitor clicks Sign In With Google, approves on Google's page, and Google sends them back with a one-time code; the response route records it (code accepted, or attempt failed) and redirects to a route that calls Google for the profile (verified, or check failed); a final route registers a new user or signs a returning one in and lands the visitor, and every failure lands on the same page with one error. Each route works out its own outcome and issues one command; nothing reads events back. Nothing after sign-in (trial, entitlement, device) belongs here. Target design for implementing Google authentication; today's code does all of this in one request.",
   steps: [
     { event: ids.evtStarted },
     { event: ids.evtCode },
