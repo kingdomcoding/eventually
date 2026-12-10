@@ -81,6 +81,20 @@ export function buildEdges(
 ): Edge[] {
   const includeStream = options.includeStreamEdges !== false;
   const includeEm = options.includeEmEdges !== false;
+  // Redirects that go back (target left of source) to the same page drop side by side, nearest source rightmost.
+  const dropOffsets = new Map<string, { dropOffset: number; lift: number }>();
+  const backByTarget = new Map<string, Array<{ id: string; x: number }>>();
+  for (const e of doc.edges) {
+    if (e.rel !== "redirectsTo") continue;
+    const from = positions.get(e.from);
+    const to = positions.get(e.to);
+    if (!from || !to || to.x >= from.x) continue;
+    backByTarget.set(e.to, [...(backByTarget.get(e.to) ?? []), { id: e.id, x: from.x }]);
+  }
+  for (const list of backByTarget.values()) {
+    list.sort((a, b) => a.x - b.x);
+    list.forEach((item, i) => dropOffsets.set(item.id, { dropOffset: ((list.length - 1) / 2 - i) * 20, lift: 36 + i * 16 }));
+  }
   return doc.edges
     .filter((e) => {
       if (e.rel === "ordersBefore" || e.rel === "loopsBack") {
@@ -122,6 +136,7 @@ export function buildEdges(
       markerEnd: marker,
       ...(direction === "both" ? { markerStart: { ...marker, orient: "auto-start-reverse" as const } } : {}),
       animated: false,
+      ...(dropOffsets.has(e.id) ? { data: dropOffsets.get(e.id) } : {}),
       ...(label
         ? {
             label,
