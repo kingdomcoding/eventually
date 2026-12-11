@@ -457,7 +457,7 @@
       "type": "event",
       "id": "evt-user-registered",
       "name": "User Registered",
-      "streamId": "stream-licensing",
+      "streamId": "stream-user",
       "contextId": "slice-billing",
       "timelineIndex": 0,
       "payload": [],
@@ -473,9 +473,9 @@
           "description": "Email address of the person who registered. Stored as a hashed email, not plain."
         }
       ],
-      "notes": "Standalone for now. Feeds Registered Emails only. hashed_email is stored as a hash, not plain. Not wired to a command yet.",
+      "notes": "Standalone for now. hashed_email is stored as a hash, not plain. Not wired to a command yet.",
       "status": "new",
-      "streamTag": "Licensing"
+      "streamTag": "User"
     },
     {
       "type": "event",
@@ -1740,40 +1740,6 @@
     },
     {
       "type": "dataTable",
-      "id": "data-table-registered-emails",
-      "name": "Registered Emails",
-      "streamId": "lane-writes",
-      "contextId": "slice-billing",
-      "fields": [
-        {
-          "name": "user_id",
-          "type": "uuid",
-          "optional": false,
-          "source": {
-            "kind": "fromEvent",
-            "eventId": "evt-user-registered",
-            "field": "user_id"
-          }
-        },
-        {
-          "name": "email",
-          "type": "string",
-          "optional": false,
-          "source": {
-            "kind": "fromEvent",
-            "eventId": "evt-user-registered",
-            "field": "email",
-            "note": "Decrypted from the hashed email."
-          }
-        }
-      ],
-      "fedBy": [
-        "evt-user-registered"
-      ],
-      "status": "new"
-    },
-    {
-      "type": "dataTable",
       "id": "data-table-cohort-window-prices",
       "name": "Cohort Window Prices",
       "streamId": "lane-writes",
@@ -2504,15 +2470,14 @@
       "contextId": "slice-billing",
       "observes": [
         "data-table-initiated-license-purchases",
-        "data-table-registered-emails",
         "data-table-cohort-window-prices"
       ],
-      "notes": "Watches Initiated License Purchases, Registered Emails, and Cohort Window Prices, and issues Record Single Charge Initiation once Paystack has created the checkout",
+      "notes": "Watches Initiated License Purchases and Cohort Window Prices, and issues Record Single Charge Initiation once Paystack has created the checkout",
       "fields": [
         {
           "name": "email",
           "type": "string",
-          "description": "Derived directly from Registered Emails. Customer email for Paystack initialize. Required.",
+          "description": "Customer email for Paystack initialize. Required.",
           "source": "dataTable"
         },
         {
@@ -2909,7 +2874,7 @@
       "status": "new",
       "type": "command",
       "id": "cmd-record-google-sign-in-response",
-      "name": "Record Google Sign-In Response",
+      "name": "Record Google Consent Response",
       "streamId": "lane-writes",
       "input": [],
       "rejections": [],
@@ -2922,30 +2887,37 @@
         {
           "name": "authorization_code",
           "type": "string",
-          "description": "The one-time code Google put in the redirect back to ApexBee. Present when the visitor approved."
+          "description": "The one-time code Google put in the redirect back to ApexBee. Present when the visitor approved. Only the route keeps it; no event does."
         },
         {
           "name": "error",
           "type": "string",
-          "description": "Google's error value. Present when the visitor refused or Google hit a problem."
+          "description": "Google's error value. access_denied means the visitor refused; any other value means Google could not complete the request."
         }
       ],
-      "notes": "Issued by Handle Google Sign-In Response Route, which works out the case from Google's redirect: a code means the code is accepted, an error means the attempt failed, both in the attempt's stream. A missing or mismatched state cannot be tied to an attempt, so nothing is recorded and the visitor is told sign-in could not be completed.",
+      "notes": "Issued by Handle Google Consent Response Route, which works out the case from Google's redirect: a code means consent was granted, the error access_denied means the visitor refused, any other error means the consent request failed, each in the attempt's stream. A missing or mismatched state cannot be tied to an attempt, so nothing is recorded and the visitor is told sign-in could not be completed.",
       "produces": [
-        "evt-google-authorization-code-received",
-        "evt-google-sign-in-failed"
+        "evt-google-consent-granted",
+        "evt-google-consent-refused",
+        "evt-google-consent-request-failed"
       ],
       "outcomes": [
         {
-          "label": "Code accepted",
+          "label": "Consent granted",
           "produces": [
-            "evt-google-authorization-code-received"
+            "evt-google-consent-granted"
           ]
         },
         {
-          "label": "Attempt failed",
+          "label": "Consent refused",
           "produces": [
-            "evt-google-sign-in-failed"
+            "evt-google-consent-refused"
+          ]
+        },
+        {
+          "label": "Consent request failed",
+          "produces": [
+            "evt-google-consent-request-failed"
           ]
         },
         {
@@ -2960,8 +2932,8 @@
       "contextId": "slice-google-onboarding",
       "status": "new",
       "type": "command",
-      "id": "cmd-record-google-profile-check",
-      "name": "Record Google Profile Check",
+      "id": "cmd-record-user-google-profile-fetch",
+      "name": "Record User Google Profile Fetch",
       "streamId": "lane-writes",
       "input": [],
       "rejections": [],
@@ -2969,42 +2941,22 @@
         {
           "name": "google_sign_in_attempt_id",
           "type": "uuid",
-          "description": "The sign-in attempt this check belongs to."
+          "description": "The sign-in attempt this fetch belongs to."
         },
         {
           "name": "email",
           "type": "string",
-          "description": "Verified email address from Google. Present when the profile was verified."
+          "description": "The user's email address from Google."
         },
         {
           "name": "display_name",
           "type": "string",
-          "description": "Name from the Google profile. Present when the profile was verified."
-        },
-        {
-          "name": "reason",
-          "type": "string",
-          "description": "Why the check failed: Google rejected the code, or Google could not be reached."
+          "description": "The user's name from Google. Google may leave it out."
         }
       ],
-      "notes": "Issued by Verify Google Profile Route after it calls Google, which tells it the case: the profile is verified, or the check fails (code rejected or Google unreachable).",
+      "notes": "Issued first by Fetch User Google Profile Route once Google has handed over the user's details. Always records the fetch, in the attempt's stream. If the fetch itself fails (code rejected, Google unreachable, no email, email not verified) nothing is dispatched: the route writes the failure to the app logs and redirects to the Landing Page with a sign-in error.",
       "produces": [
-        "evt-google-profile-verified",
-        "evt-google-profile-check-failed"
-      ],
-      "outcomes": [
-        {
-          "label": "Profile verified",
-          "produces": [
-            "evt-google-profile-verified"
-          ]
-        },
-        {
-          "label": "Check failed",
-          "produces": [
-            "evt-google-profile-check-failed"
-          ]
-        }
+        "evt-user-google-profile-fetched"
       ],
       "streamTag": "Google Sign-In Attempt"
     },
@@ -3012,8 +2964,8 @@
       "contextId": "slice-google-onboarding",
       "status": "new",
       "type": "command",
-      "id": "cmd-resolve-google-account",
-      "name": "Resolve Google Account",
+      "id": "cmd-sign-in-google-user",
+      "name": "Sign In Google User",
       "streamId": "lane-writes",
       "input": [],
       "rejections": [],
@@ -3021,15 +2973,20 @@
         {
           "name": "user_id",
           "type": "uuid",
-          "description": "The new user's ID when registering, or the existing user's ID when signing in."
+          "description": "The user's ID, worked out from their email so the same person always gets the same ID."
         },
         {
-          "name": "hashed_email",
+          "name": "email",
           "type": "string",
-          "description": "Email address. Open question: hashed or plain."
+          "description": "The user's email address from Google. Open question: hashed or plain."
+        },
+        {
+          "name": "display_name",
+          "type": "string",
+          "description": "The user's name from Google. Google may leave it out."
         }
       ],
-      "notes": "Issued by Complete Google Sign-In Route for a verified Google profile. The route looks the email up in Registered Emails: a new email registers a user, a known email signs the user in.",
+      "notes": "Issued second by Fetch User Google Profile Route, after the fetch is recorded. The command works out for itself whether the user is new: it is dispatched to the user's own stream (keyed by their email), and an empty stream means a new user. New user: registers them and signs them in. Existing user: signs them in, with no registration. The route does not look anything up and does not read anything back.",
       "produces": [
         "evt-user-registered",
         "evt-google-user-signed-in"
@@ -3038,17 +2995,18 @@
         {
           "label": "New user",
           "produces": [
-            "evt-user-registered"
+            "evt-user-registered",
+            "evt-google-user-signed-in"
           ]
         },
         {
-          "label": "Returning user",
+          "label": "Existing user",
           "produces": [
             "evt-google-user-signed-in"
           ]
         }
       ],
-      "streamTag": "Licensing"
+      "streamTag": "User"
     },
     {
       "contextId": "slice-google-onboarding",
@@ -3077,8 +3035,8 @@
       "contextId": "slice-google-onboarding",
       "status": "new",
       "type": "event",
-      "id": "evt-google-authorization-code-received",
-      "name": "Google Authorization Code Received",
+      "id": "evt-google-consent-granted",
+      "name": "Google Consent Granted",
       "streamId": "stream-google-sign-in",
       "timelineIndex": 1,
       "payload": [],
@@ -3087,11 +3045,6 @@
           "name": "google_sign_in_attempt_id",
           "type": "uuid",
           "description": "ID of this Google sign-in attempt."
-        },
-        {
-          "name": "authorization_code",
-          "type": "string",
-          "description": "The one-time code Google sent back in the redirect. A ticket to trade for the profile, not the profile itself."
         }
       ],
       "streamTag": "Google Sign-In Attempt"
@@ -3100,8 +3053,8 @@
       "contextId": "slice-google-onboarding",
       "status": "new",
       "type": "event",
-      "id": "evt-google-profile-verified",
-      "name": "Google Profile Verified",
+      "id": "evt-user-google-profile-fetched",
+      "name": "User Google Profile Fetched",
       "streamId": "stream-google-sign-in",
       "timelineIndex": 2,
       "payload": [],
@@ -3114,12 +3067,12 @@
         {
           "name": "email",
           "type": "string",
-          "description": "Verified email address from Google."
+          "description": "The user's email address from Google."
         },
         {
           "name": "display_name",
           "type": "string",
-          "description": "Name from the Google profile."
+          "description": "The user's name from Google."
         }
       ],
       "streamTag": "Google Sign-In Attempt"
@@ -3128,21 +3081,16 @@
       "contextId": "slice-google-onboarding",
       "status": "new",
       "type": "event",
-      "id": "evt-google-profile-check-failed",
-      "name": "Google Profile Check Failed",
+      "id": "evt-google-consent-refused",
+      "name": "Google Consent Refused",
       "streamId": "stream-google-sign-in",
-      "timelineIndex": 3,
+      "timelineIndex": 4,
       "payload": [],
       "fields": [
         {
           "name": "google_sign_in_attempt_id",
           "type": "uuid",
           "description": "ID of the sign-in attempt."
-        },
-        {
-          "name": "reason",
-          "type": "string",
-          "description": "Why the check failed: Google rejected the code, or Google could not be reached."
         }
       ],
       "streamTag": "Google Sign-In Attempt"
@@ -3151,10 +3099,10 @@
       "contextId": "slice-google-onboarding",
       "status": "new",
       "type": "event",
-      "id": "evt-google-sign-in-failed",
-      "name": "Google Sign-In Attempt Failed",
+      "id": "evt-google-consent-request-failed",
+      "name": "Google Consent Request Failed",
       "streamId": "stream-google-sign-in",
-      "timelineIndex": 4,
+      "timelineIndex": 5,
       "payload": [],
       "fields": [
         {
@@ -3165,7 +3113,7 @@
         {
           "name": "error",
           "type": "string",
-          "description": "Why it failed: Google's error value, for example the visitor refused."
+          "description": "Google's error value, for example server_error or temporarily_unavailable. Never access_denied: that is a refusal."
         }
       ],
       "streamTag": "Google Sign-In Attempt"
@@ -3176,8 +3124,8 @@
       "type": "event",
       "id": "evt-google-user-signed-in",
       "name": "Google User Signed In",
-      "streamId": "stream-licensing",
-      "timelineIndex": 5,
+      "streamId": "stream-user",
+      "timelineIndex": 1,
       "payload": [],
       "fields": [
         {
@@ -3187,7 +3135,7 @@
         }
       ],
       "notes": "Not in ApexBee yet: today a returning user's Google sign-in is not recorded as an event.",
-      "streamTag": "Licensing"
+      "streamTag": "User"
     },
     {
       "contextId": "slice-google-onboarding",
@@ -3338,7 +3286,7 @@
       "type": "bridge",
       "faces": "internal",
       "id": "bridge-google-sign-in-return",
-      "name": "Handle Google Sign-In Response Route",
+      "name": "Handle Google Consent Response Route",
       "streamId": "lane-visitor",
       "appRoute": true,
       "fields": [
@@ -3369,11 +3317,11 @@
         {
           "name": "authorization_code",
           "type": "string",
-          "description": "Saved into the session for Verify Google Profile Route to use.",
+          "description": "Saved into the session for Fetch User Google Profile Route to use.",
           "source": "sessionSaved"
         }
       ],
-      "notes": "Where Google sends the visitor back, with a code on success or an error on refusal. Checks the state against the session, then issues Record Google Sign-In Response. A code redirects to Verify Google Profile Route, keeping the attempt ID and the code in the session (never in the URL). A refusal, or a missing or mismatched state, redirects to the Landing Page with a sign-in error."
+      "notes": "Where Google sends the visitor back, with a code on success or an error on refusal. Checks the state against the session, then issues Record Google Consent Response. A code redirects to Fetch User Google Profile Route, keeping the attempt ID and the code in the session (never in the URL). A refusal, or a missing or mismatched state, redirects to the Landing Page with a sign-in error."
     },
     {
       "contextId": "slice-google-onboarding",
@@ -3381,7 +3329,7 @@
       "type": "bridge",
       "faces": "external",
       "id": "bridge-verify-google-profile-route",
-      "name": "Verify Google Profile Route",
+      "name": "Fetch User Google Profile Route",
       "streamId": "lane-visitor",
       "appRoute": true,
       "externalName": "Google's OAuth Token And UserInfo API",
@@ -3395,7 +3343,7 @@
         {
           "name": "authorization_code",
           "type": "string",
-          "description": "The one-time code saved in the session by Handle Google Sign-In Response Route. Removed from the session once used.",
+          "description": "The one-time code saved in the session by Handle Google Consent Response Route. Removed from the session once used.",
           "source": "session"
         },
         {
@@ -3447,53 +3395,19 @@
           "source": "externalApiResponse"
         },
         {
-          "name": "email",
-          "type": "string",
-          "description": "Saved into the session for Complete Google Sign-In Route.",
-          "source": "sessionSaved"
-        },
-        {
-          "name": "name",
-          "type": "string",
-          "description": "Saved into the session for Complete Google Sign-In Route. Empty when Google gave none.",
-          "source": "sessionSaved"
-        }
-      ],
-      "notes": "ApexBee's own route. Trades the code for the profile with Google and works out whether it is verified, then issues Record Google Profile Check. Verified: keeps the profile in the session and redirects to Complete Google Sign-In Route. Failed: redirects to the Landing Page with a sign-in error. A reload skips the call when the check is already recorded, since the code is single-use."
-    },
-    {
-      "contextId": "slice-google-onboarding",
-      "status": "new",
-      "type": "bridge",
-      "faces": "internal",
-      "id": "bridge-complete-google-sign-in-route",
-      "name": "Complete Google Sign-In Route",
-      "streamId": "lane-visitor",
-      "appRoute": true,
-      "observes": [
-        "data-table-registered-emails"
-      ],
-      "fields": [
-        {
-          "name": "email",
-          "type": "string",
-          "description": "The verified email kept in the session by Verify Google Profile Route.",
-          "source": "session"
-        },
-        {
-          "name": "name",
-          "type": "string",
-          "description": "The name saved in the session by Verify Google Profile Route.",
-          "source": "session"
-        },
-        {
           "name": "return_to",
           "type": "string",
-          "description": "Where to send the visitor once signed in, kept in the session when the attempt began.",
+          "description": "Where to send the visitor once signed in, saved in the session by Initiate Google Sign-In Route.",
           "source": "session"
+        },
+        {
+          "name": "user_id",
+          "type": "uuid",
+          "description": "The user's ID, worked out from their email, saved so the visitor is signed in.",
+          "source": "sessionSaved"
         }
       ],
-      "notes": "ApexBee's own route. Looks the email up in Registered Emails to tell a new user from a returning one, issues Resolve Google Account, signs the visitor in and redirects to where they were going."
+      "notes": "ApexBee's own route. Trades the code for the user's details with Google, then issues Record User Google Profile Fetch, then Sign In Google User. Success: saves the user's ID in the session, signing the visitor in, and redirects to where they were going (the Landing Page). Failure (code rejected, Google unreachable, no email, email not verified): writes the failure to the app logs and redirects to the Landing Page with a sign-in error. The code is removed from the session once used, so a reload finds nothing to fetch with."
     },
     {
       "contextId": "slice-google-onboarding",
@@ -3567,7 +3481,7 @@
       "status": "new",
       "type": "event",
       "id": "evt-oex-google-sign-in-response-accepted",
-      "name": "Google Sign-In Response Accepted",
+      "name": "Google Consent Response Accepted",
       "streamId": "stream-outcome-examples",
       "timelineIndex": 1,
       "payload": [],
@@ -3585,7 +3499,7 @@
       "status": "new",
       "type": "event",
       "id": "evt-oex-google-sign-in-response-refused",
-      "name": "Google Sign-In Response Refused",
+      "name": "Google Consent Response Refused",
       "streamId": "stream-outcome-examples",
       "timelineIndex": 2,
       "payload": [],
@@ -3603,7 +3517,7 @@
       "status": "new",
       "type": "event",
       "id": "evt-oex-unrecognised-google-sign-in-response",
-      "name": "Unrecognised Google Sign-In Response",
+      "name": "Unrecognised Google Consent Response",
       "streamId": "stream-outcome-examples",
       "timelineIndex": 3,
       "payload": [],
@@ -3850,7 +3764,7 @@
       "status": "new",
       "type": "command",
       "id": "cmd-oex-record-google-sign-in-response",
-      "name": "Record Google Sign-In Response",
+      "name": "Record Google Consent Response",
       "streamId": "lane-writes",
       "input": [],
       "rejections": [],
@@ -4187,7 +4101,7 @@
       "streamId": "lane-visitor",
       "faces": "internal",
       "id": "bridge-oex-receive-google-sign-in-response-route",
-      "name": "Receive Google Sign-In Response Route",
+      "name": "Receive Google Consent Response Route",
       "appRoute": true,
       "fields": [
         {
@@ -5385,18 +5299,6 @@
       "rel": "updates"
     },
     {
-      "id": "em-update-data-table-registered-emails-evt-user-registered",
-      "from": "evt-user-registered",
-      "to": "data-table-registered-emails",
-      "rel": "updates"
-    },
-    {
-      "id": "em-observe-data-table-registered-emails-auto-subscription-charge",
-      "from": "data-table-registered-emails",
-      "to": "bridge-subscription-charge",
-      "rel": "observes"
-    },
-    {
       "id": "em-observe-data-table-cohort-window-prices-auto-subscription-charge",
       "from": "data-table-cohort-window-prices",
       "to": "bridge-subscription-charge",
@@ -5612,15 +5514,21 @@
       "rel": "issues"
     },
     {
-      "id": "gob-produces-cmd-record-google-sign-in-response-evt-google-authorization-code-received",
+      "id": "gob-produces-cmd-record-google-sign-in-response-evt-google-consent-granted",
       "from": "cmd-record-google-sign-in-response",
-      "to": "evt-google-authorization-code-received",
+      "to": "evt-google-consent-granted",
       "rel": "produces"
     },
     {
-      "id": "gob-produces-cmd-record-google-sign-in-response-evt-google-sign-in-failed",
+      "id": "gob-produces-cmd-record-google-sign-in-response-evt-google-consent-refused",
       "from": "cmd-record-google-sign-in-response",
-      "to": "evt-google-sign-in-failed",
+      "to": "evt-google-consent-refused",
+      "rel": "produces"
+    },
+    {
+      "id": "gob-produces-cmd-record-google-sign-in-response-evt-google-consent-request-failed",
+      "from": "cmd-record-google-sign-in-response",
+      "to": "evt-google-consent-request-failed",
       "rel": "produces"
     },
     {
@@ -5636,62 +5544,38 @@
       "rel": "redirectsTo"
     },
     {
-      "id": "gob-issues-bridge-verify-google-profile-route-cmd-record-google-profile-check",
+      "id": "gob-issues-bridge-verify-google-profile-route-cmd-record-user-google-profile-fetch",
       "from": "bridge-verify-google-profile-route",
-      "to": "cmd-record-google-profile-check",
+      "to": "cmd-record-user-google-profile-fetch",
       "rel": "issues"
     },
     {
-      "id": "gob-produces-cmd-record-google-profile-check-evt-google-profile-verified",
-      "from": "cmd-record-google-profile-check",
-      "to": "evt-google-profile-verified",
-      "rel": "produces"
-    },
-    {
-      "id": "gob-produces-cmd-record-google-profile-check-evt-google-profile-check-failed",
-      "from": "cmd-record-google-profile-check",
-      "to": "evt-google-profile-check-failed",
-      "rel": "produces"
-    },
-    {
-      "id": "gob-redirectsTo-bridge-verify-google-profile-route-bridge-complete-google-sign-in-route",
+      "id": "gob-issues-bridge-verify-google-profile-route-cmd-sign-in-google-user",
       "from": "bridge-verify-google-profile-route",
-      "to": "bridge-complete-google-sign-in-route",
-      "rel": "redirectsTo"
-    },
-    {
-      "id": "gob-redirectsTo-bridge-verify-google-profile-route-scr-google-sign-in-landing",
-      "from": "bridge-verify-google-profile-route",
-      "to": "scr-google-sign-in-landing",
-      "rel": "redirectsTo"
-    },
-    {
-      "id": "gob-observes-data-table-registered-emails-bridge-complete-google-sign-in-route",
-      "from": "data-table-registered-emails",
-      "to": "bridge-complete-google-sign-in-route",
-      "rel": "observes"
-    },
-    {
-      "id": "gob-issues-bridge-complete-google-sign-in-route-cmd-resolve-google-account",
-      "from": "bridge-complete-google-sign-in-route",
-      "to": "cmd-resolve-google-account",
+      "to": "cmd-sign-in-google-user",
       "rel": "issues"
     },
     {
-      "id": "gob-produces-cmd-resolve-google-account-evt-user-registered",
-      "from": "cmd-resolve-google-account",
+      "id": "gob-produces-cmd-record-user-google-profile-fetch-evt-user-google-profile-fetched",
+      "from": "cmd-record-user-google-profile-fetch",
+      "to": "evt-user-google-profile-fetched",
+      "rel": "produces"
+    },
+    {
+      "id": "gob-produces-cmd-sign-in-google-user-evt-user-registered",
+      "from": "cmd-sign-in-google-user",
       "to": "evt-user-registered",
       "rel": "produces"
     },
     {
-      "id": "gob-produces-cmd-resolve-google-account-evt-google-user-signed-in",
-      "from": "cmd-resolve-google-account",
+      "id": "gob-produces-cmd-sign-in-google-user-evt-google-user-signed-in",
+      "from": "cmd-sign-in-google-user",
       "to": "evt-google-user-signed-in",
       "rel": "produces"
     },
     {
-      "id": "gob-redirectsTo-bridge-complete-google-sign-in-route-scr-google-sign-in-landing",
-      "from": "bridge-complete-google-sign-in-route",
+      "id": "gob-redirectsTo-bridge-verify-google-profile-route-scr-google-sign-in-landing",
+      "from": "bridge-verify-google-profile-route",
       "to": "scr-google-sign-in-landing",
       "rel": "redirectsTo"
     },
@@ -5936,16 +5820,16 @@
     {
       "id": "story-google-auth",
       "name": "Google Auth",
-      "description": "DRAFT sketch: a visitor clicks Sign In With Google, approves on Google's page, and Google sends them back with a one-time code; the response route records it (code accepted, or attempt failed) and redirects to a route that calls Google for the profile (verified, or check failed); a final route registers a new user or signs a returning one in and lands the visitor, and every failure lands on the same page with one error. Each route works out its own outcome and issues one command; nothing reads events back. Nothing after sign-in (trial, entitlement, device) belongs here. Target design for implementing Google authentication; today's code does all of this in one request.",
+      "description": "DRAFT sketch: a visitor clicks Sign In With Google, approves on Google's page, and Google sends them back with a one-time code; the response route records it (consent granted, refused, or the request failed) and redirects to a route that calls Google for the profile (fetched; a failure goes to the app logs, not the event log); a final route registers a new user or signs a returning one in and lands the visitor, and every failure lands on the same page with one error. Each route works out its own outcome and issues one command; nothing reads events back. Nothing after sign-in (trial, entitlement, device) belongs here. Target design for implementing Google authentication; today's code does all of this in one request.",
       "steps": [
         {
           "event": "evt-google-sign-in-started"
         },
         {
-          "event": "evt-google-authorization-code-received"
+          "event": "evt-google-consent-granted"
         },
         {
-          "event": "evt-google-profile-verified"
+          "event": "evt-user-google-profile-fetched"
         },
         {
           "event": "evt-user-registered"
@@ -5954,10 +5838,10 @@
           "event": "evt-google-user-signed-in"
         },
         {
-          "event": "evt-google-profile-check-failed"
+          "event": "evt-google-consent-refused"
         },
         {
-          "event": "evt-google-sign-in-failed"
+          "event": "evt-google-consent-request-failed"
         }
       ]
     },

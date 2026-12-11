@@ -504,7 +504,6 @@ test("apex timeline places external Paystack checkout with the payment page colu
   );
   assert.deepEqual(subChargeAuto.observes, [
     "data-table-initiated-license-purchases",
-    "data-table-registered-emails",
     "data-table-cohort-window-prices",
   ]);
   assert.equal(subChargeAuto.externalName, "Paystack's Initialize Transaction API Endpoint");
@@ -523,7 +522,6 @@ test("apex timeline places external Paystack checkout with the payment page colu
       ["reference", "string", "externalApiResponse"],
     ],
   );
-  assert.match(String(subChargeAuto.fields?.find((field) => field.name === "email")?.description), /Derived directly from Registered Emails/);
   assert.equal(formatExternalLabel(subChargeAuto.externalName), "External: Paystack's Initialize Transaction API Endpoint");
   const singleCharge = apex.nodes.find((n) => n.id === "cmd-record-single-charge-initiation");
   assert.ok(singleCharge?.type === "command");
@@ -565,29 +563,7 @@ test("apex timeline places external Paystack checkout with the payment page colu
     observeEdge,
     "Initiated License Purchases should connect into Paystack Payment Initiator",
   );
-  const registeredEmails = apex.nodes.find((n) => n.id === "data-table-registered-emails");
-  assert.ok(registeredEmails?.type === "dataTable");
-  assert.equal(registeredEmails.name, "Registered Emails");
-  assert.deepEqual(
-    registeredEmails.fields.map((field) => [field.name, field.type]),
-    [
-      ["user_id", "uuid"],
-      ["email", "string"],
-    ],
-  );
-  assert.equal(
-    formatDataTableLaneLabel(apex, registeredEmails.id),
-    "For: Paystack Payment Initiator, Complete Google Sign-In Route",
-  );
-  assert.ok(
-    apex.edges.some(
-      (e) =>
-        e.rel === "observes" &&
-        e.from === "data-table-registered-emails" &&
-        e.to === "bridge-subscription-charge",
-    ),
-    "Registered Emails should connect into Paystack Payment Initiator",
-  );
+  assert.equal(apex.nodes.some((n) => n.id === "data-table-registered-emails"), false, "Registered Emails is not in the model");
   const narrative = apex.meta.narrativeOrder ?? [];
   assert.equal(
     narrative.indexOf("evt-license-purchase-initiated") + 1,
@@ -597,23 +573,19 @@ test("apex timeline places external Paystack checkout with the payment page colu
   const initiateLicensePos = layout.positions.get("cmd-initiate-license-purchase");
   const licenseInitiatedPos = layout.positions.get("evt-license-purchase-initiated");
   const initiatedLicensePos = layout.positions.get("data-table-initiated-license-purchases");
-  const registeredEmailsPos = layout.positions.get("data-table-registered-emails");
   const subChargePos = layout.positions.get("bridge-subscription-charge");
   const singleChargePos = layout.positions.get("cmd-record-single-charge-initiation");
   assert.ok(
     initiateLicensePos &&
       licenseInitiatedPos &&
       initiatedLicensePos &&
-      registeredEmailsPos &&
       subChargePos &&
       singleChargePos,
   );
-  assert.equal(registeredEmailsPos.y, initiatedLicensePos.y);
-  assert.ok(registeredEmailsPos.x > initiatedLicensePos.x);
   const userRegistered = apex.nodes.find((n) => n.id === "evt-user-registered");
   assert.ok(userRegistered?.type === "event");
   assert.equal(userRegistered.name, "User Registered");
-  assert.equal(userRegistered.streamId, "stream-licensing");
+  assert.equal(userRegistered.streamId, "stream-user");
   assert.deepEqual(
     userRegistered.fields?.map((field) => [field.name, field.type]),
     [
@@ -625,25 +597,18 @@ test("apex timeline places external Paystack checkout with the payment page colu
     String(userRegistered.fields?.find((field) => field.name === "hashed_email")?.description),
     /Stored as a hashed email, not plain\./,
   );
-  const registeredEmail = registeredEmails.fields.find((field) => field.name === "email");
-  assert.equal(registeredEmail?.source.kind, "fromEvent");
-  assert.equal(
-    registeredEmail?.source.kind === "fromEvent" ? registeredEmail.source.note : undefined,
-    "Decrypted from the hashed email.",
-  );
   assert.deepEqual(
     apex.nodes.filter((n) => n.type === "command" && n.produces.includes("evt-user-registered")).map((n) => n.name),
-    ["Resolve Google Account"],
-    "User Registered is produced by Resolve Google Account (Google Auth sketch)",
+    ["Sign In Google User"],
+    "User Registered is produced by Sign In Google User (Google Auth sketch)",
   );
   assert.deepEqual(
     apex.edges.filter((e) => e.from === "evt-user-registered" || e.to === "evt-user-registered").map((e) => e.rel).sort(),
-    ["produces", "updates"],
+    ["produces"],
   );
-  assert.deepEqual(registeredEmails.fedBy, ["evt-user-registered"]);
   const userRegisteredPos = layout.positions.get("evt-user-registered");
   assert.ok(userRegisteredPos);
-  // User Registered now has its own command and automation column (Resolve Google Account), so it need not sit under the table.
+  // User Registered now has its own command and automation column (Sign In Google User), so it need not sit under a table.
   assert.equal(userRegisteredPos.y, licenseInitiatedPos.y);
   const cohortWindowPrices = apex.nodes.find((n) => n.id === "data-table-cohort-window-prices");
   assert.ok(cohortWindowPrices?.type === "dataTable");
@@ -682,8 +647,7 @@ test("apex timeline places external Paystack checkout with the payment page colu
   const cohortOpenedPos = layout.positions.get("evt-mmdp-cohort-window-opened");
   const cohortWindowPricesPos = layout.positions.get("data-table-cohort-window-prices");
   assert.ok(cohortOpenedPos && cohortWindowPricesPos);
-  assert.equal(cohortWindowPricesPos.y, registeredEmailsPos.y);
-  assert.ok(cohortWindowPricesPos.x > registeredEmailsPos.x);
+  assert.equal(cohortWindowPricesPos.y, initiatedLicensePos.y);
   assert.ok(cohortOpenedPos.x < licenseInitiatedPos.x);
   const openCohortWindow = apex.nodes.find((n) => n.id === "cmd-open-mmdp-cohort-window");
   assert.ok(openCohortWindow?.type === "command");
@@ -1556,5 +1520,5 @@ test("the Paystack Payment Initiator and its data tables take the context of wha
   const stream = apex.streams.find((s) => s.id === event.streamId);
   assert.equal(stream?.name, "company wants profit");
   const feeding = apex.edges.filter((e) => e.rel === "observes" && e.to === "bridge-subscription-charge");
-  assert.equal(feeding.length, 3, "three data tables feed it");
+  assert.equal(feeding.length, 2, "two data tables feed it");
 });

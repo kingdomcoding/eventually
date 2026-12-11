@@ -80,11 +80,11 @@ const event = (id, name, fields, notes, streamId = STREAM) => ({
 doc.nodes.push(
   event(ev.req, "Google Sign-In Requested", [f("return_to", "string", "Where to send the visitor afterwards.")],
     "Example 1. One command, one event."),
-  event(ev.acc, "Google Sign-In Response Accepted", [f("authorization_code", "string", "The one-time code Google sent back.")],
+  event(ev.acc, "Google Consent Response Accepted", [f("authorization_code", "string", "The one-time code Google sent back.")],
     "Example 2. One of three outcomes of the response command."),
-  event(ev.ref, "Google Sign-In Response Refused", [f("error", "string", "Google's error value, for example access_denied.")],
+  event(ev.ref, "Google Consent Response Refused", [f("error", "string", "Google's error value, for example access_denied.")],
     "Example 2. Another outcome of the same command."),
-  event(ev.unr, "Unrecognised Google Sign-In Response", [f("error", "string", "What was wrong: no code, no state, or a state that did not match.")],
+  event(ev.unr, "Unrecognised Google Consent Response", [f("error", "string", "What was wrong: no code, no state, or a state that did not match.")],
     "Example 2. The third outcome of the same command."),
   event(ev.chk, "Google Profile Check Completed", [f("authorization_code", "string", "The code that was checked with Google.")],
     "Example 3. Recorded in every outcome of the profile check, so it is drawn on every row."),
@@ -120,7 +120,7 @@ doc.nodes.push(
   command(cmd.req, "Record Google Sign-In Requested", [f("return_to", "string", "Where to send the visitor afterwards.")],
     [{ label: "Requested", produces: [ev.req] }],
     "Example 1. One outcome, one event: drawn as a plain link, with no outcome rows."),
-  command(cmd.resp, "Record Google Sign-In Response", [
+  command(cmd.resp, "Record Google Consent Response", [
     f("state", "string", "The value Google sent back."),
     f("authorization_code", "string", "The one-time code, when Google sent one."),
     f("error", "string", "Google's error value, when there is one."),
@@ -172,7 +172,7 @@ doc.nodes.push(
   bridge({ faces: "internal", id: br.reqRoute, name: "Request Google Sign-In Route", appRoute: true,
     fields: [{ ...f("return_to", "string", "Optional return_to query parameter of the request."), source: "url" }],
     notes: "Example 1. Records that a sign-in was requested." }),
-  bridge({ faces: "internal", id: br.respRoute, name: "Receive Google Sign-In Response Route", appRoute: true,
+  bridge({ faces: "internal", id: br.respRoute, name: "Receive Google Consent Response Route", appRoute: true,
     fields: [
       { ...f("state", "string", "Value Google sent back."), source: "url" },
       { ...f("authorization_code", "string", "The one-time code. Missing when the visitor refused."), source: "url" },

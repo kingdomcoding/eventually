@@ -94,7 +94,7 @@ test("suggesting a story from one event follows causes across streams", async ()
   const { suggestStoryEvents } = await import("./storyDraft.js");
   const ids = suggestStoryEvents(sample, "evt-single-charge-initiated");
   // Reaches back through the bridge's views to the events that feed it.
-  for (const id of ["evt-user-registered", "evt-mmdp-cohort-window-opened", "evt-license-purchase-initiated"]) {
+  for (const id of ["evt-mmdp-cohort-window-opened", "evt-license-purchase-initiated"]) {
     assert.ok(ids.includes(id), `${id} should be suggested`);
   }
   // Stays out of unrelated areas.
