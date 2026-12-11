@@ -32,6 +32,7 @@ import { usePinchZoom } from "./usePinchZoom";
 import { useHoverPreview } from "./useHoverPreview";
 import { useBlueprintSession } from "./useBlueprintSession";
 import { useCameraController } from "./useCameraController";
+import { TAP_ACTIONS_ENABLED } from "./tapActions";
 import { useStickyClickDispatch } from "./useStickyClick";
 import { sessionToFocusState } from "./sessionState";
 import {
@@ -161,10 +162,10 @@ function BoardControls({
       </div>
       <div className="view-mode-hint">
         {diagramMode === "design"
-          ? "User categories and screens · M or double-click canvas → Streams"
+          ? (TAP_ACTIONS_ENABLED ? "User categories and screens · M or double-click canvas → Streams" : "User categories and screens · M → Streams")
           : diagramMode === "stream"
-            ? "Click an event or a stream to mark it · Stories shows that slice · M or double-click → Stories"
-            : "One story spine · From and To dim events outside the range · M or double-click → Design"}
+            ? (TAP_ACTIONS_ENABLED ? "Click an event or a stream to mark it · Stories shows that slice · M or double-click → Stories" : "Stories shows a slice · M → Stories")
+            : (TAP_ACTIONS_ENABLED ? "One story spine · From and To dim events outside the range · M or double-click → Design" : "One story spine · From and To dim events outside the range · M → Design")}
       </div>
     </div>
   );
@@ -1027,7 +1028,7 @@ export function BlueprintCanvas() {
 
   const metaLine =
     diagramMode === "design"
-      ? "Design — screens by user category (double-click canvas to cycle views)"
+      ? (TAP_ACTIONS_ENABLED ? "Design — screens by user category (double-click canvas to cycle views)" : "Design — screens by user category (M to cycle views)")
       : diagramMode === "timeline"
         ? focusAnchorId
           ? `Stories · focus — ${formatFocusLabel(doc, focusAnchorId)}`
@@ -1113,7 +1114,7 @@ export function BlueprintCanvas() {
         <div
           className={`canvas-wrap canvas-wrap--${diagramMode}${isMorphing ? " canvas-wrap--morphing" : ""}`}
           ref={canvasRef}
-          onDoubleClick={onBoardDoubleClick}
+          onDoubleClick={TAP_ACTIONS_ENABLED ? onBoardDoubleClick : undefined}
         >
         <div
           ref={gutterRef}
@@ -1154,8 +1155,8 @@ export function BlueprintCanvas() {
             panOnScrollSpeed={0.75}
             onPaneMouseMove={onPaneMouseMove}
             onPaneMouseLeave={onPaneMouseLeave}
-            onNodeClick={onNodeClick}
-            onNodeDoubleClick={onNodeDoubleClick}
+            onNodeClick={TAP_ACTIONS_ENABLED ? onNodeClick : undefined}
+            onNodeDoubleClick={TAP_ACTIONS_ENABLED ? onNodeDoubleClick : undefined}
             onMove={onFlowMove}
             onMoveEnd={handleMoveEnd}
             onInit={(instance) => setFlowViewport(instance.getViewport())}
