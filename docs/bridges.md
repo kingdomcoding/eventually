@@ -68,7 +68,7 @@ Externals sit in their own timeline row, **Outside Entities**, directly above th
 A bridge connects to its external with an `exchangesWith` edge. The edge carries two lists of the bridge's
 field names: `presents` (shown to the external) and `collects` (taken from it). The external card shows those
 fields named from the external's side: *Info Shown To User* and *Fields Collected From User* for a person,
-*Data Sent To External System* and *Data Received From External System* for a system, with *API* or *Webhook* in place of *System* for an External API or External Webhook. Bridge cards have no presented / collected
+*Data Sent To External System* and *Data Returned From External System* for a system, with *API* or *Webhook* in place of *System* for an External API or External Webhook. Bridge cards have no presented / collected
 groups: they only group fields by source (below). What crosses is read off the outside card.
 
 System externals are named by the exact endpoint, page or webhook, not the company: Paystack Initialize

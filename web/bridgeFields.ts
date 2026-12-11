@@ -42,5 +42,12 @@ export function externalExchangeFields(
       if (category) out.push({ name: shown?.name ?? f.name, type: shown?.type ?? f.type, description: shown?.description ?? f.description, category });
     }
   }
+  // An outside entity that lists everything it returns shows all of it, not only the parts a bridge uses.
+  if (external.returnedFields?.length) {
+    return [
+      ...out.filter((f) => f.category !== "collected"),
+      ...external.returnedFields.map((f) => ({ ...f, category: "collected" as const })),
+    ];
+  }
   return out;
 }

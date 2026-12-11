@@ -83,12 +83,12 @@ export function formatExternalGroupLabel(
     return category === "presented" ? "Info Shown To User" : "Fields Collected From User";
   }
   if (kind === "webhook") {
-    return category === "presented" ? "Data Sent To External Webhook" : "Data Received From External Webhook";
+    return category === "presented" ? "Data Sent To External Webhook" : "Data Returned From External Webhook";
   }
   if (kind === "api") {
-    return category === "presented" ? "Data Sent To External API" : "Data Received From External API";
+    return category === "presented" ? "Data Sent To External API" : "Data Returned From External API";
   }
-  return category === "presented" ? "Data Sent To External System" : "Data Received From External System";
+  return category === "presented" ? "Data Sent To External System" : "Data Returned From External System";
 }
 
 /**

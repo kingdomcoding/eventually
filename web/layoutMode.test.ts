@@ -1346,7 +1346,7 @@ test("external cards name their groups from the external's side", () => {
   assert.equal(formatExternalGroupLabel("presented", "person"), "Info Shown To User");
   assert.equal(formatExternalGroupLabel("collected", "person"), "Fields Collected From User");
   assert.equal(formatExternalGroupLabel("presented", "system"), "Data Sent To External System");
-  assert.equal(formatExternalGroupLabel("collected", "system"), "Data Received From External System");
+  assert.equal(formatExternalGroupLabel("collected", "system"), "Data Returned From External System");
   assert.deepEqual(
     groupBridgeFields(
       [
@@ -1355,7 +1355,7 @@ test("external cards name their groups from the external's side", () => {
       ],
       (c) => formatExternalGroupLabel(c, "system"),
     ).map((g) => g.label),
-    ["Data Sent To External System", "Data Received From External System"],
+    ["Data Sent To External System", "Data Returned From External System"],
   );
 });
 
@@ -1496,13 +1496,13 @@ test("kind labels: User, External API, External System; the checkout page is use
   assert.equal(formatUiCategoryLabel({ kind: "external", name: "x", externalKind: "system" }), "External System");
   assert.equal(formatUiCategoryLabel({ kind: "external", name: "x", externalKind: "person" }), "User");
   assert.equal(formatUiCategoryLabel({ kind: "external", name: "x", externalKind: "webhook" }), "External Webhook");
-  assert.equal(formatExternalGroupLabel("collected", "webhook"), "Data Received From External Webhook");
+  assert.equal(formatExternalGroupLabel("collected", "webhook"), "Data Returned From External Webhook");
   for (const id of ["ext-paystack-webhook", "ext-monnify-webhook"]) {
     const hook = apex.nodes.find((n) => n.id === id);
     assert.ok(hook?.type === "external" && hook.kind === "webhook");
   }
   assert.equal(formatExternalGroupLabel("presented", "api"), "Data Sent To External API");
-  assert.equal(formatExternalGroupLabel("collected", "api"), "Data Received From External API");
+  assert.equal(formatExternalGroupLabel("collected", "api"), "Data Returned From External API");
   const checkout = apex.nodes.find((n) => n.id === "ext-paystack-checkout");
   assert.ok(checkout?.type === "external");
   assert.equal(checkout.kind, "person");

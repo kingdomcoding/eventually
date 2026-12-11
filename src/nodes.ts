@@ -188,6 +188,11 @@ export const ExternalNodeSchema = NodeBase.extend({
   sentShape: z.array(ShapeFieldSchema).optional(),
   /** Systems: each response the system can return, with its exact nested shape. */
   receivedShapes: z.array(z.object({ label: z.string().min(1), fields: z.array(ShapeFieldSchema).min(1) })).optional(),
+  /**
+   * Everything the outside entity sends back, whether or not the app uses it. The bridge's own
+   * "gotten from external API response" fields hold only the parts the app uses.
+   */
+  returnedFields: z.array(EventFieldSchema).optional(),
 });
 
 export const BlueprintNodeSchema = z.discriminatedUnion("type", [
