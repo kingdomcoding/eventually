@@ -2961,7 +2961,7 @@
         {
           "name": "google_sign_in_attempt_id",
           "type": "uuid",
-          "description": "The sign-in attempt this profile came from. Carried as a plain field on Google Sign-In Attempt Successful."
+          "description": "The sign-in attempt this profile came from. Carried as a plain field on Google Account Sign-In Attempt Successful."
         },
         {
           "name": "google_account_id",
@@ -3018,7 +3018,7 @@
       "produces": [
         "evt-google-account-profile-saved",
         "evt-google-account-linked-with-user",
-        "evt-google-sign-in-attempt-successful"
+        "evt-google-account-sign-in-attempt-successful"
       ],
       "outcomes": [
         {
@@ -3026,13 +3026,13 @@
           "produces": [
             "evt-google-account-profile-saved",
             "evt-google-account-linked-with-user",
-            "evt-google-sign-in-attempt-successful"
+            "evt-google-account-sign-in-attempt-successful"
           ]
         },
         {
           "label": "Existing Google account",
           "produces": [
-            "evt-google-sign-in-attempt-successful"
+            "evt-google-account-sign-in-attempt-successful"
           ]
         }
       ],
@@ -3194,8 +3194,8 @@
       "contextId": "slice-google-onboarding",
       "status": "new",
       "type": "event",
-      "id": "evt-google-sign-in-attempt-successful",
-      "name": "Google Sign-In Attempt Successful",
+      "id": "evt-google-account-sign-in-attempt-successful",
+      "name": "Google Account Sign-In Attempt Successful",
       "streamId": "stream-google-account",
       "timelineIndex": 2,
       "payload": [],
@@ -5844,9 +5844,9 @@
       "rel": "produces"
     },
     {
-      "id": "gob-produces-cmd-record-google-account-sign-in-evt-google-sign-in-attempt-successful",
+      "id": "gob-produces-cmd-record-google-account-sign-in-evt-google-account-sign-in-attempt-successful",
       "from": "cmd-record-google-account-sign-in",
-      "to": "evt-google-sign-in-attempt-successful",
+      "to": "evt-google-account-sign-in-attempt-successful",
       "rel": "produces"
     },
     {
@@ -6120,7 +6120,7 @@
           "event": "evt-google-account-profile-saved"
         },
         {
-          "event": "evt-google-sign-in-attempt-successful"
+          "event": "evt-google-account-sign-in-attempt-successful"
         },
         {
           "event": "evt-user-registered"

@@ -22,7 +22,7 @@ const ids = {
   evtStarted: "evt-google-sign-in-started",
   cmdResponse: "cmd-record-google-sign-in-response",
   cmdFetch: "cmd-record-google-account-sign-in",
-  evtAttemptOk: "evt-google-sign-in-attempt-successful",
+  evtAttemptOk: "evt-google-account-sign-in-attempt-successful",
   streamAccount: "stream-google-account",
   cmdSignIn: "cmd-sign-in-user",
   evtGranted: "evt-google-consent-granted",
@@ -96,7 +96,7 @@ doc.nodes.push(
     { label: "New Google account", produces: [ids.evtFetched, ids.evtLinked, ids.evtAttemptOk] },
     { label: "Existing Google account", produces: [ids.evtAttemptOk] },
   ], [
-    f("google_sign_in_attempt_id", "uuid", "The sign-in attempt this profile came from. Carried as a plain field on Google Sign-In Attempt Successful."),
+    f("google_sign_in_attempt_id", "uuid", "The sign-in attempt this profile came from. Carried as a plain field on Google Account Sign-In Attempt Successful."),
     f("google_account_id", "string", "Google's own stable ID for the account. The key of the Google account stream."),
     f("user_id", "uuid", "The user this Google account belongs to, worked out from their email. Carried on Google Account Linked With User when the account is new."),
     f("email", "string", "The user's email address."),
@@ -146,7 +146,7 @@ doc.nodes.push(
     f("locale", "string", "The user's preferred language, for example en."),
     f("hashed_hd", "string", "The user's Google Workspace domain. Stored hashed, not plain. Only present for Workspace accounts."),
   ], 0),
-  event(ids.evtAttemptOk, "Google Sign-In Attempt Successful", [
+  event(ids.evtAttemptOk, "Google Account Sign-In Attempt Successful", [
     f("google_account_id", "string", "Google's own stable ID for the account the attempt got. The key of the Google account stream. A plain identifier, not hashed."),
     f("google_sign_in_attempt_id", "uuid", "ID of the sign-in attempt. Just a plain field here, not the stream key."),
   ], 2),
