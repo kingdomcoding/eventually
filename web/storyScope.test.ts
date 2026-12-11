@@ -119,28 +119,43 @@ test("status pills: version for built events, Live for other built cards, Dev wh
 });
 
 test("command outcomes: each outcome's events are recorded together, and outcomes are alternatives", () => {
-  const signIn = sample.nodes.find((n) => n.id === "cmd-record-google-account-sign-in");
-  assert.equal(signIn?.type, "command");
-  if (signIn?.type !== "command") return;
-  const outcomes = signIn.outcomes ?? [];
-  assert.equal(outcomes.length, 2, "two alternative outcomes: new and existing Google account");
-  assert.ok(
-    outcomes.every((o) => o.produces.includes("evt-google-account-sign-in-attempt-successful")),
-    "the shared event is in every outcome",
-  );
+  const response = sample.nodes.find((n) => n.id === "cmd-record-google-sign-in-response");
+  assert.equal(response?.type, "command");
+  if (response?.type !== "command") return;
+  const outcomes = response.outcomes ?? [];
+  assert.equal(outcomes.length, 4, "granted, refused, request failed and unidentified are alternatives");
+  assert.ok(outcomes.every((o) => o.produces.length <= 1), "each outcome records at most one event");
   const unique = new Set(outcomes.flatMap((o) => o.produces));
-  assert.deepEqual([...unique].sort(), [...signIn.produces].sort(), "outcomes cover exactly what the command produces");
+  assert.deepEqual([...unique].sort(), [...response.produces].sort(), "outcomes cover exactly what the command produces");
 });
 
-test("outcome boxes: one box per outcome, a shared event is shown again in each box, the model keeps one event", async () => {
+test("an outcome that records nothing shows the error it returns, and the model keeps one event each", async () => {
   const { expandOutcomes } = await import("./outcomes.js");
   const expanded = expandOutcomes(sample);
-  const boxes = expanded.boxes.filter((b) => b.commandId === "cmd-record-google-account-sign-in");
-  assert.equal(boxes.length, 2);
-  assert.deepEqual(boxes.map((b) => b.eventIds.length).sort(), [1, 3], "a new account shows three events, an existing one only the shared event");
-  assert.equal(new Set(boxes.flatMap((b) => b.eventIds)).size, 4, "the shared event is a separate copy in the second box");
-  const shared = sample.nodes.filter((n) => n.id === "evt-google-account-sign-in-attempt-successful");
-  assert.equal(shared.length, 1, "the model itself still holds a single event");
+  const boxes = expanded.boxes.filter((b) => b.commandId === "cmd-record-google-sign-in-response");
+  assert.equal(boxes.length, 4, "one box per outcome");
+  assert.ok(boxes.every((b) => b.eventIds.length === 1), "each box holds one card: an event or the error");
+  assert.ok(boxes.some((b) => b.eventIds[0]!.includes("~error~")), "the outcome that records nothing shows an error card");
+  assert.equal(sample.nodes.filter((n) => n.id === "evt-google-consent-granted").length, 1, "the model itself holds a single event");
+});
+
+test("a command that records one event has no outcome boxes, and the register and sign-in commands have no error outcomes", async () => {
+  const { expandOutcomes } = await import("./outcomes.js");
+  const expanded = expandOutcomes(sample);
+  const ids = [
+    "cmd-save-google-account-profile",
+    "cmd-register-user",
+    "cmd-link-google-account-with-user",
+    "cmd-record-google-account-sign-in",
+    "cmd-sign-in-user",
+  ];
+  for (const id of ids) {
+    const command = sample.nodes.find((n) => n.id === id);
+    assert.equal(command?.type, "command", id);
+    if (command?.type !== "command") continue;
+    assert.equal(command.produces.length, 1, `${id} records one event`);
+    assert.equal(expanded.boxes.some((b) => b.commandId === id), false, `${id} has no outcome boxes`);
+  }
 });
 
 test("one command writes to one stream: events of different streams in one command are flagged", () => {
@@ -159,4 +174,21 @@ test("an outcome that records nothing must say what error it returns", () => {
   assert.ok(command && command.type === "command" && command.outcomes);
   command.outcomes.push({ label: "Nothing", produces: [] });
   assert.ok(validateBlueprint(bad).some((i) => i.code === "outcome_empty"));
+});
+
+test("Google sign-in routes: a new user registers then signs in; an existing user signs in; commands run in order", () => {
+  const redirects = (from: string) => sample.edges.filter((e) => e.rel === "redirectsTo" && e.from === from).map((e) => e.to).sort();
+  const issued = (from: string) => sample.edges.filter((e) => e.rel === "issues" && e.from === from).map((e) => e.to);
+  const fetch = "bridge-verify-google-profile-route";
+  const register = "bridge-register-google-user-route";
+  const signIn = "bridge-sign-in-google-user-route";
+  assert.ok(sample.nodes.some((n) => n.id === register && n.name === "Register Google User Route"));
+  assert.ok(sample.nodes.some((n) => n.id === signIn && n.name === "Sign In Google User Route"));
+  assert.deepEqual(redirects(fetch), [register, "scr-google-sign-in-landing", signIn].sort(), "fetch goes to register (new), sign in (existing), or the landing page (failure)");
+  assert.deepEqual(redirects(register), [signIn], "register redirects to sign in and does not sign anyone in itself");
+  assert.deepEqual(issued(fetch), [], "the fetch route issues no command");
+  assert.deepEqual(issued(register), ["cmd-save-google-account-profile", "cmd-register-user", "cmd-link-google-account-with-user"]);
+  assert.deepEqual(issued(signIn), ["cmd-sign-in-user", "cmd-record-google-account-sign-in"]);
+  const registerRoute = sample.nodes.find((n) => n.id === register);
+  assert.ok(registerRoute?.type === "bridge" && !registerRoute.fields?.some((f) => f.source === "sessionSaved"), "register saves nothing that signs anyone in");
 });

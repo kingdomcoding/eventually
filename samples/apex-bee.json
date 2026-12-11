@@ -306,10 +306,10 @@
     },
     {
       "id": "stream-google-account",
-      "name": "google account",
+      "name": "google user account",
       "band": "events",
       "order": 16,
-      "streamPattern": "google-account-{googleAccountId}",
+      "streamPattern": "google-user-account-{googleUserAccountId}",
       "context": "customer wants access to the app"
     }
   ],
@@ -457,22 +457,22 @@
           "description": "User ID of the person who registered."
         },
         {
-          "name": "hashed_email",
+          "name": "encrypted_email",
           "type": "string",
-          "description": "Email address of the person who registered. Stored as a hashed email, not plain."
+          "description": "Email address of the person who registered. Stored encrypted with the user's privacy key (Cloak), not plain."
         },
         {
-          "name": "hashed_first_name",
+          "name": "encrypted_first_name",
           "type": "string",
-          "description": "First name of the person who registered. Stored hashed, not plain. Empty when Google did not give it."
+          "description": "First name of the person who registered. Stored encrypted with the user's privacy key (Cloak), not plain. Empty when Google did not give it."
         },
         {
-          "name": "hashed_last_name",
+          "name": "encrypted_last_name",
           "type": "string",
-          "description": "Last name of the person who registered. Stored hashed, not plain. Empty when Google did not give it."
+          "description": "Last name of the person who registered. Stored encrypted with the user's privacy key (Cloak), not plain. Empty when Google did not give it."
         }
       ],
-      "notes": "Standalone for now. hashed_email is stored as a hash, not plain. Not wired to a command yet.",
+      "notes": "Standalone for now. The personal values are stored encrypted with the user's privacy key, not plain. Not wired to a command yet.",
       "status": "new",
       "streamTag": "User"
     },
@@ -2931,26 +2931,16 @@
       "contextId": "slice-google-onboarding",
       "status": "new",
       "type": "command",
-      "id": "cmd-record-google-account-sign-in",
-      "name": "Record Google Account Sign-In",
+      "id": "cmd-save-google-account-profile",
+      "name": "Save Google Account Profile",
       "streamId": "lane-writes",
       "input": [],
       "rejections": [],
       "fields": [
         {
-          "name": "google_sign_in_attempt_id",
-          "type": "uuid",
-          "description": "The sign-in attempt this profile came from. Carried as a plain field on Google Account Sign-In Attempt Successful."
-        },
-        {
-          "name": "google_account_id",
+          "name": "google_user_account_id",
           "type": "string",
-          "description": "Google's own stable ID for the account. The key of the Google account stream."
-        },
-        {
-          "name": "user_id",
-          "type": "uuid",
-          "description": "The user this Google account belongs to, worked out from their email. Carried on Google Account Linked With User when the account is new."
+          "description": "The Google user account ID: Google's own stable ID for the person's Google account. The key of the Google user account stream."
         },
         {
           "name": "email",
@@ -2993,29 +2983,102 @@
           "description": "The user's Google Workspace domain. Only sent for Workspace accounts."
         }
       ],
-      "notes": "Issued first by Fetch User Google Profile Route once Google has handed over the user's details. It is dispatched to the Google account's own stream (keyed by the Google account ID) and works out for itself whether the account is new. The first time a Google account signs in, it saves the profile and records the attempt as successful. Every later time, it only records the attempt as successful; the profile is saved once. If the fetch itself fails (code rejected, Google unreachable, no email, email not verified) nothing is dispatched: the route writes the failure to the app logs and redirects to the Landing Page with a sign-in error.",
+      "notes": "Issued first by Register Google User Route, for a new user. It is dispatched to the Google user account's own stream (keyed by the Google user account ID) and saves the profile Google handed over. It has no error outcome: the route only runs for a new user.",
       "produces": [
-        "evt-google-account-profile-saved",
-        "evt-google-account-linked-with-user",
-        "evt-google-account-sign-in-attempt-successful"
+        "evt-google-account-profile-saved"
       ],
-      "outcomes": [
+      "streamTag": "Google User Account"
+    },
+    {
+      "contextId": "slice-google-onboarding",
+      "status": "new",
+      "type": "command",
+      "id": "cmd-register-user",
+      "name": "Register User",
+      "streamId": "lane-writes",
+      "input": [],
+      "rejections": [],
+      "fields": [
         {
-          "label": "New Google account",
-          "produces": [
-            "evt-google-account-profile-saved",
-            "evt-google-account-linked-with-user",
-            "evt-google-account-sign-in-attempt-successful"
-          ]
+          "name": "user_id",
+          "type": "uuid",
+          "description": "The new user's ID. A fresh ID generated by Register Google User Route; nothing is worked out from the email."
         },
         {
-          "label": "Existing Google account",
-          "produces": [
-            "evt-google-account-sign-in-attempt-successful"
-          ]
+          "name": "email",
+          "type": "string",
+          "description": "The user's email address from Google. Encrypted with the user's privacy key before it is stored on User Registered."
+        },
+        {
+          "name": "first_name",
+          "type": "string",
+          "description": "The user's first name from Google (its given_name). Encrypted with the user's privacy key before it is stored on User Registered. Google may leave it out."
+        },
+        {
+          "name": "last_name",
+          "type": "string",
+          "description": "The user's last name from Google (its family_name). Encrypted with the user's privacy key before it is stored on User Registered. Google may leave it out."
         }
       ],
-      "streamTag": "Google Account"
+      "notes": "Issued second by Register Google User Route, after the profile is saved. It is dispatched to the user's own stream (keyed by the user ID) and registers the user. It has no error outcome: the route only runs for a new user. It runs before the link, so the user exists when the Google account is linked to them.",
+      "produces": [
+        "evt-user-registered"
+      ],
+      "streamTag": "User"
+    },
+    {
+      "contextId": "slice-google-onboarding",
+      "status": "new",
+      "type": "command",
+      "id": "cmd-link-google-account-with-user",
+      "name": "Link Google Account With User",
+      "streamId": "lane-writes",
+      "input": [],
+      "rejections": [],
+      "fields": [
+        {
+          "name": "google_user_account_id",
+          "type": "string",
+          "description": "The Google user account ID: Google's own stable ID for the person's Google account. The key of the Google user account stream."
+        },
+        {
+          "name": "user_id",
+          "type": "uuid",
+          "description": "The user the Google account is linked to. Already registered by Register User."
+        }
+      ],
+      "notes": "Issued third by Register Google User Route, once the user is registered. It is dispatched to the Google user account's own stream and links the account with the user.",
+      "produces": [
+        "evt-google-account-linked-with-user"
+      ],
+      "streamTag": "Google User Account"
+    },
+    {
+      "contextId": "slice-google-onboarding",
+      "status": "new",
+      "type": "command",
+      "id": "cmd-record-google-account-sign-in",
+      "name": "Record Google Account Sign-In",
+      "streamId": "lane-writes",
+      "input": [],
+      "rejections": [],
+      "fields": [
+        {
+          "name": "google_sign_in_attempt_id",
+          "type": "uuid",
+          "description": "The sign-in attempt this came from. Carried as a plain field on Google Account Sign-In Attempt Successful."
+        },
+        {
+          "name": "google_user_account_id",
+          "type": "string",
+          "description": "The Google user account ID: Google's own stable ID for the person's Google account. The key of the Google user account stream."
+        }
+      ],
+      "notes": "Issued second by Sign In Google User Route, after the user is signed in, for new and existing users alike. It is dispatched to the Google user account's own stream and records that the sign-in attempt got this Google account.",
+      "produces": [
+        "evt-google-account-sign-in-attempt-successful"
+      ],
+      "streamTag": "Google User Account"
     },
     {
       "contextId": "slice-google-onboarding",
@@ -3030,43 +3093,12 @@
         {
           "name": "user_id",
           "type": "uuid",
-          "description": "The user's ID, worked out from their email so the same person always gets the same ID."
-        },
-        {
-          "name": "email",
-          "type": "string",
-          "description": "The user's email address from Google. Open question: hashed or plain."
-        },
-        {
-          "name": "first_name",
-          "type": "string",
-          "description": "The user's first name from Google. Hashed before it is stored on User Registered. Google may leave it out."
-        },
-        {
-          "name": "last_name",
-          "type": "string",
-          "description": "The user's last name from Google. Hashed before it is stored on User Registered. Google may leave it out."
+          "description": "The user to sign in. Read from the Existing Google Account table by the Google user account ID."
         }
       ],
-      "notes": "Issued second by Fetch User Google Profile Route, after the profile is saved. The command works out for itself whether the user is new: it is dispatched to the user's own stream (keyed by their email), and an empty stream means a new user. New user: registers them and signs them in. Existing user: signs them in, with no registration. The route does not look anything up and does not read anything back.",
+      "notes": "Issued first by Sign In Google User Route. Signs the user in, whether they are new or existing.",
       "produces": [
-        "evt-user-registered",
         "evt-user-signed-in"
-      ],
-      "outcomes": [
-        {
-          "label": "New user",
-          "produces": [
-            "evt-user-registered",
-            "evt-user-signed-in"
-          ]
-        },
-        {
-          "label": "Existing user",
-          "produces": [
-            "evt-user-signed-in"
-          ]
-        }
       ],
       "streamTag": "User"
     },
@@ -3122,14 +3154,14 @@
       "payload": [],
       "fields": [
         {
-          "name": "google_account_id",
+          "name": "google_user_account_id",
           "type": "string",
-          "description": "Google's own stable ID for the account. A plain identifier, not hashed."
+          "description": "The Google user account ID: Google's own stable ID for the person's Google account. A plain identifier, not encrypted."
         },
         {
-          "name": "hashed_email",
+          "name": "encrypted_email",
           "type": "string",
-          "description": "The user's email address. Stored hashed, not plain."
+          "description": "The user's email address. Stored encrypted with the Google user's privacy key (Cloak), not plain."
         },
         {
           "name": "verified_email",
@@ -3137,24 +3169,24 @@
           "description": "True when Google has verified the email."
         },
         {
-          "name": "hashed_name",
+          "name": "encrypted_name",
           "type": "string",
-          "description": "The user's full name. Stored hashed, not plain. Empty when Google did not give it."
+          "description": "The user's full name. Stored encrypted with the Google user's privacy key (Cloak), not plain. Empty when Google did not give it."
         },
         {
-          "name": "hashed_given_name",
+          "name": "encrypted_given_name",
           "type": "string",
-          "description": "The user's first name. Stored hashed, not plain. Empty when Google did not give it."
+          "description": "The user's first name. Stored encrypted with the Google user's privacy key (Cloak), not plain. Empty when Google did not give it."
         },
         {
-          "name": "hashed_family_name",
+          "name": "encrypted_family_name",
           "type": "string",
-          "description": "The user's last name. Stored hashed, not plain. Empty when Google did not give it."
+          "description": "The user's last name. Stored encrypted with the Google user's privacy key (Cloak), not plain. Empty when Google did not give it."
         },
         {
-          "name": "hashed_picture",
+          "name": "encrypted_picture",
           "type": "string",
-          "description": "Link to the user's profile picture. Stored hashed, not plain."
+          "description": "Link to the user's profile picture. Stored encrypted with the Google user's privacy key (Cloak), not plain."
         },
         {
           "name": "locale",
@@ -3162,12 +3194,12 @@
           "description": "The user's preferred language, for example en."
         },
         {
-          "name": "hashed_hd",
+          "name": "encrypted_hd",
           "type": "string",
-          "description": "The user's Google Workspace domain. Stored hashed, not plain. Only present for Workspace accounts."
+          "description": "The user's Google Workspace domain. Stored encrypted with the Google user's privacy key (Cloak), not plain. Only present for Workspace accounts."
         }
       ],
-      "streamTag": "Google Account"
+      "streamTag": "Google User Account"
     },
     {
       "contextId": "slice-google-onboarding",
@@ -3180,9 +3212,9 @@
       "payload": [],
       "fields": [
         {
-          "name": "google_account_id",
+          "name": "google_user_account_id",
           "type": "string",
-          "description": "Google's own stable ID for the account the attempt got. The key of the Google account stream. A plain identifier, not hashed."
+          "description": "The Google user account ID the attempt got: Google's own stable ID for the person's Google account. The key of the Google user account stream. A plain identifier, not encrypted."
         },
         {
           "name": "google_sign_in_attempt_id",
@@ -3190,7 +3222,7 @@
           "description": "ID of the sign-in attempt. Just a plain field here, not the stream key."
         }
       ],
-      "streamTag": "Google Account"
+      "streamTag": "Google User Account"
     },
     {
       "contextId": "slice-google-onboarding",
@@ -3244,9 +3276,9 @@
       "payload": [],
       "fields": [
         {
-          "name": "google_account_id",
+          "name": "google_user_account_id",
           "type": "string",
-          "description": "Google's own stable ID for the account. The key of the Google account stream. A plain identifier, not hashed."
+          "description": "The Google user account ID: Google's own stable ID for the person's Google account. The key of the Google user account stream. A plain identifier, not encrypted."
         },
         {
           "name": "user_id",
@@ -3255,7 +3287,7 @@
         }
       ],
       "notes": "Not in ApexBee yet. Only happens the first time a Google account signs in: it is linked to its user then.",
-      "streamTag": "Google Account"
+      "streamTag": "Google User Account"
     },
     {
       "contextId": "slice-google-onboarding",
@@ -3472,13 +3504,10 @@
       "streamId": "lane-visitor",
       "appRoute": true,
       "externalName": "Google's OAuth Token And UserInfo API",
+      "observes": [
+        "data-table-google-accounts"
+      ],
       "fields": [
-        {
-          "name": "google_sign_in_attempt_id",
-          "type": "uuid",
-          "description": "The attempt ID saved in the session by Initiate Google Sign-In Route.",
-          "source": "session"
-        },
         {
           "name": "authorization_code",
           "type": "string",
@@ -3518,7 +3547,7 @@
         {
           "name": "id",
           "type": "string",
-          "description": "Google's own stable ID for the account.",
+          "description": "The Google user account ID: Google's own stable ID for the person's Google account.",
           "source": "externalApiResponse"
         },
         {
@@ -3570,6 +3599,164 @@
           "source": "externalApiResponse"
         },
         {
+          "name": "google_user_account_id",
+          "type": "string",
+          "description": "The Google user account ID, looked up here. If a row exists the person is an existing user; if not, a new one.",
+          "source": "dataTable"
+        },
+        {
+          "name": "google_user_account_id",
+          "type": "string",
+          "description": "The Google user account ID: Google's own stable ID for the person's Google account, kept for the next routes.",
+          "source": "sessionSaved"
+        },
+        {
+          "name": "email",
+          "type": "string",
+          "description": "The user's email address, kept for Register Google User Route.",
+          "source": "sessionSaved"
+        },
+        {
+          "name": "verified_email",
+          "type": "boolean",
+          "description": "True when Google has verified the email, kept for Register Google User Route.",
+          "source": "sessionSaved"
+        },
+        {
+          "name": "name",
+          "type": "string",
+          "description": "The user's full name, kept for Register Google User Route. Google may leave it out.",
+          "source": "sessionSaved"
+        },
+        {
+          "name": "given_name",
+          "type": "string",
+          "description": "The user's first name, kept for Register Google User Route. Google may leave it out.",
+          "source": "sessionSaved"
+        },
+        {
+          "name": "family_name",
+          "type": "string",
+          "description": "The user's last name, kept for Register Google User Route. Google may leave it out.",
+          "source": "sessionSaved"
+        },
+        {
+          "name": "picture",
+          "type": "string",
+          "description": "Link to the user's profile picture, kept for Register Google User Route.",
+          "source": "sessionSaved"
+        },
+        {
+          "name": "locale",
+          "type": "string",
+          "description": "The user's preferred language, kept for Register Google User Route.",
+          "source": "sessionSaved"
+        },
+        {
+          "name": "hd",
+          "type": "string",
+          "description": "The user's Google Workspace domain, kept for Register Google User Route. Only sent for Workspace accounts.",
+          "source": "sessionSaved"
+        }
+      ],
+      "notes": "ApexBee's own route. Trades the code for the user's details with Google. It issues no command: it keeps the details in the session and redirects. It looks the Google user account ID up in the Existing Google Account table, only to tell whether the person is new or existing; it does not read a user ID and keeps none. A new user goes to Register Google User Route, which then redirects to Sign In Google User Route. An existing user goes straight to Sign In Google User Route. Failure (code rejected, Google unreachable, no email, email not verified): writes the failure to the app logs and redirects to the Landing Page with a sign-in error. The code is removed from the session once used, so a reload finds nothing to fetch with. The details sit in the session cookie, which is signed but not encrypted."
+    },
+    {
+      "contextId": "slice-google-onboarding",
+      "status": "new",
+      "type": "bridge",
+      "faces": "internal",
+      "id": "bridge-register-google-user-route",
+      "name": "Register Google User Route",
+      "streamId": "lane-visitor",
+      "appRoute": true,
+      "fields": [
+        {
+          "name": "google_user_account_id",
+          "type": "string",
+          "description": "The Google user account ID: Google's own stable ID for the person's Google account, saved by Fetch User Google Profile Route.",
+          "source": "session"
+        },
+        {
+          "name": "email",
+          "type": "string",
+          "description": "The user's email address, saved by Fetch User Google Profile Route.",
+          "source": "session"
+        },
+        {
+          "name": "verified_email",
+          "type": "boolean",
+          "description": "True when Google has verified the email, saved by Fetch User Google Profile Route.",
+          "source": "session"
+        },
+        {
+          "name": "name",
+          "type": "string",
+          "description": "The user's full name, saved by Fetch User Google Profile Route.",
+          "source": "session"
+        },
+        {
+          "name": "given_name",
+          "type": "string",
+          "description": "The user's first name, saved by Fetch User Google Profile Route.",
+          "source": "session"
+        },
+        {
+          "name": "family_name",
+          "type": "string",
+          "description": "The user's last name, saved by Fetch User Google Profile Route.",
+          "source": "session"
+        },
+        {
+          "name": "picture",
+          "type": "string",
+          "description": "Link to the user's profile picture, saved by Fetch User Google Profile Route.",
+          "source": "session"
+        },
+        {
+          "name": "locale",
+          "type": "string",
+          "description": "The user's preferred language, saved by Fetch User Google Profile Route.",
+          "source": "session"
+        },
+        {
+          "name": "hd",
+          "type": "string",
+          "description": "The user's Google Workspace domain, saved by Fetch User Google Profile Route.",
+          "source": "session"
+        }
+      ],
+      "notes": "ApexBee's own route. Only reached for a new user. It generates the new user's ID itself, then issues three commands in order: Save Google Account Profile, Register User, Link Google Account With User. Then redirects to Sign In Google User Route. It does not sign anyone in itself. It has no error outcome."
+    },
+    {
+      "contextId": "slice-google-onboarding",
+      "status": "new",
+      "type": "bridge",
+      "faces": "internal",
+      "id": "bridge-sign-in-google-user-route",
+      "name": "Sign In Google User Route",
+      "streamId": "lane-visitor",
+      "appRoute": true,
+      "fields": [
+        {
+          "name": "google_sign_in_attempt_id",
+          "type": "uuid",
+          "description": "The attempt ID saved in the session by Initiate Google Sign-In Route.",
+          "source": "session"
+        },
+        {
+          "name": "google_user_account_id",
+          "type": "string",
+          "description": "The Google user account ID: Google's own stable ID for the person's Google account, saved by Fetch User Google Profile Route.",
+          "source": "session"
+        },
+        {
+          "name": "user_id",
+          "type": "uuid",
+          "description": "The user this Google user account ID belongs to, read from the Existing Google Account table. It is what the route signs in.",
+          "source": "dataTable"
+        },
+        {
           "name": "return_to",
           "type": "string",
           "description": "Where to send the visitor once signed in, saved in the session by Initiate Google Sign-In Route.",
@@ -3578,11 +3765,11 @@
         {
           "name": "user_id",
           "type": "uuid",
-          "description": "The user's ID, worked out from their email, saved so the visitor is signed in.",
+          "description": "The signed-in user's ID. Saving it in the session is what signs the visitor in, and only happens after both commands succeed.",
           "source": "sessionSaved"
         }
       ],
-      "notes": "ApexBee's own route. Trades the code for the user's details with Google, then issues Record Google Account Sign-In, then Sign In User. Success: saves the user's ID in the session, signing the visitor in, and redirects to where they were going (the Landing Page). Failure (code rejected, Google unreachable, no email, email not verified): writes the failure to the app logs and redirects to the Landing Page with a sign-in error. The code is removed from the session once used, so a reload finds nothing to fetch with."
+      "notes": "ApexBee's own route. Reached by a new user after Register Google User Route, and by an existing user straight from Fetch User Google Profile Route. Reads the user ID from the Existing Google Account table by the Google user account ID. Issues two commands in order: Sign In User, then Record Google Account Sign-In. Success: saves the user's ID in the session, signing the visitor in, and redirects to where they were going (the Landing Page). Failure: writes the failure to the app logs and redirects to the Landing Page with a sign-in error."
     },
     {
       "contextId": "slice-google-onboarding",
@@ -3594,6 +3781,41 @@
       "actor": "Visitor",
       "bindings": [],
       "notes": "Where the flow starts and ends. It holds the Sign In With Google button. The visitor comes back here signed in, or sees one sign-in error message whichever step failed. It does not issue a command."
+    },
+    {
+      "contextId": "slice-google-onboarding",
+      "status": "new",
+      "type": "dataTable",
+      "id": "data-table-google-accounts",
+      "name": "Existing Google Account",
+      "streamId": "lane-writes",
+      "fields": [
+        {
+          "name": "google_user_account_id",
+          "type": "string",
+          "optional": false,
+          "source": {
+            "kind": "fromEvent",
+            "eventId": "evt-google-account-profile-saved",
+            "field": "google_user_account_id"
+          }
+        },
+        {
+          "name": "user_id",
+          "type": "uuid",
+          "optional": false,
+          "source": {
+            "kind": "fromEvent",
+            "eventId": "evt-google-account-linked-with-user",
+            "field": "user_id"
+          }
+        }
+      ],
+      "fedBy": [
+        "evt-google-account-profile-saved",
+        "evt-google-account-linked-with-user"
+      ],
+      "notes": "One row per Google account: the Google user account ID from Google Account Profile Saved, and the user it was linked to from Google Account Linked With User. Fetch User Google Profile Route looks the Google user account ID up in it to tell a new person from an existing one. Sign In Google User Route reads the user ID from it. Open point: a table is filled after the events, so the row might not be there yet when Sign In Google User Route runs right after Register Google User Route."
     },
     {
       "contextId": "slice-google-onboarding",
@@ -3662,7 +3884,7 @@
         {
           "name": "id",
           "type": "string",
-          "description": "Google's own stable ID for the account."
+          "description": "The Google user account ID: Google's own stable ID for the person's Google account."
         },
         {
           "name": "email",
@@ -5035,39 +5257,105 @@
       "rel": "redirectsTo"
     },
     {
-      "id": "gob-issues-bridge-verify-google-profile-route-cmd-record-google-account-sign-in",
+      "id": "gob-updates-evt-google-account-profile-saved-data-table-google-accounts",
+      "from": "evt-google-account-profile-saved",
+      "to": "data-table-google-accounts",
+      "rel": "updates"
+    },
+    {
+      "id": "gob-updates-evt-google-account-linked-with-user-data-table-google-accounts",
+      "from": "evt-google-account-linked-with-user",
+      "to": "data-table-google-accounts",
+      "rel": "updates"
+    },
+    {
+      "id": "gob-observes-data-table-google-accounts-bridge-verify-google-profile-route",
+      "from": "data-table-google-accounts",
+      "to": "bridge-verify-google-profile-route",
+      "rel": "observes"
+    },
+    {
+      "id": "gob-observes-data-table-google-accounts-bridge-sign-in-google-user-route",
+      "from": "data-table-google-accounts",
+      "to": "bridge-sign-in-google-user-route",
+      "rel": "observes"
+    },
+    {
+      "id": "gob-redirectsTo-bridge-verify-google-profile-route-bridge-register-google-user-route",
       "from": "bridge-verify-google-profile-route",
-      "to": "cmd-record-google-account-sign-in",
+      "to": "bridge-register-google-user-route",
+      "rel": "redirectsTo"
+    },
+    {
+      "id": "gob-redirectsTo-bridge-verify-google-profile-route-bridge-sign-in-google-user-route",
+      "from": "bridge-verify-google-profile-route",
+      "to": "bridge-sign-in-google-user-route",
+      "rel": "redirectsTo"
+    },
+    {
+      "id": "gob-redirectsTo-bridge-verify-google-profile-route-scr-google-sign-in-landing",
+      "from": "bridge-verify-google-profile-route",
+      "to": "scr-google-sign-in-landing",
+      "rel": "redirectsTo"
+    },
+    {
+      "id": "gob-issues-bridge-register-google-user-route-cmd-save-google-account-profile",
+      "from": "bridge-register-google-user-route",
+      "to": "cmd-save-google-account-profile",
       "rel": "issues"
     },
     {
-      "id": "gob-issues-bridge-verify-google-profile-route-cmd-sign-in-user",
-      "from": "bridge-verify-google-profile-route",
-      "to": "cmd-sign-in-user",
+      "id": "gob-issues-bridge-register-google-user-route-cmd-register-user",
+      "from": "bridge-register-google-user-route",
+      "to": "cmd-register-user",
       "rel": "issues"
     },
     {
-      "id": "gob-produces-cmd-record-google-account-sign-in-evt-google-account-profile-saved",
-      "from": "cmd-record-google-account-sign-in",
+      "id": "gob-issues-bridge-register-google-user-route-cmd-link-google-account-with-user",
+      "from": "bridge-register-google-user-route",
+      "to": "cmd-link-google-account-with-user",
+      "rel": "issues"
+    },
+    {
+      "id": "gob-produces-cmd-save-google-account-profile-evt-google-account-profile-saved",
+      "from": "cmd-save-google-account-profile",
       "to": "evt-google-account-profile-saved",
       "rel": "produces"
     },
     {
-      "id": "gob-produces-cmd-record-google-account-sign-in-evt-google-account-linked-with-user",
-      "from": "cmd-record-google-account-sign-in",
+      "id": "gob-produces-cmd-register-user-evt-user-registered",
+      "from": "cmd-register-user",
+      "to": "evt-user-registered",
+      "rel": "produces"
+    },
+    {
+      "id": "gob-produces-cmd-link-google-account-with-user-evt-google-account-linked-with-user",
+      "from": "cmd-link-google-account-with-user",
       "to": "evt-google-account-linked-with-user",
       "rel": "produces"
+    },
+    {
+      "id": "gob-redirectsTo-bridge-register-google-user-route-bridge-sign-in-google-user-route",
+      "from": "bridge-register-google-user-route",
+      "to": "bridge-sign-in-google-user-route",
+      "rel": "redirectsTo"
+    },
+    {
+      "id": "gob-issues-bridge-sign-in-google-user-route-cmd-sign-in-user",
+      "from": "bridge-sign-in-google-user-route",
+      "to": "cmd-sign-in-user",
+      "rel": "issues"
+    },
+    {
+      "id": "gob-issues-bridge-sign-in-google-user-route-cmd-record-google-account-sign-in",
+      "from": "bridge-sign-in-google-user-route",
+      "to": "cmd-record-google-account-sign-in",
+      "rel": "issues"
     },
     {
       "id": "gob-produces-cmd-record-google-account-sign-in-evt-google-account-sign-in-attempt-successful",
       "from": "cmd-record-google-account-sign-in",
       "to": "evt-google-account-sign-in-attempt-successful",
-      "rel": "produces"
-    },
-    {
-      "id": "gob-produces-cmd-sign-in-user-evt-user-registered",
-      "from": "cmd-sign-in-user",
-      "to": "evt-user-registered",
       "rel": "produces"
     },
     {
@@ -5077,8 +5365,8 @@
       "rel": "produces"
     },
     {
-      "id": "gob-redirectsTo-bridge-verify-google-profile-route-scr-google-sign-in-landing",
-      "from": "bridge-verify-google-profile-route",
+      "id": "gob-redirectsTo-bridge-sign-in-google-user-route-scr-google-sign-in-landing",
+      "from": "bridge-sign-in-google-user-route",
       "to": "scr-google-sign-in-landing",
       "rel": "redirectsTo"
     }
@@ -5147,7 +5435,7 @@
     {
       "id": "story-google-auth",
       "name": "Google Auth",
-      "description": "DRAFT sketch: a visitor clicks Sign In With Google, approves on Google's page, and Google sends them back with a one-time code; the response route records it (consent granted, refused, or the request failed) and redirects to a route that calls Google for the profile (fetched; a failure goes to the app logs, not the event log); a final route registers a new user or signs a returning one in and lands the visitor, and every failure lands on the same page with one error. Each route works out its own outcome and issues one command; nothing reads events back. Nothing after sign-in (trial, entitlement, device) belongs here. Target design for implementing Google authentication; today's code does all of this in one request.",
+      "description": "DRAFT sketch: a visitor clicks Sign In With Google, approves on Google's page, and Google sends them back with a one-time code; the response route records it (consent granted, refused, or the request failed) and redirects to a route that calls Google for the profile (a failure goes to the app logs, not the event log); that route issues no command; it sends a new user to a register route (save the Google account's profile, register the user, link them) and then on to a sign-in route, and sends an existing user straight to the sign-in route (sign the user in, record the attempt as successful), before landing the visitor. Every failure lands on the same page with one error. Nothing after sign-in (trial, entitlement, device) belongs here. Target design for implementing Google authentication; today's code does all of this in one request.",
       "steps": [
         {
           "event": "evt-google-sign-in-started"
@@ -5159,9 +5447,6 @@
           "event": "evt-google-account-profile-saved"
         },
         {
-          "event": "evt-google-account-sign-in-attempt-successful"
-        },
-        {
           "event": "evt-user-registered"
         },
         {
@@ -5169,6 +5454,9 @@
         },
         {
           "event": "evt-user-signed-in"
+        },
+        {
+          "event": "evt-google-account-sign-in-attempt-successful"
         },
         {
           "event": "evt-google-consent-refused"

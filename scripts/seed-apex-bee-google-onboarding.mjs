@@ -21,6 +21,12 @@ const ids = {
   cmdStarted: "cmd-record-google-sign-in-started",
   evtStarted: "evt-google-sign-in-started",
   cmdResponse: "cmd-record-google-sign-in-response",
+  table: "data-table-google-accounts",
+  cmdSave: "cmd-save-google-account-profile",
+  cmdLink: "cmd-link-google-account-with-user",
+  cmdRegister: "cmd-register-user",
+  routeRegister: "bridge-register-google-user-route",
+  routeSignIn: "bridge-sign-in-google-user-route",
   cmdFetch: "cmd-record-google-account-sign-in",
   evtAttemptOk: "evt-google-account-sign-in-attempt-successful",
   streamAccount: "stream-google-account",
@@ -33,12 +39,18 @@ const ids = {
   evtLinked: "evt-google-account-linked-with-user",
 };
 
-// User Registered also carries the user's hashed first and last name.
+// User Registered holds the user's personal values encrypted, not hashed: each is encrypted with Cloak using the
+// user's own privacy key, so it can be decrypted and shown again, and is lost for good once the key is deleted.
 {
   const reg = doc.nodes.find((n) => n.id === "evt-user-registered");
-  for (const [name, text] of [["hashed_first_name", "First name"], ["hashed_last_name", "Last name"]]) {
-    if (!reg.fields.some((x) => x.name === name)) reg.fields.push({ name, type: "string", description: `${text} of the person who registered. Stored hashed, not plain. Empty when Google did not give it.` });
+  const personal = [["email", "Email address"], ["first_name", "First name"], ["last_name", "Last name"]];
+  for (const [name, text] of personal) {
+    const field = reg.fields.find((x) => x.name === `hashed_${name}` || x.name === `encrypted_${name}`);
+    const description = `${text} of the person who registered. Stored encrypted with the user's privacy key (Cloak), not plain.${name === "email" ? "" : " Empty when Google did not give it."}`;
+    if (field) Object.assign(field, { name: `encrypted_${name}`, description });
+    else reg.fields.push({ name: `encrypted_${name}`, type: "string", description });
   }
+  reg.notes = "Standalone for now. The personal values are stored encrypted with the user's privacy key, not plain. Not wired to a command yet.";
 }
 
 // User Registered is a fact about the user, so it lives in the user's stream (the key is the user ID).
@@ -51,7 +63,13 @@ if (!doc.streams.some((x) => x.id === CONTEXT_STREAM)) {
 
 if (!doc.streams.some((x) => x.id === ids.streamAccount)) {
   const order = Math.max(...doc.streams.map((x) => x.order ?? 0)) + 1;
-  doc.streams.push({ id: ids.streamAccount, name: "google account", band: "events", order, streamPattern: "google-account-{googleAccountId}" });
+  doc.streams.push({ id: ids.streamAccount, name: "google user account", band: "events", order, streamPattern: "google-user-account-{googleUserAccountId}" });
+}
+
+{
+  const account = doc.streams.find((x) => x.id === ids.streamAccount);
+  account.name = "google user account";
+  account.streamPattern = "google-user-account-{googleUserAccountId}";
 }
 
 // Every stream in this story sits in one context: a customer wanting access to the app.
@@ -92,13 +110,8 @@ doc.nodes.push(
     f("authorization_code", "string", "The one-time code Google put in the redirect back to ApexBee. Present when the visitor approved. Only the route keeps it; no event does."),
     f("error", "string", "Google's error value. access_denied means the visitor refused; any other value means Google could not complete the request."),
   ], "Issued by Handle Google Consent Response Route, which works out the case from Google's redirect: a code means consent was granted, the error access_denied means the visitor refused, any other error means the consent request failed, each in the attempt's stream. A missing or mismatched state cannot be tied to an attempt, so nothing is recorded and the visitor is told sign-in could not be completed."),
-  command(ids.cmdFetch, "Record Google Account Sign-In", [
-    { label: "New Google account", produces: [ids.evtFetched, ids.evtLinked, ids.evtAttemptOk] },
-    { label: "Existing Google account", produces: [ids.evtAttemptOk] },
-  ], [
-    f("google_sign_in_attempt_id", "uuid", "The sign-in attempt this profile came from. Carried as a plain field on Google Account Sign-In Attempt Successful."),
-    f("google_account_id", "string", "Google's own stable ID for the account. The key of the Google account stream."),
-    f("user_id", "uuid", "The user this Google account belongs to, worked out from their email. Carried on Google Account Linked With User when the account is new."),
+  command(ids.cmdSave, "Save Google Account Profile", [{ label: "Saved", produces: [ids.evtFetched] }], [
+    f("google_user_account_id", "string", "The Google user account ID: Google's own stable ID for the person's Google account. The key of the Google user account stream."),
     f("email", "string", "The user's email address."),
     f("verified_email", "boolean", "True when Google has verified the email."),
     f("name", "string", "The user's full name. Google may leave it out."),
@@ -107,16 +120,24 @@ doc.nodes.push(
     f("picture", "string", "Link to the user's profile picture."),
     f("locale", "string", "The user's preferred language, for example en."),
     f("hd", "string", "The user's Google Workspace domain. Only sent for Workspace accounts."),
-  ], "Issued first by Fetch User Google Profile Route once Google has handed over the user's details. It is dispatched to the Google account's own stream (keyed by the Google account ID) and works out for itself whether the account is new. The first time a Google account signs in, it saves the profile and records the attempt as successful. Every later time, it only records the attempt as successful; the profile is saved once. If the fetch itself fails (code rejected, Google unreachable, no email, email not verified) nothing is dispatched: the route writes the failure to the app logs and redirects to the Landing Page with a sign-in error."),
-  command(ids.cmdSignIn, "Sign In User", [
-    { label: "New user", produces: ["evt-user-registered", ids.evtSignedIn] },
-    { label: "Existing user", produces: [ids.evtSignedIn] },
-  ], [
-    f("user_id", "uuid", "The user's ID, worked out from their email so the same person always gets the same ID."),
-    f("email", "string", "The user's email address from Google. Open question: hashed or plain."),
-    f("first_name", "string", "The user's first name from Google. Hashed before it is stored on User Registered. Google may leave it out."),
-    f("last_name", "string", "The user's last name from Google. Hashed before it is stored on User Registered. Google may leave it out."),
-  ], "Issued second by Fetch User Google Profile Route, after the profile is saved. The command works out for itself whether the user is new: it is dispatched to the user's own stream (keyed by their email), and an empty stream means a new user. New user: registers them and signs them in. Existing user: signs them in, with no registration. The route does not look anything up and does not read anything back."),
+  ], "Issued first by Register Google User Route, for a new user. It is dispatched to the Google user account's own stream (keyed by the Google user account ID) and saves the profile Google handed over. It has no error outcome: the route only runs for a new user."),
+  command(ids.cmdRegister, "Register User", [{ label: "Registered", produces: ["evt-user-registered"] }], [
+    f("user_id", "uuid", "The new user's ID. A fresh ID generated by Register Google User Route; nothing is worked out from the email."),
+    f("email", "string", "The user's email address from Google. Encrypted with the user's privacy key before it is stored on User Registered."),
+    f("first_name", "string", "The user's first name from Google (its given_name). Encrypted with the user's privacy key before it is stored on User Registered. Google may leave it out."),
+    f("last_name", "string", "The user's last name from Google (its family_name). Encrypted with the user's privacy key before it is stored on User Registered. Google may leave it out."),
+  ], "Issued second by Register Google User Route, after the profile is saved. It is dispatched to the user's own stream (keyed by the user ID) and registers the user. It has no error outcome: the route only runs for a new user. It runs before the link, so the user exists when the Google account is linked to them."),
+  command(ids.cmdLink, "Link Google Account With User", [{ label: "Linked", produces: [ids.evtLinked] }], [
+    f("google_user_account_id", "string", "The Google user account ID: Google's own stable ID for the person's Google account. The key of the Google user account stream."),
+    f("user_id", "uuid", "The user the Google account is linked to. Already registered by Register User."),
+  ], "Issued third by Register Google User Route, once the user is registered. It is dispatched to the Google user account's own stream and links the account with the user."),
+  command(ids.cmdFetch, "Record Google Account Sign-In", [{ label: "Successful", produces: [ids.evtAttemptOk] }], [
+    f("google_sign_in_attempt_id", "uuid", "The sign-in attempt this came from. Carried as a plain field on Google Account Sign-In Attempt Successful."),
+    f("google_user_account_id", "string", "The Google user account ID: Google's own stable ID for the person's Google account. The key of the Google user account stream."),
+  ], "Issued second by Sign In Google User Route, after the user is signed in, for new and existing users alike. It is dispatched to the Google user account's own stream and records that the sign-in attempt got this Google account."),
+  command(ids.cmdSignIn, "Sign In User", [{ label: "Signed in", produces: [ids.evtSignedIn] }], [
+    f("user_id", "uuid", "The user to sign in. Read from the Existing Google Account table by the Google user account ID."),
+  ], "Issued first by Sign In Google User Route. Signs the user in, whether they are new or existing.")
 );
 
 // --- Events
@@ -136,18 +157,18 @@ doc.nodes.push(
     f("google_sign_in_attempt_id", "uuid", "ID of this Google sign-in attempt."),
   ], 1),
   event(ids.evtFetched, "Google Account Profile Saved", [
-    f("google_account_id", "string", "Google's own stable ID for the account. A plain identifier, not hashed."),
-    f("hashed_email", "string", "The user's email address. Stored hashed, not plain."),
+    f("google_user_account_id", "string", "The Google user account ID: Google's own stable ID for the person's Google account. A plain identifier, not encrypted."),
+    f("encrypted_email", "string", "The user's email address. Stored encrypted with the Google user's privacy key (Cloak), not plain."),
     f("verified_email", "boolean", "True when Google has verified the email."),
-    f("hashed_name", "string", "The user's full name. Stored hashed, not plain. Empty when Google did not give it."),
-    f("hashed_given_name", "string", "The user's first name. Stored hashed, not plain. Empty when Google did not give it."),
-    f("hashed_family_name", "string", "The user's last name. Stored hashed, not plain. Empty when Google did not give it."),
-    f("hashed_picture", "string", "Link to the user's profile picture. Stored hashed, not plain."),
+    f("encrypted_name", "string", "The user's full name. Stored encrypted with the Google user's privacy key (Cloak), not plain. Empty when Google did not give it."),
+    f("encrypted_given_name", "string", "The user's first name. Stored encrypted with the Google user's privacy key (Cloak), not plain. Empty when Google did not give it."),
+    f("encrypted_family_name", "string", "The user's last name. Stored encrypted with the Google user's privacy key (Cloak), not plain. Empty when Google did not give it."),
+    f("encrypted_picture", "string", "Link to the user's profile picture. Stored encrypted with the Google user's privacy key (Cloak), not plain."),
     f("locale", "string", "The user's preferred language, for example en."),
-    f("hashed_hd", "string", "The user's Google Workspace domain. Stored hashed, not plain. Only present for Workspace accounts."),
+    f("encrypted_hd", "string", "The user's Google Workspace domain. Stored encrypted with the Google user's privacy key (Cloak), not plain. Only present for Workspace accounts."),
   ], 0),
   event(ids.evtAttemptOk, "Google Account Sign-In Attempt Successful", [
-    f("google_account_id", "string", "Google's own stable ID for the account the attempt got. The key of the Google account stream. A plain identifier, not hashed."),
+    f("google_user_account_id", "string", "The Google user account ID the attempt got: Google's own stable ID for the person's Google account. The key of the Google user account stream. A plain identifier, not encrypted."),
     f("google_sign_in_attempt_id", "uuid", "ID of the sign-in attempt. Just a plain field here, not the stream key."),
   ], 2),
   event(ids.evtRefused, "Google Consent Refused", [
@@ -157,9 +178,9 @@ doc.nodes.push(
     f("google_sign_in_attempt_id", "uuid", "ID of the sign-in attempt."),
     f("error", "string", "Google's error value, for example server_error or temporarily_unavailable. Never access_denied: that is a refusal."),
   ], 5),
-  // Joins the Google account's stream, keyed by the Google account ID, next to Google Account Profile Saved.
+  // Joins the Google account's stream, keyed by the Google user account ID, next to Google Account Profile Saved.
   event(ids.evtLinked, "Google Account Linked With User", [
-    f("google_account_id", "string", "Google's own stable ID for the account. The key of the Google account stream. A plain identifier, not hashed."),
+    f("google_user_account_id", "string", "The Google user account ID: Google's own stable ID for the person's Google account. The key of the Google user account stream. A plain identifier, not encrypted."),
     f("user_id", "uuid", "The user the Google account was linked to."),
   ], 1, "Not in ApexBee yet. Only happens the first time a Google account signs in: it is linked to its user then."),
   {
@@ -214,16 +235,15 @@ doc.nodes.push(
     ],
     notes: "Where Google sends the visitor back, with a code on success or an error on refusal. Checks the state against the session, then issues Record Google Consent Response. A code redirects to Fetch User Google Profile Route, keeping the attempt ID and the code in the session (never in the URL). A refusal, or a missing or mismatched state, redirects to the Landing Page with a sign-in error." },
   { ...base, type: "bridge", faces: "external", id: ids.verify, name: "Fetch User Google Profile Route", streamId: "lane-visitor",
-    appRoute: true, externalName: "Google's OAuth Token And UserInfo API",
+    appRoute: true, externalName: "Google's OAuth Token And UserInfo API", observes: [ids.table],
     fields: [
-      { ...f("google_sign_in_attempt_id", "uuid", "The attempt ID saved in the session by Initiate Google Sign-In Route."), source: "session" },
       { ...f("authorization_code", "string", "The one-time code saved in the session by Handle Google Consent Response Route. Removed from the session once used."), source: "session" },
       { ...f("client_id", "string", "ApexBee's Google app ID, read from configuration."), source: "config" },
       { ...f("client_secret", "string", "ApexBee's Google app secret, read from configuration. Never shown to the visitor."), source: "config" },
       { ...f("redirect_uri", "string", "The same return address used to start the sign-in, saved in the session by Initiate Google Sign-In Route. Google checks that it matches."), source: "session" },
       { ...f("grant_type", "string", "Always the fixed value authorization_code."), source: "config" },
       { ...f("access_token", "string", "Short-lived token from the token call. Used once to ask for the profile and never kept."), source: "externalApiResponse" },
-      { ...f("id", "string", "Google's own stable ID for the account."), source: "externalApiResponse" },
+      { ...f("id", "string", "The Google user account ID: Google's own stable ID for the person's Google account."), source: "externalApiResponse" },
       { ...f("email", "string", "The user's email address from Google's response."), source: "externalApiResponse" },
       { ...f("verified_email", "boolean", "True when Google has verified the email. The route fails the fetch when it is false."), source: "externalApiResponse" },
       { ...f("name", "string", "The user's full name from Google's response. Google may leave it out."), source: "externalApiResponse" },
@@ -232,15 +252,58 @@ doc.nodes.push(
       { ...f("picture", "string", "Link to the user's profile picture."), source: "externalApiResponse" },
       { ...f("locale", "string", "The user's preferred language, for example en."), source: "externalApiResponse" },
       { ...f("hd", "string", "The user's Google Workspace domain. Only sent for Workspace accounts."), source: "externalApiResponse" },
-      { ...f("return_to", "string", "Where to send the visitor once signed in, saved in the session by Initiate Google Sign-In Route."), source: "session" },
-      { ...f("user_id", "uuid", "The user's ID, worked out from their email, saved so the visitor is signed in."), source: "sessionSaved" },
+      { ...f("google_user_account_id", "string", "The Google user account ID, looked up here. If a row exists the person is an existing user; if not, a new one."), source: "dataTable" },
+      { ...f("google_user_account_id", "string", "The Google user account ID: Google's own stable ID for the person's Google account, kept for the next routes."), source: "sessionSaved" },
+      { ...f("email", "string", "The user's email address, kept for Register Google User Route."), source: "sessionSaved" },
+      { ...f("verified_email", "boolean", "True when Google has verified the email, kept for Register Google User Route."), source: "sessionSaved" },
+      { ...f("name", "string", "The user's full name, kept for Register Google User Route. Google may leave it out."), source: "sessionSaved" },
+      { ...f("given_name", "string", "The user's first name, kept for Register Google User Route. Google may leave it out."), source: "sessionSaved" },
+      { ...f("family_name", "string", "The user's last name, kept for Register Google User Route. Google may leave it out."), source: "sessionSaved" },
+      { ...f("picture", "string", "Link to the user's profile picture, kept for Register Google User Route."), source: "sessionSaved" },
+      { ...f("locale", "string", "The user's preferred language, kept for Register Google User Route."), source: "sessionSaved" },
+      { ...f("hd", "string", "The user's Google Workspace domain, kept for Register Google User Route. Only sent for Workspace accounts."), source: "sessionSaved" },
     ],
-    notes: "ApexBee's own route. Trades the code for the user's details with Google, then issues Record Google Account Sign-In, then Sign In User. Success: saves the user's ID in the session, signing the visitor in, and redirects to where they were going (the Landing Page). Failure (code rejected, Google unreachable, no email, email not verified): writes the failure to the app logs and redirects to the Landing Page with a sign-in error. The code is removed from the session once used, so a reload finds nothing to fetch with." },
+    notes: "ApexBee's own route. Trades the code for the user's details with Google. It issues no command: it keeps the details in the session and redirects. It looks the Google user account ID up in the Existing Google Account table, only to tell whether the person is new or existing; it does not read a user ID and keeps none. A new user goes to Register Google User Route, which then redirects to Sign In Google User Route. An existing user goes straight to Sign In Google User Route. Failure (code rejected, Google unreachable, no email, email not verified): writes the failure to the app logs and redirects to the Landing Page with a sign-in error. The code is removed from the session once used, so a reload finds nothing to fetch with. The details sit in the session cookie, which is signed but not encrypted." },
+  { ...base, type: "bridge", faces: "internal", id: ids.routeRegister, name: "Register Google User Route", streamId: "lane-visitor",
+    appRoute: true,
+    fields: [
+      { ...f("google_user_account_id", "string", "The Google user account ID: Google's own stable ID for the person's Google account, saved by Fetch User Google Profile Route."), source: "session" },
+      { ...f("email", "string", "The user's email address, saved by Fetch User Google Profile Route."), source: "session" },
+      { ...f("verified_email", "boolean", "True when Google has verified the email, saved by Fetch User Google Profile Route."), source: "session" },
+      { ...f("name", "string", "The user's full name, saved by Fetch User Google Profile Route."), source: "session" },
+      { ...f("given_name", "string", "The user's first name, saved by Fetch User Google Profile Route."), source: "session" },
+      { ...f("family_name", "string", "The user's last name, saved by Fetch User Google Profile Route."), source: "session" },
+      { ...f("picture", "string", "Link to the user's profile picture, saved by Fetch User Google Profile Route."), source: "session" },
+      { ...f("locale", "string", "The user's preferred language, saved by Fetch User Google Profile Route."), source: "session" },
+      { ...f("hd", "string", "The user's Google Workspace domain, saved by Fetch User Google Profile Route."), source: "session" },
+    ],
+    notes: "ApexBee's own route. Only reached for a new user. It generates the new user's ID itself, then issues three commands in order: Save Google Account Profile, Register User, Link Google Account With User. Then redirects to Sign In Google User Route. It does not sign anyone in itself. It has no error outcome." },
+  { ...base, type: "bridge", faces: "internal", id: ids.routeSignIn, name: "Sign In Google User Route", streamId: "lane-visitor",
+    appRoute: true,
+    fields: [
+      { ...f("google_sign_in_attempt_id", "uuid", "The attempt ID saved in the session by Initiate Google Sign-In Route."), source: "session" },
+      { ...f("google_user_account_id", "string", "The Google user account ID: Google's own stable ID for the person's Google account, saved by Fetch User Google Profile Route."), source: "session" },
+      { ...f("user_id", "uuid", "The user this Google user account ID belongs to, read from the Existing Google Account table. It is what the route signs in."), source: "dataTable" },
+      { ...f("return_to", "string", "Where to send the visitor once signed in, saved in the session by Initiate Google Sign-In Route."), source: "session" },
+      { ...f("user_id", "uuid", "The signed-in user's ID. Saving it in the session is what signs the visitor in, and only happens after both commands succeed."), source: "sessionSaved" },
+    ],
+    notes: "ApexBee's own route. Reached by a new user after Register Google User Route, and by an existing user straight from Fetch User Google Profile Route. Reads the user ID from the Existing Google Account table by the Google user account ID. Issues two commands in order: Sign In User, then Record Google Account Sign-In. Success: saves the user's ID in the session, signing the visitor in, and redirects to where they were going (the Landing Page). Failure: writes the failure to the app logs and redirects to the Landing Page with a sign-in error." },
 );
 
 doc.nodes.push({
   ...base, type: "screen", id: ids.landing, name: "Landing Page", streamId: "lane-visitor", actor: "Visitor", bindings: [],
   notes: "Where the flow starts and ends. It holds the Sign In With Google button. The visitor comes back here signed in, or sees one sign-in error message whichever step failed. It does not issue a command.",
+});
+
+// --- Data table: which Google accounts are known, and the user each belongs to
+doc.nodes.push({
+  ...base, type: "dataTable", id: ids.table, name: "Existing Google Account", streamId: "lane-writes",
+  fields: [
+    tableField("google_user_account_id", "string", ids.evtFetched),
+    tableField("user_id", "uuid", ids.evtLinked),
+  ],
+  fedBy: [ids.evtFetched, ids.evtLinked],
+  notes: "One row per Google account: the Google user account ID from Google Account Profile Saved, and the user it was linked to from Google Account Linked With User. Fetch User Google Profile Route looks the Google user account ID up in it to tell a new person from an existing one. Sign In Google User Route reads the user ID from it. Open point: a table is filled after the events, so the row might not be there yet when Sign In Google User Route runs right after Register Google User Route.",
 });
 
 // --- Outside entities (internal bridges face none)
@@ -256,7 +319,7 @@ doc.nodes.push(
     f("id_token", "string", "A signed token holding the user's identity. Sent because the sign-in asks for openid."),
   ], notes: "POST https://oauth2.googleapis.com/token with a form body (application/x-www-form-urlencoded), not JSON. All five sent fields are required. A refresh_token is also returned, but only when the sign-in asks for offline access, which ApexBee does not." },
   { ...external("ext-google-userinfo-api", "Google's UserInfo API", "api"), returnedFields: [
-    f("id", "string", "Google's own stable ID for the account."),
+    f("id", "string", "The Google user account ID: Google's own stable ID for the person's Google account."),
     f("email", "string", "The user's email address."),
     f("verified_email", "boolean", "True when Google has verified the email."),
     f("name", "string", "The user's full name. Google may leave it out."),
@@ -297,29 +360,40 @@ edge("produces", ids.cmdResponse, ids.evtRequestFailed);
 // Handle Google Consent Response Route: a code carries on, anything else ends at the landing page.
 edge("redirectsTo", ids.ret, ids.verify);
 edge("redirectsTo", ids.ret, ids.landing);
-// Fetch User Google Profile Route calls Google itself, records the check and redirects by what it found.
-edge("issues", ids.verify, ids.cmdFetch);
-edge("issues", ids.verify, ids.cmdSignIn);
-edge("produces", ids.cmdFetch, ids.evtFetched);
-edge("produces", ids.cmdFetch, ids.evtLinked);
-edge("produces", ids.cmdFetch, ids.evtAttemptOk);
-edge("produces", ids.cmdSignIn, "evt-user-registered");
-edge("produces", ids.cmdSignIn, ids.evtSignedIn);
+// Fetch User Google Profile Route calls Google, issues nothing, and redirects by whether the user is new.
+edge("updates", ids.evtFetched, ids.table);
+edge("updates", ids.evtLinked, ids.table);
+edge("observes", ids.table, ids.verify);
+edge("observes", ids.table, ids.routeSignIn);
+edge("redirectsTo", ids.verify, ids.routeRegister);
+edge("redirectsTo", ids.verify, ids.routeSignIn);
 edge("redirectsTo", ids.verify, ids.landing);
+edge("issues", ids.routeRegister, ids.cmdSave);
+edge("issues", ids.routeRegister, ids.cmdRegister);
+edge("issues", ids.routeRegister, ids.cmdLink);
+edge("produces", ids.cmdSave, ids.evtFetched);
+edge("produces", ids.cmdRegister, "evt-user-registered");
+edge("produces", ids.cmdLink, ids.evtLinked);
+edge("redirectsTo", ids.routeRegister, ids.routeSignIn);
+edge("issues", ids.routeSignIn, ids.cmdSignIn);
+edge("issues", ids.routeSignIn, ids.cmdFetch);
+edge("produces", ids.cmdFetch, ids.evtAttemptOk);
+edge("produces", ids.cmdSignIn, ids.evtSignedIn);
+edge("redirectsTo", ids.routeSignIn, ids.landing);
 // --- Story
 doc.stories.push({
   id: "story-google-auth",
   name: "Google Auth",
   description:
-    "DRAFT sketch: a visitor clicks Sign In With Google, approves on Google's page, and Google sends them back with a one-time code; the response route records it (consent granted, refused, or the request failed) and redirects to a route that calls Google for the profile (fetched; a failure goes to the app logs, not the event log); a final route registers a new user or signs a returning one in and lands the visitor, and every failure lands on the same page with one error. Each route works out its own outcome and issues one command; nothing reads events back. Nothing after sign-in (trial, entitlement, device) belongs here. Target design for implementing Google authentication; today's code does all of this in one request.",
+    "DRAFT sketch: a visitor clicks Sign In With Google, approves on Google's page, and Google sends them back with a one-time code; the response route records it (consent granted, refused, or the request failed) and redirects to a route that calls Google for the profile (a failure goes to the app logs, not the event log); that route issues no command; it sends a new user to a register route (save the Google account's profile, register the user, link them) and then on to a sign-in route, and sends an existing user straight to the sign-in route (sign the user in, record the attempt as successful), before landing the visitor. Every failure lands on the same page with one error. Nothing after sign-in (trial, entitlement, device) belongs here. Target design for implementing Google authentication; today's code does all of this in one request.",
   steps: [
     { event: ids.evtStarted },
     { event: ids.evtGranted },
     { event: ids.evtFetched },
-    { event: ids.evtAttemptOk },
     { event: "evt-user-registered" },
     { event: ids.evtLinked },
     { event: ids.evtSignedIn },
+    { event: ids.evtAttemptOk },
     { event: ids.evtRefused },
     { event: ids.evtRequestFailed },
   ],
@@ -331,8 +405,8 @@ for (const id of [ids.evtFetched, ids.evtLinked, ids.evtAttemptOk]) doc.nodes.fi
 const ATTEMPT = "Google Sign-In Attempt";
 const tags = new Map([
   ...[ids.cmdStarted, ids.cmdResponse, ids.evtStarted, ids.evtGranted, ids.evtRefused, ids.evtRequestFailed].map((id) => [id, ATTEMPT]),
-  ...[ids.cmdFetch, ids.evtFetched, ids.evtLinked, ids.evtAttemptOk].map((id) => [id, "Google Account"]),
-  ...[ids.cmdSignIn, ids.evtSignedIn, "evt-user-registered"].map((id) => [id, "User"]),
+  ...[ids.cmdSave, ids.cmdLink, ids.cmdFetch, ids.evtFetched, ids.evtLinked, ids.evtAttemptOk].map((id) => [id, "Google User Account"]),
+  ...[ids.cmdRegister, ids.cmdSignIn, ids.evtSignedIn, "evt-user-registered"].map((id) => [id, "User"]),
 ]);
 for (const n of doc.nodes) if (tags.has(n.id)) n.streamTag = tags.get(n.id);
 
