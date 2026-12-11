@@ -1,5 +1,5 @@
 import type { BlueprintDocument } from "@schema/document.js";
-import type { OutcomeBox } from "./outcomes";
+import { BOX_GAP, EVENT_GAP, type OutcomeBox } from "./outcomes";
 import { INTER_COL_GAP, NODE_W, type NodePosition } from "./layoutMetrics";
 
 type Size = { width: number; height: number };
@@ -83,7 +83,6 @@ export function centerCommandsOverEvents(
 ): Map<string, NodePosition> {
   const next = new Map(positions);
   const widthOf = (id: string) => sizes.get(id)?.width ?? NODE_W;
-  const issuerCentres = new Map<string, number[]>();
   for (const commandId of new Set(boxes.map((b) => b.commandId))) {
     const eventIds = boxes.filter((b) => b.commandId === commandId).flatMap((b) => b.eventIds);
     const spans = eventIds.flatMap((id) => {
@@ -94,20 +93,84 @@ export function centerCommandsOverEvents(
     const centre = (Math.min(...spans.map((s) => s.left)) + Math.max(...spans.map((s) => s.right))) / 2;
     const command = next.get(commandId);
     if (command) next.set(commandId, { ...command, x: centre - widthOf(commandId) / 2 });
-    for (const e of doc.edges) {
-      if (e.rel === "issues" && e.to === commandId) issuerCentres.set(e.from, [...(issuerCentres.get(e.from) ?? []), centre]);
+  }
+  // Whatever issues several commands stands over the middle of them, plain commands included. An issuer of
+  // one command with outcomes stands over that command, which already sits over its events.
+  const boxed = new Set(boxes.map((b) => b.commandId));
+  const issued = new Map<string, string[]>();
+  for (const e of doc.edges) {
+    if (e.rel === "issues") issued.set(e.from, [...(issued.get(e.from) ?? []), e.to]);
+  }
+  for (const [id, commandIds] of issued) {
+    if (commandIds.length < 2 && !commandIds.some((c) => boxed.has(c))) continue;
+    const centres = commandIds.flatMap((c) => {
+      const p = next.get(c);
+      return p ? [p.x + widthOf(c) / 2] : [];
+    });
+    const p = next.get(id);
+    if (p && centres.length) next.set(id, { ...p, x: centres.reduce((x, y) => x + y, 0) / centres.length - widthOf(id) / 2 });
+  }
+  return next;
+}
+
+/**
+ * Each command's outcome boxes sit as one tidy row: cards close together (a small gap inside a box, a larger one
+ * between boxes, however far packing pushed them), all with the same top. Runs after packing, before centring.
+ */
+export function tidyOutcomeGroups(
+  positions: Map<string, NodePosition>,
+  sizes: ReadonlyMap<string, Size>,
+  boxes: readonly OutcomeBox[],
+): Map<string, NodePosition> {
+  const next = new Map(positions);
+  const widthOf = (id: string) => sizes.get(id)?.width ?? NODE_W;
+  for (const commandId of new Set(boxes.map((b) => b.commandId))) {
+    const list = boxes.filter((b) => b.commandId === commandId);
+    const all = list.flatMap((b) => b.eventIds).filter((id) => positions.has(id));
+    if (!all.length) continue;
+    const top = Math.min(...all.map((id) => positions.get(id)!.y));
+    let x = Math.min(...all.map((id) => positions.get(id)!.x));
+    for (const box of list) {
+      const ids = box.eventIds.filter((id) => positions.has(id));
+      ids.forEach((id, i) => {
+        next.set(id, { ...positions.get(id)!, x, y: top });
+        x += widthOf(id) + (i === ids.length - 1 ? BOX_GAP : EVENT_GAP);
+      });
     }
   }
-  // Whatever issues several commands stands over the middle of them, plain commands included.
-  const boxed = new Set(boxes.map((b) => b.commandId));
-  for (const [id, centres] of issuerCentres) {
-    for (const e of doc.edges) {
-      if (e.rel !== "issues" || e.from !== id || boxed.has(e.to)) continue;
-      const p = positions.get(e.to);
-      if (p) centres.push(p.x + widthOf(e.to) / 2);
-    }
-    const p = next.get(id);
-    if (p) next.set(id, { ...p, x: centres.reduce((a, b) => a + b, 0) / centres.length - widthOf(id) / 2 });
+  return next;
+}
+
+/**
+ * A data table that feeds one of the app's own routes sits right under the first of them, so the table and what it
+ * feeds read as one pair. Left where it is if that spot is already taken.
+ */
+export function placeTablesUnderRoutes(
+  doc: BlueprintDocument,
+  positions: Map<string, NodePosition>,
+  sizes: ReadonlyMap<string, Size>,
+): Map<string, NodePosition> {
+  const next = new Map(positions);
+  const widthOf = (id: string) => sizes.get(id)?.width ?? NODE_W;
+  const heightOf = (id: string) => sizes.get(id)?.height ?? 160;
+  for (const table of doc.nodes) {
+    if (table.type !== "dataTable") continue;
+    const routes = doc.edges
+      .filter((e) => e.rel === "observes" && e.from === table.id)
+      .map((e) => doc.nodes.find((n) => n.id === e.to))
+      .filter((n): n is Extract<typeof n, { type: "bridge" }> & {} => n?.type === "bridge" && Boolean(n.appRoute));
+    if (!routes.length) continue;
+    const route = next.get(routes[0]!.id);
+    const at = next.get(table.id);
+    if (!route || !at) continue;
+    const x = route.x + widthOf(routes[0]!.id) / 2 - widthOf(table.id) / 2;
+    const taken = [...next.entries()].some(([id, p]) => {
+      if (id === table.id) return false;
+      const w = widthOf(id);
+      const h = heightOf(id);
+      return p.x < x + widthOf(table.id) && x < p.x + w && p.y < at.y + heightOf(table.id) && at.y < p.y + h;
+    });
+    if (!taken) next.set(table.id, { ...at, x });
   }
   return next;
 }

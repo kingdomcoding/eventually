@@ -47,7 +47,7 @@ import {
 import { StoryBar } from "./StoryBar";
 import { StoryBuilder } from "./StoryBuilder";
 import { statusPill } from "./statusPill";
-import { centerCommandsOverEvents, centerExternalGroups, commandCardIds, secondaryExternalIds } from "./externalSpread";
+import { centerCommandsOverEvents, centerExternalGroups, commandCardIds, placeTablesUnderRoutes, secondaryExternalIds, tidyOutcomeGroups } from "./externalSpread";
 import { scopeDocumentToStory, withoutDatalessExternals } from "./storyScope";
 import { storyById, storyEventIds } from "../src/stories.js";
 import { nextDiagramMode } from "./diagramMode";
@@ -269,8 +269,9 @@ export function BlueprintCanvas() {
     }
     const floating = new Set([...secondaryExternalIds(doc), ...commandCardIds(doc, outcomeBoxes)]);
     const packedBase = packLayout({ positions: morphPositions, streamRows: layout.streamRows }, nodeSizes, floating);
-    const centred = centerCommandsOverEvents(doc, packedBase.positions, nodeSizes, outcomeBoxes);
-    return { ...packedBase, positions: centerExternalGroups(doc, centred, nodeSizes) };
+    const tidied = tidyOutcomeGroups(packedBase.positions, nodeSizes, outcomeBoxes);
+    const centred = centerCommandsOverEvents(doc, tidied, nodeSizes, outcomeBoxes);
+    return { ...packedBase, positions: placeTablesUnderRoutes(doc, centerExternalGroups(doc, centred, nodeSizes), nodeSizes) };
   }, [isMorphing, morphPositions, layout.streamRows, nodeSizes, doc, outcomeBoxes]);
   const displayPositions = packed.positions;
   const packedStreamRows = packed.streamRows;
@@ -823,6 +824,18 @@ export function BlueprintCanvas() {
     const TOP = 14;
     const BOTTOM = 30;
     const out: Node[] = [];
+    // The boxes of one command share a top and a bottom, set by its tallest card.
+    const rows = new Map<string, { minY: number; maxY: number }>();
+    for (const box of outcomeBoxes) {
+      for (const id of box.eventIds) {
+        const p = displayPositions.get(id);
+        if (!p) continue;
+        const row = rows.get(box.commandId) ?? { minY: Infinity, maxY: -Infinity };
+        row.minY = Math.min(row.minY, p.y);
+        row.maxY = Math.max(row.maxY, p.y + (nodeSizes.get(id)?.height ?? NODE_H));
+        rows.set(box.commandId, row);
+      }
+    }
     for (const box of outcomeBoxes) {
       const placed = box.eventIds
         .map((id) => ({ p: displayPositions.get(id), size: nodeSizes.get(id) }))
@@ -830,8 +843,9 @@ export function BlueprintCanvas() {
       if (!placed.length) continue;
       const minX = Math.min(...placed.map((x) => x.p.x));
       const maxX = Math.max(...placed.map((x) => x.p.x + (x.size?.width ?? NODE_W)));
-      const minY = Math.min(...placed.map((x) => x.p.y));
-      const maxY = Math.max(...placed.map((x) => x.p.y + (x.size?.height ?? NODE_H)));
+      const row = rows.get(box.commandId)!;
+      const minY = row.minY;
+      const maxY = row.maxY;
       const width = maxX - minX + PAD * 2;
       const height = maxY - minY + TOP + BOTTOM;
       out.push({

@@ -148,8 +148,8 @@ export function expandOutcomes(doc: BlueprintDocument): { doc: BlueprintDocument
 }
 
 /** Gaps (px) for outcome groups: between events in a box, between boxes of one command, and between groups. */
-const EVENT_GAP = 32;
-const BOX_GAP = 80;
+export const EVENT_GAP = 32;
+export const BOX_GAP = 80;
 const GROUP_GAP = 240;
 const TABLE_GAP = 56;
 
