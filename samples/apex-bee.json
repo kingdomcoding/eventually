@@ -3310,7 +3310,7 @@
     },
     {
       "contextId": "slice-google-onboarding",
-      "status": "new",
+      "status": "exists",
       "type": "bridge",
       "faces": "person",
       "id": "bridge-google-sign-in-button",
@@ -3773,7 +3773,7 @@
     },
     {
       "contextId": "slice-google-onboarding",
-      "status": "new",
+      "status": "exists",
       "type": "screen",
       "id": "scr-google-sign-in-landing",
       "name": "Landing Page",

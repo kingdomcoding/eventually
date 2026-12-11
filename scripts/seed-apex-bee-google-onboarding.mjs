@@ -410,5 +410,8 @@ const tags = new Map([
 ]);
 for (const n of doc.nodes) if (tags.has(n.id)) n.streamTag = tags.get(n.id);
 
+// The landing page and its Sign In With Google button are already in ApexBee (the landing page links to /auth/google).
+for (const id of [ids.landing, ids.button]) doc.nodes.find((n) => n.id === id).status = "exists";
+
 writeFileSync(path, `${JSON.stringify(doc, null, 2)}\n`);
 console.log("Google Auth sketched");
