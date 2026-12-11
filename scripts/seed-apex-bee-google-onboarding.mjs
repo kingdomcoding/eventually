@@ -21,14 +21,25 @@ const ids = {
   cmdStarted: "cmd-record-google-sign-in-started",
   evtStarted: "evt-google-sign-in-started",
   cmdResponse: "cmd-record-google-sign-in-response",
-  cmdFetch: "cmd-record-user-google-profile-fetch",
-  cmdSignIn: "cmd-sign-in-google-user",
+  cmdFetch: "cmd-record-google-account-sign-in",
+  evtAttemptOk: "evt-google-sign-in-attempt-successful",
+  streamAccount: "stream-google-account",
+  cmdSignIn: "cmd-sign-in-user",
   evtGranted: "evt-google-consent-granted",
-  evtFetched: "evt-user-google-profile-fetched",
+  evtFetched: "evt-google-account-profile-saved",
   evtRefused: "evt-google-consent-refused",
   evtRequestFailed: "evt-google-consent-request-failed",
-  evtSignedIn: "evt-google-user-signed-in",
+  evtSignedIn: "evt-user-signed-in",
+  evtLinked: "evt-google-account-linked-with-user",
 };
+
+// User Registered also carries the user's hashed first and last name.
+{
+  const reg = doc.nodes.find((n) => n.id === "evt-user-registered");
+  for (const [name, text] of [["hashed_first_name", "First name"], ["hashed_last_name", "Last name"]]) {
+    if (!reg.fields.some((x) => x.name === name)) reg.fields.push({ name, type: "string", description: `${text} of the person who registered. Stored hashed, not plain. Empty when Google did not give it.` });
+  }
+}
 
 // User Registered is a fact about the user, so it lives in the user's stream (the key is the user ID).
 doc.nodes.find((n) => n.id === "evt-user-registered").streamId = "stream-user";
@@ -37,6 +48,14 @@ if (!doc.streams.some((x) => x.id === CONTEXT_STREAM)) {
   const order = Math.max(...doc.streams.map((x) => x.order ?? 0)) + 1;
   doc.streams.push({ id: CONTEXT_STREAM, name: "customer signs in with google", band: "events", order, streamPattern: "google-sign-in-{googleSignInId}" });
 }
+
+if (!doc.streams.some((x) => x.id === ids.streamAccount)) {
+  const order = Math.max(...doc.streams.map((x) => x.order ?? 0)) + 1;
+  doc.streams.push({ id: ids.streamAccount, name: "google account", band: "events", order, streamPattern: "google-account-{googleAccountId}" });
+}
+
+// Every stream in this story sits in one context: a customer wanting access to the app.
+for (const id of [CONTEXT_STREAM, "stream-user", ids.streamAccount]) doc.streams.find((x) => x.id === id).context = "customer wants access to the app";
 
 // Start clean so re-running changes nothing.
 const old = new Set(
@@ -73,22 +92,38 @@ doc.nodes.push(
     f("authorization_code", "string", "The one-time code Google put in the redirect back to ApexBee. Present when the visitor approved. Only the route keeps it; no event does."),
     f("error", "string", "Google's error value. access_denied means the visitor refused; any other value means Google could not complete the request."),
   ], "Issued by Handle Google Consent Response Route, which works out the case from Google's redirect: a code means consent was granted, the error access_denied means the visitor refused, any other error means the consent request failed, each in the attempt's stream. A missing or mismatched state cannot be tied to an attempt, so nothing is recorded and the visitor is told sign-in could not be completed."),
-  command(ids.cmdFetch, "Record User Google Profile Fetch", [{ label: "Fetched", produces: [ids.evtFetched] }], [
-    f("google_sign_in_attempt_id", "uuid", "The sign-in attempt this fetch belongs to."),
-    f("email", "string", "The user's email address from Google."),
-    f("display_name", "string", "The user's name from Google. Google may leave it out."),
-  ], "Issued first by Fetch User Google Profile Route once Google has handed over the user's details. Always records the fetch, in the attempt's stream. If the fetch itself fails (code rejected, Google unreachable, no email, email not verified) nothing is dispatched: the route writes the failure to the app logs and redirects to the Landing Page with a sign-in error."),
-  command(ids.cmdSignIn, "Sign In Google User", [
+  command(ids.cmdFetch, "Record Google Account Sign-In", [
+    { label: "New Google account", produces: [ids.evtFetched, ids.evtLinked, ids.evtAttemptOk] },
+    { label: "Existing Google account", produces: [ids.evtAttemptOk] },
+  ], [
+    f("google_sign_in_attempt_id", "uuid", "The sign-in attempt this profile came from. Carried as a plain field on Google Sign-In Attempt Successful."),
+    f("google_account_id", "string", "Google's own stable ID for the account. The key of the Google account stream."),
+    f("user_id", "uuid", "The user this Google account belongs to, worked out from their email. Carried on Google Account Linked With User when the account is new."),
+    f("email", "string", "The user's email address."),
+    f("verified_email", "boolean", "True when Google has verified the email."),
+    f("name", "string", "The user's full name. Google may leave it out."),
+    f("given_name", "string", "The user's first name. Google may leave it out."),
+    f("family_name", "string", "The user's last name. Google may leave it out."),
+    f("picture", "string", "Link to the user's profile picture."),
+    f("locale", "string", "The user's preferred language, for example en."),
+    f("hd", "string", "The user's Google Workspace domain. Only sent for Workspace accounts."),
+  ], "Issued first by Fetch User Google Profile Route once Google has handed over the user's details. It is dispatched to the Google account's own stream (keyed by the Google account ID) and works out for itself whether the account is new. The first time a Google account signs in, it saves the profile and records the attempt as successful. Every later time, it only records the attempt as successful; the profile is saved once. If the fetch itself fails (code rejected, Google unreachable, no email, email not verified) nothing is dispatched: the route writes the failure to the app logs and redirects to the Landing Page with a sign-in error."),
+  command(ids.cmdSignIn, "Sign In User", [
     { label: "New user", produces: ["evt-user-registered", ids.evtSignedIn] },
     { label: "Existing user", produces: [ids.evtSignedIn] },
   ], [
     f("user_id", "uuid", "The user's ID, worked out from their email so the same person always gets the same ID."),
     f("email", "string", "The user's email address from Google. Open question: hashed or plain."),
-    f("display_name", "string", "The user's name from Google. Google may leave it out."),
-  ], "Issued second by Fetch User Google Profile Route, after the fetch is recorded. The command works out for itself whether the user is new: it is dispatched to the user's own stream (keyed by their email), and an empty stream means a new user. New user: registers them and signs them in. Existing user: signs them in, with no registration. The route does not look anything up and does not read anything back."),
+    f("first_name", "string", "The user's first name from Google. Hashed before it is stored on User Registered. Google may leave it out."),
+    f("last_name", "string", "The user's last name from Google. Hashed before it is stored on User Registered. Google may leave it out."),
+  ], "Issued second by Fetch User Google Profile Route, after the profile is saved. The command works out for itself whether the user is new: it is dispatched to the user's own stream (keyed by their email), and an empty stream means a new user. New user: registers them and signs them in. Existing user: signs them in, with no registration. The route does not look anything up and does not read anything back."),
 );
 
 // --- Events
+// The next free spot on the user's stream, after everything already there except this story's own events.
+const userStreamNext = () =>
+  1 + Math.max(...doc.nodes.filter((n) => n.type === "event" && n.id !== ids.evtSignedIn && n.streamId === doc.nodes.find((m) => m.id === "evt-user-registered").streamId).map((n) => n.timelineIndex));
+
 const event = (id, name, fields, timelineIndex, notes) => ({
   ...base, type: "event", id, name, streamId: CONTEXT_STREAM, timelineIndex, payload: [], fields, notes,
 });
@@ -100,10 +135,20 @@ doc.nodes.push(
   event(ids.evtGranted, "Google Consent Granted", [
     f("google_sign_in_attempt_id", "uuid", "ID of this Google sign-in attempt."),
   ], 1),
-  event(ids.evtFetched, "User Google Profile Fetched", [
-    f("google_sign_in_attempt_id", "uuid", "ID of the sign-in attempt."),
-    f("email", "string", "The user's email address from Google."),
-    f("display_name", "string", "The user's name from Google."),
+  event(ids.evtFetched, "Google Account Profile Saved", [
+    f("google_account_id", "string", "Google's own stable ID for the account. A plain identifier, not hashed."),
+    f("hashed_email", "string", "The user's email address. Stored hashed, not plain."),
+    f("verified_email", "boolean", "True when Google has verified the email."),
+    f("hashed_name", "string", "The user's full name. Stored hashed, not plain. Empty when Google did not give it."),
+    f("hashed_given_name", "string", "The user's first name. Stored hashed, not plain. Empty when Google did not give it."),
+    f("hashed_family_name", "string", "The user's last name. Stored hashed, not plain. Empty when Google did not give it."),
+    f("hashed_picture", "string", "Link to the user's profile picture. Stored hashed, not plain."),
+    f("locale", "string", "The user's preferred language, for example en."),
+    f("hashed_hd", "string", "The user's Google Workspace domain. Stored hashed, not plain. Only present for Workspace accounts."),
+  ], 0),
+  event(ids.evtAttemptOk, "Google Sign-In Attempt Successful", [
+    f("google_account_id", "string", "Google's own stable ID for the account the attempt got. The key of the Google account stream. A plain identifier, not hashed."),
+    f("google_sign_in_attempt_id", "uuid", "ID of the sign-in attempt. Just a plain field here, not the stream key."),
   ], 2),
   event(ids.evtRefused, "Google Consent Refused", [
     f("google_sign_in_attempt_id", "uuid", "ID of the sign-in attempt."),
@@ -112,14 +157,17 @@ doc.nodes.push(
     f("google_sign_in_attempt_id", "uuid", "ID of the sign-in attempt."),
     f("error", "string", "Google's error value, for example server_error or temporarily_unavailable. Never access_denied: that is a refusal."),
   ], 5),
-  // Joins the user's stream, next to User Registered.
+  // Joins the Google account's stream, keyed by the Google account ID, next to Google Account Profile Saved.
+  event(ids.evtLinked, "Google Account Linked With User", [
+    f("google_account_id", "string", "Google's own stable ID for the account. The key of the Google account stream. A plain identifier, not hashed."),
+    f("user_id", "uuid", "The user the Google account was linked to."),
+  ], 1, "Not in ApexBee yet. Only happens the first time a Google account signs in: it is linked to its user then."),
   {
-    ...base, type: "event", id: ids.evtSignedIn, name: "Google User Signed In",
+    ...base, type: "event", id: ids.evtSignedIn, name: "User Signed In",
     streamId: doc.nodes.find((n) => n.id === "evt-user-registered").streamId,
-    timelineIndex:
-      1 + Math.max(...doc.nodes.filter((n) => n.type === "event" && n.id !== ids.evtSignedIn && n.streamId === doc.nodes.find((m) => m.id === "evt-user-registered").streamId).map((n) => n.timelineIndex)),
+    timelineIndex: userStreamNext(),
     payload: [],
-    fields: [f("user_id", "uuid", "The existing user who signed in with Google.")],
+    fields: [f("user_id", "uuid", "The user who signed in, new or existing.")],
     notes: "Not in ApexBee yet: today a returning user's Google sign-in is not recorded as an event.",
   },
 );;
@@ -159,10 +207,10 @@ doc.nodes.push(
     appRoute: true,
     fields: [
       { ...f("state", "string", "Value Google sent back: the sign-in attempt ID. Must match the state in the session. Passed to the command."), source: "url" },
-      { ...f("authorization_code", "string", "The one-time code Google sent back. Missing when the visitor refused."), source: "url" },
+      { ...f("code", "string", "The one-time authorization code Google sent back. Missing when the visitor refused."), source: "url" },
       { ...f("error", "string", "Google's error value (for example access_denied) when the visitor refused or Google hit a problem."), source: "url" },
       { ...f("google_sign_in_attempt_id", "uuid", "The attempt ID the Initiate route saved in the session. Compared with the state Google sent back."), source: "session" },
-      { ...f("authorization_code", "string", "Saved into the session for Fetch User Google Profile Route to use."), source: "sessionSaved" },
+      { ...f("authorization_code", "string", "The code from the URL, saved into the session for Fetch User Google Profile Route to use."), source: "sessionSaved" },
     ],
     notes: "Where Google sends the visitor back, with a code on success or an error on refusal. Checks the state against the session, then issues Record Google Consent Response. A code redirects to Fetch User Google Profile Route, keeping the attempt ID and the code in the session (never in the URL). A refusal, or a missing or mismatched state, redirects to the Landing Page with a sign-in error." },
   { ...base, type: "bridge", faces: "external", id: ids.verify, name: "Fetch User Google Profile Route", streamId: "lane-visitor",
@@ -175,13 +223,19 @@ doc.nodes.push(
       { ...f("redirect_uri", "string", "The same return address used to start the sign-in, saved in the session by Initiate Google Sign-In Route. Google checks that it matches."), source: "session" },
       { ...f("grant_type", "string", "Always the fixed value authorization_code."), source: "config" },
       { ...f("access_token", "string", "Short-lived token from the token call. Used once to ask for the profile and never kept."), source: "externalApiResponse" },
-      { ...f("email", "string", "Verified email from Google's response."), source: "externalApiResponse" },
-      { ...f("verified_email", "boolean", "True when Google has verified the email. The route fails the check when it is false."), source: "externalApiResponse" },
-      { ...f("name", "string", "The visitor's full name from Google's response. Google may leave it out."), source: "externalApiResponse" },
+      { ...f("id", "string", "Google's own stable ID for the account."), source: "externalApiResponse" },
+      { ...f("email", "string", "The user's email address from Google's response."), source: "externalApiResponse" },
+      { ...f("verified_email", "boolean", "True when Google has verified the email. The route fails the fetch when it is false."), source: "externalApiResponse" },
+      { ...f("name", "string", "The user's full name from Google's response. Google may leave it out."), source: "externalApiResponse" },
+      { ...f("given_name", "string", "The user's first name. Google may leave it out."), source: "externalApiResponse" },
+      { ...f("family_name", "string", "The user's last name. Google may leave it out, for example for people with one name."), source: "externalApiResponse" },
+      { ...f("picture", "string", "Link to the user's profile picture."), source: "externalApiResponse" },
+      { ...f("locale", "string", "The user's preferred language, for example en."), source: "externalApiResponse" },
+      { ...f("hd", "string", "The user's Google Workspace domain. Only sent for Workspace accounts."), source: "externalApiResponse" },
       { ...f("return_to", "string", "Where to send the visitor once signed in, saved in the session by Initiate Google Sign-In Route."), source: "session" },
       { ...f("user_id", "uuid", "The user's ID, worked out from their email, saved so the visitor is signed in."), source: "sessionSaved" },
     ],
-    notes: "ApexBee's own route. Trades the code for the user's details with Google, then issues Record User Google Profile Fetch, then Sign In Google User. Success: saves the user's ID in the session, signing the visitor in, and redirects to where they were going (the Landing Page). Failure (code rejected, Google unreachable, no email, email not verified): writes the failure to the app logs and redirects to the Landing Page with a sign-in error. The code is removed from the session once used, so a reload finds nothing to fetch with." },
+    notes: "ApexBee's own route. Trades the code for the user's details with Google, then issues Record Google Account Sign-In, then Sign In User. Success: saves the user's ID in the session, signing the visitor in, and redirects to where they were going (the Landing Page). Failure (code rejected, Google unreachable, no email, email not verified): writes the failure to the app logs and redirects to the Landing Page with a sign-in error. The code is removed from the session once used, so a reload finds nothing to fetch with." },
 );
 
 doc.nodes.push({
@@ -194,8 +248,24 @@ const external = (id, name, kind) => ({ ...base, type: "external", id, name, kin
 doc.nodes.push(
   external("ext-google-sign-in-button", "Visitor", "person"),
   external("ext-google-consent-screen", "Visitor", "person"),
-  { ...external("ext-google-token-api", "Google's OAuth Token API", "api"), notes: "POST https://oauth2.googleapis.com/token with a form body (application/x-www-form-urlencoded), not JSON. All five sent fields are required." },
-  { ...external("ext-google-userinfo-api", "Google's UserInfo API", "api"), notes: "GET https://www.googleapis.com/oauth2/v2/userinfo with the access token in an Authorization: Bearer header." },
+  { ...external("ext-google-token-api", "Google's OAuth Token API", "api"), returnedFields: [
+    f("access_token", "string", "Short-lived token for asking Google for the user's profile."),
+    f("expires_in", "integer", "Seconds until the access token expires."),
+    f("scope", "string", "The permissions the access token carries, space-separated."),
+    f("token_type", "string", "Always Bearer."),
+    f("id_token", "string", "A signed token holding the user's identity. Sent because the sign-in asks for openid."),
+  ], notes: "POST https://oauth2.googleapis.com/token with a form body (application/x-www-form-urlencoded), not JSON. All five sent fields are required. A refresh_token is also returned, but only when the sign-in asks for offline access, which ApexBee does not." },
+  { ...external("ext-google-userinfo-api", "Google's UserInfo API", "api"), returnedFields: [
+    f("id", "string", "Google's own stable ID for the account."),
+    f("email", "string", "The user's email address."),
+    f("verified_email", "boolean", "True when Google has verified the email."),
+    f("name", "string", "The user's full name. Google may leave it out."),
+    f("given_name", "string", "The user's first name. Google may leave it out."),
+    f("family_name", "string", "The user's last name. Google may leave it out."),
+    f("picture", "string", "Link to the user's profile picture."),
+    f("locale", "string", "The user's preferred language, for example en."),
+    f("hd", "string", "The user's Google Workspace domain. Only sent for Workspace accounts."),
+  ], notes: "GET https://www.googleapis.com/oauth2/v2/userinfo with the access token in an Authorization: Bearer header." },
 );
 edge("exchangesWith", ids.button, "ext-google-sign-in-button");
 edge("exchangesWith", ids.consent, "ext-google-consent-screen");
@@ -208,7 +278,7 @@ edge("exchangesWith", ids.verify, "ext-google-token-api", {
 });
 edge("exchangesWith", ids.verify, "ext-google-userinfo-api", {
   presents: ["access_token"],
-  collects: ["email", "verified_email", "name"],
+  collects: ["id", "email", "verified_email", "name", "given_name", "family_name", "picture", "locale", "hd"],
   shownAs: {
     access_token: { name: "access_token", type: "string", description: "Sent in the Authorization header as a Bearer token, not in the body." },
   },
@@ -231,6 +301,8 @@ edge("redirectsTo", ids.ret, ids.landing);
 edge("issues", ids.verify, ids.cmdFetch);
 edge("issues", ids.verify, ids.cmdSignIn);
 edge("produces", ids.cmdFetch, ids.evtFetched);
+edge("produces", ids.cmdFetch, ids.evtLinked);
+edge("produces", ids.cmdFetch, ids.evtAttemptOk);
 edge("produces", ids.cmdSignIn, "evt-user-registered");
 edge("produces", ids.cmdSignIn, ids.evtSignedIn);
 edge("redirectsTo", ids.verify, ids.landing);
@@ -244,17 +316,22 @@ doc.stories.push({
     { event: ids.evtStarted },
     { event: ids.evtGranted },
     { event: ids.evtFetched },
+    { event: ids.evtAttemptOk },
     { event: "evt-user-registered" },
+    { event: ids.evtLinked },
     { event: ids.evtSignedIn },
     { event: ids.evtRefused },
     { event: ids.evtRequestFailed },
   ],
 });
 
+for (const id of [ids.evtFetched, ids.evtLinked, ids.evtAttemptOk]) doc.nodes.find((n) => n.id === id).streamId = ids.streamAccount;
+
 // --- Stream tags: which stream each command writes to and each event lives in.
 const ATTEMPT = "Google Sign-In Attempt";
 const tags = new Map([
-  ...[ids.cmdStarted, ids.cmdResponse, ids.cmdFetch, ids.evtStarted, ids.evtGranted, ids.evtFetched, ids.evtRefused, ids.evtRequestFailed].map((id) => [id, ATTEMPT]),
+  ...[ids.cmdStarted, ids.cmdResponse, ids.evtStarted, ids.evtGranted, ids.evtRefused, ids.evtRequestFailed].map((id) => [id, ATTEMPT]),
+  ...[ids.cmdFetch, ids.evtFetched, ids.evtLinked, ids.evtAttemptOk].map((id) => [id, "Google Account"]),
   ...[ids.cmdSignIn, ids.evtSignedIn, "evt-user-registered"].map((id) => [id, "User"]),
 ]);
 for (const n of doc.nodes) if (tags.has(n.id)) n.streamTag = tags.get(n.id);

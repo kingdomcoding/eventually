@@ -61,7 +61,7 @@ test("scoping narrows the model without copying it", () => {
     assert.ok(scoped.nodes.some((n) => n.id === e.from) && scoped.nodes.some((n) => n.id === e.to));
   }
   // The full model is untouched.
-  assert.equal(sample.nodes.filter((n) => n.type === "event").length, 59);
+  assert.equal(sample.nodes.filter((n) => n.type === "event").length, 61);
 });
 
 test("no story, or an unknown story, means the whole model", () => {

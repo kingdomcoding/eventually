@@ -293,14 +293,16 @@
       "name": "User",
       "band": "events",
       "order": 11,
-      "streamPattern": "user-{userId}"
+      "streamPattern": "user-{userId}",
+      "context": "customer wants access to the app"
     },
     {
       "id": "stream-google-sign-in",
       "name": "customer signs in with google",
       "band": "events",
       "order": 12,
-      "streamPattern": "google-sign-in-{googleSignInId}"
+      "streamPattern": "google-sign-in-{googleSignInId}",
+      "context": "customer wants access to the app"
     },
     {
       "id": "stream-outcome-examples",
@@ -322,6 +324,14 @@
       "band": "events",
       "order": 15,
       "streamPattern": "welcome-example-{accountId}"
+    },
+    {
+      "id": "stream-google-account",
+      "name": "google account",
+      "band": "events",
+      "order": 16,
+      "streamPattern": "google-account-{googleAccountId}",
+      "context": "customer wants access to the app"
     }
   ],
   "nodes": [
@@ -471,6 +481,16 @@
           "name": "hashed_email",
           "type": "string",
           "description": "Email address of the person who registered. Stored as a hashed email, not plain."
+        },
+        {
+          "name": "hashed_first_name",
+          "type": "string",
+          "description": "First name of the person who registered. Stored hashed, not plain. Empty when Google did not give it."
+        },
+        {
+          "name": "hashed_last_name",
+          "type": "string",
+          "description": "Last name of the person who registered. Stored hashed, not plain. Empty when Google did not give it."
         }
       ],
       "notes": "Standalone for now. hashed_email is stored as a hash, not plain. Not wired to a command yet.",
@@ -2932,8 +2952,8 @@
       "contextId": "slice-google-onboarding",
       "status": "new",
       "type": "command",
-      "id": "cmd-record-user-google-profile-fetch",
-      "name": "Record User Google Profile Fetch",
+      "id": "cmd-record-google-account-sign-in",
+      "name": "Record Google Account Sign-In",
       "streamId": "lane-writes",
       "input": [],
       "rejections": [],
@@ -2941,31 +2961,89 @@
         {
           "name": "google_sign_in_attempt_id",
           "type": "uuid",
-          "description": "The sign-in attempt this fetch belongs to."
+          "description": "The sign-in attempt this profile came from. Carried as a plain field on Google Sign-In Attempt Successful."
+        },
+        {
+          "name": "google_account_id",
+          "type": "string",
+          "description": "Google's own stable ID for the account. The key of the Google account stream."
+        },
+        {
+          "name": "user_id",
+          "type": "uuid",
+          "description": "The user this Google account belongs to, worked out from their email. Carried on Google Account Linked With User when the account is new."
         },
         {
           "name": "email",
           "type": "string",
-          "description": "The user's email address from Google."
+          "description": "The user's email address."
         },
         {
-          "name": "display_name",
+          "name": "verified_email",
+          "type": "boolean",
+          "description": "True when Google has verified the email."
+        },
+        {
+          "name": "name",
           "type": "string",
-          "description": "The user's name from Google. Google may leave it out."
+          "description": "The user's full name. Google may leave it out."
+        },
+        {
+          "name": "given_name",
+          "type": "string",
+          "description": "The user's first name. Google may leave it out."
+        },
+        {
+          "name": "family_name",
+          "type": "string",
+          "description": "The user's last name. Google may leave it out."
+        },
+        {
+          "name": "picture",
+          "type": "string",
+          "description": "Link to the user's profile picture."
+        },
+        {
+          "name": "locale",
+          "type": "string",
+          "description": "The user's preferred language, for example en."
+        },
+        {
+          "name": "hd",
+          "type": "string",
+          "description": "The user's Google Workspace domain. Only sent for Workspace accounts."
         }
       ],
-      "notes": "Issued first by Fetch User Google Profile Route once Google has handed over the user's details. Always records the fetch, in the attempt's stream. If the fetch itself fails (code rejected, Google unreachable, no email, email not verified) nothing is dispatched: the route writes the failure to the app logs and redirects to the Landing Page with a sign-in error.",
+      "notes": "Issued first by Fetch User Google Profile Route once Google has handed over the user's details. It is dispatched to the Google account's own stream (keyed by the Google account ID) and works out for itself whether the account is new. The first time a Google account signs in, it saves the profile and records the attempt as successful. Every later time, it only records the attempt as successful; the profile is saved once. If the fetch itself fails (code rejected, Google unreachable, no email, email not verified) nothing is dispatched: the route writes the failure to the app logs and redirects to the Landing Page with a sign-in error.",
       "produces": [
-        "evt-user-google-profile-fetched"
+        "evt-google-account-profile-saved",
+        "evt-google-account-linked-with-user",
+        "evt-google-sign-in-attempt-successful"
       ],
-      "streamTag": "Google Sign-In Attempt"
+      "outcomes": [
+        {
+          "label": "New Google account",
+          "produces": [
+            "evt-google-account-profile-saved",
+            "evt-google-account-linked-with-user",
+            "evt-google-sign-in-attempt-successful"
+          ]
+        },
+        {
+          "label": "Existing Google account",
+          "produces": [
+            "evt-google-sign-in-attempt-successful"
+          ]
+        }
+      ],
+      "streamTag": "Google Account"
     },
     {
       "contextId": "slice-google-onboarding",
       "status": "new",
       "type": "command",
-      "id": "cmd-sign-in-google-user",
-      "name": "Sign In Google User",
+      "id": "cmd-sign-in-user",
+      "name": "Sign In User",
       "streamId": "lane-writes",
       "input": [],
       "rejections": [],
@@ -2981,28 +3059,33 @@
           "description": "The user's email address from Google. Open question: hashed or plain."
         },
         {
-          "name": "display_name",
+          "name": "first_name",
           "type": "string",
-          "description": "The user's name from Google. Google may leave it out."
+          "description": "The user's first name from Google. Hashed before it is stored on User Registered. Google may leave it out."
+        },
+        {
+          "name": "last_name",
+          "type": "string",
+          "description": "The user's last name from Google. Hashed before it is stored on User Registered. Google may leave it out."
         }
       ],
-      "notes": "Issued second by Fetch User Google Profile Route, after the fetch is recorded. The command works out for itself whether the user is new: it is dispatched to the user's own stream (keyed by their email), and an empty stream means a new user. New user: registers them and signs them in. Existing user: signs them in, with no registration. The route does not look anything up and does not read anything back.",
+      "notes": "Issued second by Fetch User Google Profile Route, after the profile is saved. The command works out for itself whether the user is new: it is dispatched to the user's own stream (keyed by their email), and an empty stream means a new user. New user: registers them and signs them in. Existing user: signs them in, with no registration. The route does not look anything up and does not read anything back.",
       "produces": [
         "evt-user-registered",
-        "evt-google-user-signed-in"
+        "evt-user-signed-in"
       ],
       "outcomes": [
         {
           "label": "New user",
           "produces": [
             "evt-user-registered",
-            "evt-google-user-signed-in"
+            "evt-user-signed-in"
           ]
         },
         {
           "label": "Existing user",
           "produces": [
-            "evt-google-user-signed-in"
+            "evt-user-signed-in"
           ]
         }
       ],
@@ -3053,29 +3136,82 @@
       "contextId": "slice-google-onboarding",
       "status": "new",
       "type": "event",
-      "id": "evt-user-google-profile-fetched",
-      "name": "User Google Profile Fetched",
-      "streamId": "stream-google-sign-in",
+      "id": "evt-google-account-profile-saved",
+      "name": "Google Account Profile Saved",
+      "streamId": "stream-google-account",
+      "timelineIndex": 0,
+      "payload": [],
+      "fields": [
+        {
+          "name": "google_account_id",
+          "type": "string",
+          "description": "Google's own stable ID for the account. A plain identifier, not hashed."
+        },
+        {
+          "name": "hashed_email",
+          "type": "string",
+          "description": "The user's email address. Stored hashed, not plain."
+        },
+        {
+          "name": "verified_email",
+          "type": "boolean",
+          "description": "True when Google has verified the email."
+        },
+        {
+          "name": "hashed_name",
+          "type": "string",
+          "description": "The user's full name. Stored hashed, not plain. Empty when Google did not give it."
+        },
+        {
+          "name": "hashed_given_name",
+          "type": "string",
+          "description": "The user's first name. Stored hashed, not plain. Empty when Google did not give it."
+        },
+        {
+          "name": "hashed_family_name",
+          "type": "string",
+          "description": "The user's last name. Stored hashed, not plain. Empty when Google did not give it."
+        },
+        {
+          "name": "hashed_picture",
+          "type": "string",
+          "description": "Link to the user's profile picture. Stored hashed, not plain."
+        },
+        {
+          "name": "locale",
+          "type": "string",
+          "description": "The user's preferred language, for example en."
+        },
+        {
+          "name": "hashed_hd",
+          "type": "string",
+          "description": "The user's Google Workspace domain. Stored hashed, not plain. Only present for Workspace accounts."
+        }
+      ],
+      "streamTag": "Google Account"
+    },
+    {
+      "contextId": "slice-google-onboarding",
+      "status": "new",
+      "type": "event",
+      "id": "evt-google-sign-in-attempt-successful",
+      "name": "Google Sign-In Attempt Successful",
+      "streamId": "stream-google-account",
       "timelineIndex": 2,
       "payload": [],
       "fields": [
         {
+          "name": "google_account_id",
+          "type": "string",
+          "description": "Google's own stable ID for the account the attempt got. The key of the Google account stream. A plain identifier, not hashed."
+        },
+        {
           "name": "google_sign_in_attempt_id",
           "type": "uuid",
-          "description": "ID of the sign-in attempt."
-        },
-        {
-          "name": "email",
-          "type": "string",
-          "description": "The user's email address from Google."
-        },
-        {
-          "name": "display_name",
-          "type": "string",
-          "description": "The user's name from Google."
+          "description": "ID of the sign-in attempt. Just a plain field here, not the stream key."
         }
       ],
-      "streamTag": "Google Sign-In Attempt"
+      "streamTag": "Google Account"
     },
     {
       "contextId": "slice-google-onboarding",
@@ -3122,8 +3258,32 @@
       "contextId": "slice-google-onboarding",
       "status": "new",
       "type": "event",
-      "id": "evt-google-user-signed-in",
-      "name": "Google User Signed In",
+      "id": "evt-google-account-linked-with-user",
+      "name": "Google Account Linked With User",
+      "streamId": "stream-google-account",
+      "timelineIndex": 1,
+      "payload": [],
+      "fields": [
+        {
+          "name": "google_account_id",
+          "type": "string",
+          "description": "Google's own stable ID for the account. The key of the Google account stream. A plain identifier, not hashed."
+        },
+        {
+          "name": "user_id",
+          "type": "uuid",
+          "description": "The user the Google account was linked to."
+        }
+      ],
+      "notes": "Not in ApexBee yet. Only happens the first time a Google account signs in: it is linked to its user then.",
+      "streamTag": "Google Account"
+    },
+    {
+      "contextId": "slice-google-onboarding",
+      "status": "new",
+      "type": "event",
+      "id": "evt-user-signed-in",
+      "name": "User Signed In",
       "streamId": "stream-user",
       "timelineIndex": 1,
       "payload": [],
@@ -3131,7 +3291,7 @@
         {
           "name": "user_id",
           "type": "uuid",
-          "description": "The existing user who signed in with Google."
+          "description": "The user who signed in, new or existing."
         }
       ],
       "notes": "Not in ApexBee yet: today a returning user's Google sign-in is not recorded as an event.",
@@ -3297,9 +3457,9 @@
           "source": "url"
         },
         {
-          "name": "authorization_code",
+          "name": "code",
           "type": "string",
-          "description": "The one-time code Google sent back. Missing when the visitor refused.",
+          "description": "The one-time authorization code Google sent back. Missing when the visitor refused.",
           "source": "url"
         },
         {
@@ -3317,7 +3477,7 @@
         {
           "name": "authorization_code",
           "type": "string",
-          "description": "Saved into the session for Fetch User Google Profile Route to use.",
+          "description": "The code from the URL, saved into the session for Fetch User Google Profile Route to use.",
           "source": "sessionSaved"
         }
       ],
@@ -3377,21 +3537,57 @@
           "source": "externalApiResponse"
         },
         {
+          "name": "id",
+          "type": "string",
+          "description": "Google's own stable ID for the account.",
+          "source": "externalApiResponse"
+        },
+        {
           "name": "email",
           "type": "string",
-          "description": "Verified email from Google's response.",
+          "description": "The user's email address from Google's response.",
           "source": "externalApiResponse"
         },
         {
           "name": "verified_email",
           "type": "boolean",
-          "description": "True when Google has verified the email. The route fails the check when it is false.",
+          "description": "True when Google has verified the email. The route fails the fetch when it is false.",
           "source": "externalApiResponse"
         },
         {
           "name": "name",
           "type": "string",
-          "description": "The visitor's full name from Google's response. Google may leave it out.",
+          "description": "The user's full name from Google's response. Google may leave it out.",
+          "source": "externalApiResponse"
+        },
+        {
+          "name": "given_name",
+          "type": "string",
+          "description": "The user's first name. Google may leave it out.",
+          "source": "externalApiResponse"
+        },
+        {
+          "name": "family_name",
+          "type": "string",
+          "description": "The user's last name. Google may leave it out, for example for people with one name.",
+          "source": "externalApiResponse"
+        },
+        {
+          "name": "picture",
+          "type": "string",
+          "description": "Link to the user's profile picture.",
+          "source": "externalApiResponse"
+        },
+        {
+          "name": "locale",
+          "type": "string",
+          "description": "The user's preferred language, for example en.",
+          "source": "externalApiResponse"
+        },
+        {
+          "name": "hd",
+          "type": "string",
+          "description": "The user's Google Workspace domain. Only sent for Workspace accounts.",
           "source": "externalApiResponse"
         },
         {
@@ -3407,7 +3603,7 @@
           "source": "sessionSaved"
         }
       ],
-      "notes": "ApexBee's own route. Trades the code for the user's details with Google, then issues Record User Google Profile Fetch, then Sign In Google User. Success: saves the user's ID in the session, signing the visitor in, and redirects to where they were going (the Landing Page). Failure (code rejected, Google unreachable, no email, email not verified): writes the failure to the app logs and redirects to the Landing Page with a sign-in error. The code is removed from the session once used, so a reload finds nothing to fetch with."
+      "notes": "ApexBee's own route. Trades the code for the user's details with Google, then issues Record Google Account Sign-In, then Sign In User. Success: saves the user's ID in the session, signing the visitor in, and redirects to where they were going (the Landing Page). Failure (code rejected, Google unreachable, no email, email not verified): writes the failure to the app logs and redirects to the Landing Page with a sign-in error. The code is removed from the session once used, so a reload finds nothing to fetch with."
     },
     {
       "contextId": "slice-google-onboarding",
@@ -3446,7 +3642,34 @@
       "name": "Google's OAuth Token API",
       "kind": "api",
       "streamId": "lane-external",
-      "notes": "POST https://oauth2.googleapis.com/token with a form body (application/x-www-form-urlencoded), not JSON. All five sent fields are required."
+      "returnedFields": [
+        {
+          "name": "access_token",
+          "type": "string",
+          "description": "Short-lived token for asking Google for the user's profile."
+        },
+        {
+          "name": "expires_in",
+          "type": "integer",
+          "description": "Seconds until the access token expires."
+        },
+        {
+          "name": "scope",
+          "type": "string",
+          "description": "The permissions the access token carries, space-separated."
+        },
+        {
+          "name": "token_type",
+          "type": "string",
+          "description": "Always Bearer."
+        },
+        {
+          "name": "id_token",
+          "type": "string",
+          "description": "A signed token holding the user's identity. Sent because the sign-in asks for openid."
+        }
+      ],
+      "notes": "POST https://oauth2.googleapis.com/token with a form body (application/x-www-form-urlencoded), not JSON. All five sent fields are required. A refresh_token is also returned, but only when the sign-in asks for offline access, which ApexBee does not."
     },
     {
       "contextId": "slice-google-onboarding",
@@ -3456,6 +3679,53 @@
       "name": "Google's UserInfo API",
       "kind": "api",
       "streamId": "lane-external",
+      "returnedFields": [
+        {
+          "name": "id",
+          "type": "string",
+          "description": "Google's own stable ID for the account."
+        },
+        {
+          "name": "email",
+          "type": "string",
+          "description": "The user's email address."
+        },
+        {
+          "name": "verified_email",
+          "type": "boolean",
+          "description": "True when Google has verified the email."
+        },
+        {
+          "name": "name",
+          "type": "string",
+          "description": "The user's full name. Google may leave it out."
+        },
+        {
+          "name": "given_name",
+          "type": "string",
+          "description": "The user's first name. Google may leave it out."
+        },
+        {
+          "name": "family_name",
+          "type": "string",
+          "description": "The user's last name. Google may leave it out."
+        },
+        {
+          "name": "picture",
+          "type": "string",
+          "description": "Link to the user's profile picture."
+        },
+        {
+          "name": "locale",
+          "type": "string",
+          "description": "The user's preferred language, for example en."
+        },
+        {
+          "name": "hd",
+          "type": "string",
+          "description": "The user's Google Workspace domain. Only sent for Workspace accounts."
+        }
+      ],
       "notes": "GET https://www.googleapis.com/oauth2/v2/userinfo with the access token in an Authorization: Bearer header."
     },
     {
@@ -5464,9 +5734,15 @@
         "access_token"
       ],
       "collects": [
+        "id",
         "email",
         "verified_email",
-        "name"
+        "name",
+        "given_name",
+        "family_name",
+        "picture",
+        "locale",
+        "hd"
       ],
       "shownAs": {
         "access_token": {
@@ -5544,33 +5820,45 @@
       "rel": "redirectsTo"
     },
     {
-      "id": "gob-issues-bridge-verify-google-profile-route-cmd-record-user-google-profile-fetch",
+      "id": "gob-issues-bridge-verify-google-profile-route-cmd-record-google-account-sign-in",
       "from": "bridge-verify-google-profile-route",
-      "to": "cmd-record-user-google-profile-fetch",
+      "to": "cmd-record-google-account-sign-in",
       "rel": "issues"
     },
     {
-      "id": "gob-issues-bridge-verify-google-profile-route-cmd-sign-in-google-user",
+      "id": "gob-issues-bridge-verify-google-profile-route-cmd-sign-in-user",
       "from": "bridge-verify-google-profile-route",
-      "to": "cmd-sign-in-google-user",
+      "to": "cmd-sign-in-user",
       "rel": "issues"
     },
     {
-      "id": "gob-produces-cmd-record-user-google-profile-fetch-evt-user-google-profile-fetched",
-      "from": "cmd-record-user-google-profile-fetch",
-      "to": "evt-user-google-profile-fetched",
+      "id": "gob-produces-cmd-record-google-account-sign-in-evt-google-account-profile-saved",
+      "from": "cmd-record-google-account-sign-in",
+      "to": "evt-google-account-profile-saved",
       "rel": "produces"
     },
     {
-      "id": "gob-produces-cmd-sign-in-google-user-evt-user-registered",
-      "from": "cmd-sign-in-google-user",
+      "id": "gob-produces-cmd-record-google-account-sign-in-evt-google-account-linked-with-user",
+      "from": "cmd-record-google-account-sign-in",
+      "to": "evt-google-account-linked-with-user",
+      "rel": "produces"
+    },
+    {
+      "id": "gob-produces-cmd-record-google-account-sign-in-evt-google-sign-in-attempt-successful",
+      "from": "cmd-record-google-account-sign-in",
+      "to": "evt-google-sign-in-attempt-successful",
+      "rel": "produces"
+    },
+    {
+      "id": "gob-produces-cmd-sign-in-user-evt-user-registered",
+      "from": "cmd-sign-in-user",
       "to": "evt-user-registered",
       "rel": "produces"
     },
     {
-      "id": "gob-produces-cmd-sign-in-google-user-evt-google-user-signed-in",
-      "from": "cmd-sign-in-google-user",
-      "to": "evt-google-user-signed-in",
+      "id": "gob-produces-cmd-sign-in-user-evt-user-signed-in",
+      "from": "cmd-sign-in-user",
+      "to": "evt-user-signed-in",
       "rel": "produces"
     },
     {
@@ -5829,13 +6117,19 @@
           "event": "evt-google-consent-granted"
         },
         {
-          "event": "evt-user-google-profile-fetched"
+          "event": "evt-google-account-profile-saved"
+        },
+        {
+          "event": "evt-google-sign-in-attempt-successful"
         },
         {
           "event": "evt-user-registered"
         },
         {
-          "event": "evt-google-user-signed-in"
+          "event": "evt-google-account-linked-with-user"
+        },
+        {
+          "event": "evt-user-signed-in"
         },
         {
           "event": "evt-google-consent-refused"

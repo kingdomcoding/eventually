@@ -591,6 +591,8 @@ test("apex timeline places external Paystack checkout with the payment page colu
     [
       ["user_id", "uuid"],
       ["hashed_email", "string"],
+      ["hashed_first_name", "string"],
+      ["hashed_last_name", "string"],
     ],
   );
   assert.match(
@@ -599,8 +601,8 @@ test("apex timeline places external Paystack checkout with the payment page colu
   );
   assert.deepEqual(
     apex.nodes.filter((n) => n.type === "command" && n.produces.includes("evt-user-registered")).map((n) => n.name),
-    ["Sign In Google User"],
-    "User Registered is produced by Sign In Google User (Google Auth sketch)",
+    ["Sign In User"],
+    "User Registered is produced by Sign In User (Google Auth sketch)",
   );
   assert.deepEqual(
     apex.edges.filter((e) => e.from === "evt-user-registered" || e.to === "evt-user-registered").map((e) => e.rel).sort(),
@@ -608,7 +610,7 @@ test("apex timeline places external Paystack checkout with the payment page colu
   );
   const userRegisteredPos = layout.positions.get("evt-user-registered");
   assert.ok(userRegisteredPos);
-  // User Registered now has its own command and automation column (Sign In Google User), so it need not sit under a table.
+  // User Registered now has its own command and automation column (Sign In User), so it need not sit under a table.
   assert.equal(userRegisteredPos.y, licenseInitiatedPos.y);
   const cohortWindowPrices = apex.nodes.find((n) => n.id === "data-table-cohort-window-prices");
   assert.ok(cohortWindowPrices?.type === "dataTable");
