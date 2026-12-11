@@ -46,7 +46,7 @@ import {
 import { StoryBar } from "./StoryBar";
 import { StoryBuilder } from "./StoryBuilder";
 import { statusPill } from "./statusPill";
-import { centerExternalGroups } from "./externalSpread";
+import { centerCommandsOverEvents, centerExternalGroups, commandCardIds, secondaryExternalIds } from "./externalSpread";
 import { scopeDocumentToStory, withoutDatalessExternals } from "./storyScope";
 import { storyById, storyEventIds } from "../src/stories.js";
 import { nextDiagramMode } from "./diagramMode";
@@ -266,9 +266,11 @@ export function BlueprintCanvas() {
     if (isMorphing) {
       return { positions: morphPositions, streamRows: layout.streamRows };
     }
-    const packedBase = packLayout({ positions: morphPositions, streamRows: layout.streamRows }, nodeSizes);
-    return { ...packedBase, positions: centerExternalGroups(doc, packedBase.positions, nodeSizes) };
-  }, [isMorphing, morphPositions, layout.streamRows, nodeSizes, doc]);
+    const floating = new Set([...secondaryExternalIds(doc), ...commandCardIds(doc, outcomeBoxes)]);
+    const packedBase = packLayout({ positions: morphPositions, streamRows: layout.streamRows }, nodeSizes, floating);
+    const centred = centerCommandsOverEvents(doc, packedBase.positions, nodeSizes, outcomeBoxes);
+    return { ...packedBase, positions: centerExternalGroups(doc, centred, nodeSizes) };
+  }, [isMorphing, morphPositions, layout.streamRows, nodeSizes, doc, outcomeBoxes]);
   const displayPositions = packed.positions;
   const packedStreamRows = packed.streamRows;
   /** A shared event shown in several boxes: one pill on a level bus under the copies, one line rising beside the group to the table. */

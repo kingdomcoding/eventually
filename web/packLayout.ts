@@ -34,10 +34,18 @@ type ColumnItem = {
  * column so stacked arrows share one x.
  */
 function placeColumns(
-  items: ColumnItem[],
+  allItems: ColumnItem[],
   rowGeom: ReadonlyMap<string, { y: number; height: number }>,
+  floating: ReadonlySet<string>,
 ): Map<string, NodePosition> {
   const positions = new Map<string, NodePosition>();
+  // Floating items take no column: they sit at their own base x and are seated by a later step.
+  const items = allItems.filter((item) => !floating.has(item.id));
+  for (const item of allItems) {
+    if (!floating.has(item.id)) continue;
+    const row = rowGeom.get(item.rowId)!;
+    positions.set(item.id, { x: item.baseX, y: row.y + (row.height - item.height) / 2 });
+  }
   const groups = new Map<number, ColumnItem[]>();
   for (const item of items) {
     const key = Math.round(item.baseX);
@@ -119,6 +127,7 @@ export function assignNodesToRows(
 export function packLayout(
   base: LayoutResult,
   sizes: ReadonlyMap<string, NodeSize>,
+  floating: ReadonlySet<string> = new Set(),
 ): LayoutResult {
   if (!base.streamRows.length || base.positions.size === 0) {
     return {
@@ -166,7 +175,7 @@ export function packLayout(
       });
     }
   }
-  const positions = placeColumns(items, rowGeom);
+  const positions = placeColumns(items, rowGeom, floating);
 
   // Preserve any node that somehow missed a row assignment.
   for (const [id, pos] of base.positions) {
