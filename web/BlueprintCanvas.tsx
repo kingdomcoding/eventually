@@ -660,7 +660,8 @@ export function BlueprintCanvas() {
       const streamById = new Map(doc.streams.map((stream) => [stream.id, stream]));
       const laneForStream = (streamId: string | undefined) => {
         if (!streamId) return undefined;
-        return formatLaneLabel(streamById.get(streamId)?.band, streamNameById.get(streamId));
+        const stream = streamById.get(streamId);
+        return formatLaneLabel(stream?.band, stream?.context ?? streamNameById.get(streamId));
       };
       const commandStreamId = (commandId: string): string | undefined => {
         const streamIds = new Set<string>();

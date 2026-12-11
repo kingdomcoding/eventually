@@ -16,6 +16,8 @@ export const StreamSchema = z.object({
   order: z.number().int().nonnegative(),
   /** EventStore stream id pattern (e.g. subscription-{userId}). Shown in gutter. */
   streamPattern: z.string().min(1).optional(),
+  /** The context this stream belongs to, shown as "Context:" on its cards. Defaults to the stream name. */
+  context: z.string().min(1).optional(),
   /** Legal append sequences (partial order), not a single spine. */
   streamShape: StreamShapeSchema.optional(),
 });
