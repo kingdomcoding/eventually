@@ -12,8 +12,8 @@ export const BAND_LABEL_DESIGN_UI = "Design";
 
 export const BAND_LABEL_TIMELINE: Record<StreamBand, string> = {
   ...BAND_LABEL,
-  ui: "Bridges",
-  events: "Outcomes",
+  ui: "Interfaces",
+  events: "Results",
 };
 
 export function streamRowLabel(band: StreamBand, laneName: string): string {

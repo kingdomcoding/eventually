@@ -47,7 +47,7 @@ function buildTimelineStreamRows(doc: BlueprintDocument): StreamRow[] {
     if (band === "events") {
       rows.push({
         id: TIMELINE_EVENTS_ROW_ID,
-        name: "Outcomes",
+        name: "Results",
         band: "events",
         order: 0,
         y,
@@ -61,7 +61,7 @@ function buildTimelineStreamRows(doc: BlueprintDocument): StreamRow[] {
     if (band === "ui") {
       rows.push({
         id: TIMELINE_BRIDGES_ROW_ID,
-        name: "Bridges",
+        name: "Interfaces",
         band: "ui",
         order: 0,
         y,

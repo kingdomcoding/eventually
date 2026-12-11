@@ -53,7 +53,7 @@ test("timeline mode collapses user categories into one Bridges row", () => {
   const layout = computeLayout(apex, "timeline");
   const uiRows = layout.streamRows.filter((r) => r.band === "ui");
   assert.equal(uiRows.length, 1);
-  assert.equal(uiRows[0]!.name, "Bridges");
+  assert.equal(uiRows[0]!.name, "Interfaces");
   const screens = apex.nodes.filter((n) => n.type === "screen");
   const screenYs = screens.map((s) => layout.positions.get(s.id)!.y);
   assert.equal(new Set(screenYs).size, 1);
@@ -70,9 +70,9 @@ test("timeline layout keeps every event when a range is selected", () => {
 
 test("timeline gutter rows use main labels only", () => {
   const layout = computeLayout(apex, "timeline");
-  assert.equal(layout.streamRows.find((r) => r.band === "ui")?.name, "Bridges");
+  assert.equal(layout.streamRows.find((r) => r.band === "ui")?.name, "Interfaces");
   assert.equal(layout.streamRows.find((r) => r.band === "commandView")?.name, "Commands · Data Tables");
-  assert.equal(layout.streamRows.find((r) => r.band === "events")?.name, "Outcomes");
+  assert.equal(layout.streamRows.find((r) => r.band === "events")?.name, "Results");
   assert.equal(layout.streamRows.find((r) => r.band === "external")?.name, "Outside Entities");
   assert.equal(layout.streamRows.length, 4);
 });
@@ -1094,7 +1094,7 @@ test("formatKindLabel restores object names including Data Table", () => {
   assert.equal(formatKindLabel("dataTable"), "Data Table");
   assert.equal(formatKindLabel("event"), "Event");
   assert.equal(formatKindLabel("command"), "Command");
-  assert.equal(formatKindLabel("bridge"), "Bridge");
+  assert.equal(formatKindLabel("bridge"), "Interface");
 });
 
 test("formatUiCategoryLabel maps UI stickies to singular bridge-lane categories", () => {

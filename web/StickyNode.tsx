@@ -214,7 +214,7 @@ export function formatKindLabel(kind: string): string {
     case "command":
       return "Command";
     case "bridge":
-      return "Bridge";
+      return "Interface";
     case "external":
       return "External";
     case "screen":
@@ -666,7 +666,7 @@ function StickySections({
 function StickyOutcomes({ rows }: { rows: OutcomeRow[] }) {
   return (
     <div className="sticky-outcomes">
-      <div className="sticky-outcomes__title">Outcomes</div>
+      <div className="sticky-outcomes__title">Results</div>
       {rows.map((row) => (
         <div key={row.label} className="sticky-outcomes__row">
           <div className="sticky-outcomes__strip" aria-hidden>

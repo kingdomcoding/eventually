@@ -19,7 +19,7 @@
 
 | Transition | Intent |
 |------------|--------|
-| Load + saved viewport | Restore viewport (no bridge-fit) |
+| Load + saved viewport | Restore viewport (no interface-fit) |
 | Load + no viewport + focus anchor | Frame focus closure |
 | Load + no viewport | Frame story timeline (events) |
 | Open / refocus event | Frame focus-fit closure |

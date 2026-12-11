@@ -1100,7 +1100,7 @@ export function BlueprintCanvas() {
                 <i style={{ background: "#5cb85c" }} /> Data Table
               </span>
               <span>
-                <i style={{ background: "#c5d4e8" }} /> Bridge
+                <i style={{ background: "#c5d4e8" }} /> Interface
               </span>
               <span>
                 <i style={{ background: "#3a2314" }} /> Outside Entity

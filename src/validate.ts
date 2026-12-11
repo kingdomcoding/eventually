@@ -53,7 +53,7 @@ export function validateBlueprint(doc: BlueprintDocument): ValidationIssue[] {
         if (!o.produces.length && !o.returns) {
           issues.push({
             code: "outcome_empty",
-            message: `Command "${n.name}" outcome "${o.label}" records no event and returns no error`,
+            message: `Command "${n.name}" result "${o.label}" records no event and returns no error`,
             nodeId: n.id,
           });
         }
@@ -62,7 +62,7 @@ export function validateBlueprint(doc: BlueprintDocument): ValidationIssue[] {
           if (!listed.has(id)) {
             issues.push({
               code: "outcome_unknown_event",
-              message: `Command "${n.name}" outcome "${o.label}" records an event it does not produce`,
+              message: `Command "${n.name}" result "${o.label}" records an event it does not produce`,
               nodeId: n.id,
             });
           }
@@ -72,7 +72,7 @@ export function validateBlueprint(doc: BlueprintDocument): ValidationIssue[] {
         if (!used.has(id)) {
           issues.push({
             code: "event_in_no_outcome",
-            message: `Command "${n.name}" produces an event that no outcome records`,
+            message: `Command "${n.name}" produces an event that no result records`,
             nodeId: n.id,
           });
         }
@@ -132,7 +132,7 @@ export function validateBlueprint(doc: BlueprintDocument): ValidationIssue[] {
         if (!have.has(name)) {
           issues.push({
             code: "exchange_unknown_field",
-            message: `Bridge "${from.name}" exchanges "${name}" but has no such field`,
+            message: `Interface "${from.name}" exchanges "${name}" but has no such field`,
             edgeId: e.id,
           });
         }

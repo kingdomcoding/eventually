@@ -38,7 +38,7 @@ export function outcomeLinkStyle(
   if (cmd?.type !== "command" || !cmd.outcomes || cmd.outcomes.length < 2) return undefined;
   const hit = cmd.outcomes.map((o, i) => ({ o, i })).filter(({ o }) => o.produces.includes(eventId));
   if (!hit.length) return undefined;
-  if (hit.length === cmd.outcomes.length) return { label: "every outcome", color: SHARED_OUTCOME_COLOR };
+  if (hit.length === cmd.outcomes.length) return { label: "every result", color: SHARED_OUTCOME_COLOR };
   if (hit.length === 1) return { label: hit[0]!.o.label, color: OUTCOME_COLORS[hit[0]!.i % OUTCOME_COLORS.length]! };
   return { label: hit.map(({ o }) => o.label).join(" / "), color: SHARED_OUTCOME_COLOR };
 }

@@ -52,7 +52,7 @@ choose, aim and change. The open questions are (a) what is the unit you select,
 - **The license-purchase story does not live on `ordersBefore`.** I traced the edges.
   The chain runs `Open Cohort Window` → `Cohort Window Opened` → tables → …, and
   `License Checkout Modal` → `Initiate License Purchase` → `License Purchase Initiated`
-  → table `Initiated License Purchases` → **bridge** `Paystack Payment Initiator`
+  → table `Initiated License Purchases` → **interface** `Paystack Payment Initiator`
   (which also observes `Cohort Window Prices`) → `Record Single Charge Initiation` → `Single Charge Initiated`;
   then `redirectsTo` edges through the external `Paystack Checkout Page` and the two
   return routes back to `Transaction Status Page`. Story order is carried by
@@ -62,7 +62,7 @@ choose, aim and change. The open questions are (a) what is the unit you select,
   the causal graph*, which the From→To tool cannot express today.**
 - **Paystack is already a natural unit.** `stream-paystack-transaction` holds exactly
   its five events (`Single Charge Initiated` … `Charge Succeeded`), and
-  `slice-paystack-checkout` holds its external bridge and redirects.
+  `slice-paystack-checkout` holds its external interface and redirects.
 
 ### In ApexBee
 
@@ -122,10 +122,10 @@ Decided: **story**. (I first recommended *workflow*; you preferred *story*, and 
 
 | Candidate | For | Against |
 |---|---|---|
-| **Story** (chosen) | Your own word ("tell the story of"). Business-level, has a start and an outcome, nests ("sub story"), fits both License Purchase and Paystack. | Collides with agile "user story"; here it means a named path through the model, not a requirement. |
+| **Story** (chosen) | Your own word ("tell the story of"). Business-level, has a start and a result, nests ("sub story"), fits both License Purchase and Paystack. | Collides with agile "user story"; here it means a named path through the model, not a requirement. |
 | Workflow | Common in Event Modeling write-ups, though I couldn't find an authoritative definition. | The code already used it for the From→To path. |
 | Feature | Good for planning and the exists/new split. | Implies something shipped; `User Registered` and Paystack are capabilities. |
-| Journey | Right for user-facing flows. | Wrong for Paystack, which is mostly bridges to an external party. |
+| Journey | Right for user-facing flows. | Wrong for Paystack, which is mostly interfaces to an external party. |
 | Flow / Process | Neutral. | Vague; "process" collides with event-sourcing process managers. |
 
 Surrounding words, so each means one thing:
@@ -135,7 +135,7 @@ Surrounding words, so each means one thing:
 | Whole model | *Model* | one blueprint |
 | Business area | *Context* | `contextId` (was `sliceId`) |
 | Named, reusable path | **Story** (may call other stories) | `stories[]` |
-| Atomic piece | **Slice** (command, events, bridge or view) | unchanged |
+| Atomic piece | **Slice** (command, events, interface or view) | unchanged |
 | Highlighted From→To walk | *Route* | **removed**; stories replace it |
 
 ## 5. Options
@@ -151,7 +151,7 @@ This is the original Event Modeling strip, just scoped.
 - *Example 1:* `User Registered` appears in the Onboarding strip and the License
   Purchase strip as the **same node**. A small "also in: Onboarding" badge links them.
 - *Example 2:* Open "Paystack Checkout" alone and you get the five events, the
-  initiator bridge, the external checkout bridge and the redirects.
+  initiator interface, the external checkout interface and the redirects.
 - *Good:* keeps the reading direction you already have; smallest change to the
   renderer (docs say it was designed for a subset filter).
 - *Cost:* you lose the sense of where it sits in the larger system; each story
@@ -178,7 +178,7 @@ exactly "one character appears in many stories" (e.g.
 - *Good:* the only option that answers "where am I in the whole system?"; matches
   your "not strict about from and to".
 - *Cost:* an event has one position, so a story is no longer guaranteed to read
-  left to right. Global layout (even with bridge-layout) is the hardest piece to get
+  left to right. Global layout (even with interface-layout) is the hardest piece to get
   tidy, and it is the largest build.
 
 ### C. Story picker / table (your second idea)
@@ -220,7 +220,7 @@ Treat each event stream or context as the chunk. Free, because the data exists:
 
 - *Example 2:* works exactly.
 - *Example 1:* fails. License Purchase spans three streams, so a stream is not a
-  story. Useful as a seed list (bridge-suggest candidate stories), not as the
+  story. Useful as a seed list (interface-suggest candidate stories), not as the
   answer.
 
 ### F. Story-map layout with a status axis
@@ -274,8 +274,8 @@ License Purchase story honestly says "presumes an event that does not exist yet"
 instead of hiding it.
 
 **Example 2, Paystack.** Define **Paystack Checkout** as its own story: the
-initiator bridge, `Record Single Charge Initiation`, its five events, the external
-checkout bridge and the two redirects. In License Purchase it is **one step that
+initiator interface, `Record Single Charge Initiation`, its five events, the external
+checkout interface and the two redirects. In License Purchase it is **one step that
 calls it** (collapsed, BPMN-style); drill in and you get story A on its own. The
 existing subscription checkout can call the same story. Your planned "modify"
 work belongs inside this story, so it appears in every story that calls it.

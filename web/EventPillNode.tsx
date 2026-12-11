@@ -6,7 +6,7 @@ export type EventPillData = { label: string };
 export function EventPillNode({ data }: NodeProps) {
   const { label } = data as EventPillData;
   return (
-    <div className="event-pill" title="The same event, shown in more than one outcome">
+    <div className="event-pill" title="The same event, shown in more than one result">
       {label}
       <Handle id="l-in" type="target" position={Position.Left} />
       <Handle id="r-in" type="target" position={Position.Right} />

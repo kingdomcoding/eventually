@@ -8,7 +8,7 @@ test("packLayout leaves default-sized cards on the base lane geometry", () => {
     streamRows: [
       {
         id: "ui",
-        name: "Bridges",
+        name: "Interfaces",
         band: "ui" as const,
         order: 0,
         y: 48,
@@ -42,7 +42,7 @@ test("packLayout grows a lane when a card expands and shifts the lane below", ()
     streamRows: [
       {
         id: "ui",
-        name: "Bridges",
+        name: "Interfaces",
         band: "ui" as const,
         order: 0,
         y: 48,
@@ -126,7 +126,7 @@ test("packLayout centers a stack and keeps the next column clear of the wider ca
     streamRows: [
       {
         id: "ui",
-        name: "Bridges",
+        name: "Interfaces",
         band: "ui" as const,
         order: 0,
         y: 48,
@@ -176,7 +176,7 @@ test("assignNodesToRows picks the nearest lane mid", () => {
   const rows = [
     {
       id: "ui",
-      name: "Bridges",
+      name: "Interfaces",
       band: "ui" as const,
       order: 0,
       y: 0,
