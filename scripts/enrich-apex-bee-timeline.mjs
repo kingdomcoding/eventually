@@ -312,11 +312,10 @@ const AUTOMATIONS = [
     slice: "slice-billing",
     observes: [
       "data-table-initiated-license-purchases",
-      "data-table-registered-emails",
       "data-table-cohort-window-prices",
     ],
     notes:
-      "Watches Initiated License Purchases, Registered Emails, and Cohort Window Prices, and issues Record Single Charge Initiation once Paystack has created the checkout",
+      "Watches Initiated License Purchases and Cohort Window Prices, and issues Record Single Charge Initiation once Paystack has created the checkout",
   },
   {
     id: "bridge-paystack-webhook",
@@ -416,32 +415,6 @@ const DATA_TABLES = [
           kind: "fromEvent",
           eventId: "evt-license-purchase-initiated",
           field: "cohort_window_id",
-        },
-      },
-    ],
-  },
-  {
-    id: "data-table-registered-emails",
-    name: "Registered Emails",
-    slice: "slice-billing",
-    fedBy: ["evt-user-registered"],
-    rendersOn: [],
-    fields: [
-      {
-        name: "user_id",
-        type: "uuid",
-        optional: false,
-        source: { kind: "fromEvent", eventId: "evt-user-registered", field: "user_id" },
-      },
-      {
-        name: "email",
-        type: "string",
-        optional: false,
-        source: {
-          kind: "fromEvent",
-          eventId: "evt-user-registered",
-          field: "email",
-          note: "Decrypted from the hashed email.",
         },
       },
     ],
@@ -771,7 +744,7 @@ const PAYSTACK_INITIALIZE_PRESENTED = [
   {
     name: "email",
     type: "string",
-    description: "Derived directly from Registered Emails. Customer email for Paystack initialize. Required.",
+    description: "Customer email for Paystack initialize. Required.",
     category: "presented",
   },
   {
@@ -1278,12 +1251,6 @@ emEdges.push({
 emEdges.push({
   id: "em-observe-data-table-initiated-license-purchases-auto-subscription-charge",
   from: "data-table-initiated-license-purchases",
-  to: "bridge-subscription-charge",
-  rel: "observes",
-});
-emEdges.push({
-  id: "em-observe-data-table-registered-emails-auto-subscription-charge",
-  from: "data-table-registered-emails",
   to: "bridge-subscription-charge",
   rel: "observes",
 });

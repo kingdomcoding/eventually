@@ -53,8 +53,7 @@ choose, aim and change. The open questions are (a) what is the unit you select,
   The chain runs `Open Cohort Window` → `Cohort Window Opened` → tables → …, and
   `License Checkout Modal` → `Initiate License Purchase` → `License Purchase Initiated`
   → table `Initiated License Purchases` → **bridge** `Paystack Payment Initiator`
-  (which also observes `Registered Emails`, fed by `User Registered`, and
-  `Cohort Window Prices`) → `Record Single Charge Initiation` → `Single Charge Initiated`;
+  (which also observes `Cohort Window Prices`) → `Record Single Charge Initiation` → `Single Charge Initiated`;
   then `redirectsTo` edges through the external `Paystack Checkout Page` and the two
   return routes back to `Transaction Status Page`. Story order is carried by
   `produces`, `updates`, `observes`, `issues` and `redirectsTo`, crossing three

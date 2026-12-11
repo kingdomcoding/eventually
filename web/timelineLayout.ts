@@ -388,9 +388,7 @@ export function computeTimelineLayout(doc: BlueprintDocument): LayoutResult {
   else viewsByAnchor.delete("orphan");
 
   // Keep a fed table beside a neighbor without pulling its source event over.
-  const sitAfter: Array<[string, string]> = [
-    ["data-table-cohort-window-prices", "data-table-registered-emails"],
-  ];
+  const sitAfter: Array<[string, string]> = [];
   for (const [viewId, afterId] of sitAfter) {
     let moved: BlueprintNode | undefined;
     for (const list of viewsByAnchor.values()) {
