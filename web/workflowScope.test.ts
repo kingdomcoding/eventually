@@ -193,7 +193,7 @@ test("Google sign-in routes: a new user registers then signs in; an existing use
   assert.ok(registerRoute?.type === "bridge", "register is a bridge");
 });
 
-test("the Privacy Vault is three shared services: encrypt, decrypt and delete a person", () => {
+test("the Privacy Vault is three internal services: encrypt, decrypt and delete a person", () => {
   const services = ["ext-personal-information-encryption-service", "ext-personal-information-decryption-service", "ext-person-deletion-service"].map((id) =>
     sample.nodes.find((n) => n.id === id),
   );
@@ -201,10 +201,10 @@ test("the Privacy Vault is three shared services: encrypt, decrypt and delete a 
     services.map((n) => n?.name),
     ["Personal Information Encryption Service", "Personal Information Decryption Service", "Person Deletion Service"],
   );
-  for (const n of services) assert.ok(n?.type === "external" && n.kind === "sharedService");
+  for (const n of services) assert.ok(n?.type === "external" && n.kind === "internalService");
 });
 
-test("only an interface may call a shared service, so decrypt is always called from an interface", () => {
+test("only an interface may call an internal service, so decrypt is always called from an interface", () => {
   const call = (from: string) =>
     validateBlueprint({
       ...sample,
@@ -227,7 +227,7 @@ test("Register Google User Route gets encrypted values from the Personal Informa
   assert.deepEqual(exchange.collects, ["google_account_encrypted_values", "user_encrypted_values"]);
   for (const name of exchange.collects ?? []) {
     const field = route.fields?.find((f) => f.name === name);
-    assert.equal(field?.source, "sharedServiceResponse", name);
+    assert.equal(field?.source, "internalServiceResponse", name);
     assert.ok(field?.children?.every((c) => c.type === "encrypted"), `${name} holds encrypted entries`);
   }
   const keys = (name: string) => route.fields?.find((f) => f.name === name)?.children?.map((c) => c.name);
@@ -258,7 +258,7 @@ test("the Personal Information Encryption Service takes a subject ID and a map o
 });
 
 test("each interface has its own session card, and lists only what it reads", () => {
-  const sessions = sample.nodes.filter((n) => n.type === "external" && n.kind === "session");
+  const sessions = sample.nodes.filter((n) => n.type === "external" && n.kind === "internalService" && n.sessionKeys !== undefined);
   assert.equal(sessions.length, 5);
   for (const session of sessions) {
     const links = sample.edges.filter((e) => e.rel === "exchangesWith" && e.to === session.id);
@@ -271,7 +271,7 @@ test("each interface has its own session card, and lists only what it reads", ()
   // Nothing is "saved to the session" on an interface card: that lives on its session card's link.
   for (const n of sample.nodes) {
     if (n.type !== "bridge") continue;
-    assert.ok(!n.fields?.some((f) => f.source === "sessionSaved"), `${n.name} lists no saved-to-session field`);
+    assert.ok(!n.fields?.some((f) => f.source === "sentToInternalService"), `${n.name} lists no field sent to an internal service`);
   }
   const link = sample.edges.find((e) => e.to === "ext-session-return");
   assert.deepEqual(link?.writes, ["authorization_code"]);

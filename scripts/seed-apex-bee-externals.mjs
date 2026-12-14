@@ -5,7 +5,7 @@ import { readFileSync, writeFileSync } from "node:fs";
 const path = new URL("../samples/apex-bee.json", import.meta.url);
 const doc = JSON.parse(readFileSync(path, "utf8"));
 
-const LANE = { id: "lane-external", name: "Users · External Systems", band: "external", order: 0 };
+const LANE = { id: "lane-external", name: "Users · Integrations", band: "external", order: 0 };
 const lane = doc.streams.find((s) => s.id === LANE.id);
 if (lane) lane.name = LANE.name;
 else doc.streams.unshift(LANE);
@@ -32,7 +32,7 @@ const FIELD_SOURCE = {
   "bridge-license-checkout-modal:name": "dataTable",
   "bridge-open-window-list:*": "dataTable",
   "bridge-license-checkout-modal:payment_method": "userInput",
-  "bridge-license-checkout-modal:user_id": "session",
+  "bridge-license-checkout-modal:user_id": "internalServiceResponse",
   "bridge-available-license-cards:*": "dataTable",
   "bridge-subscription-charge:*": "dataTable",
 };

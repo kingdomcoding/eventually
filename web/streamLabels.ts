@@ -1,7 +1,7 @@
 import type { StreamBand } from "@schema/document.js";
 
-/** Title of the external band: the people and outside systems each interface faces. */
-export const EXTERNAL_LANE_LABEL = "Users · External Systems";
+/** Title of the external band: the people, external APIs and internal services each interface faces. */
+export const EXTERNAL_LANE_LABEL = "Users · Integrations";
 
 export const BAND_LABEL: Record<StreamBand, string> = {
   ui: "User categories",

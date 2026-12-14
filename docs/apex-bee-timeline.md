@@ -6,7 +6,7 @@
 
 | Band | Streams | Contents |
 |------|-----------|----------|
-| **external** (row **Users · External Systems**) | One lane | A user or external system for each outward-facing interface |
+| **external** (row **Users · Integrations**) | One lane | A user, external API or internal service for each interface that uses one |
 | **ui** (row **Interfaces**) | Web, Mobile app, Ops & system | LiveView routes, mobile API surfaces, and the interfaces on them |
 | **commandView** | Commands | Ash command resources (`RegisterDevice`, `SubmitExam`, …) |
 | **events** | Eight EventStore streams (unchanged) | `*V1` context events |

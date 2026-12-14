@@ -5,14 +5,14 @@ Minimal **Event Modeling** document schema (TypeScript + Zod). JSON on disk; no 
 ## Why this shape (canvas next)
 
 - **`nodes[]` + `edges[]`** — canvas renders graph directly; layout lives on nodes as optional `layout: { x, y }`.
-- **`streams[]`** with **`band`**: `external` (shown as **Users · External Systems**) | `ui` (**Interfaces**) | `commandView` | `events` — storyboard and timeline rows.
+- **`streams[]`** with **`band`**: `external` (shown as **Users · Integrations**) | `ui` (**Interfaces**) | `commandView` | `events` — storyboard and timeline rows.
 - **Events** carry **`timelineIndex`** — default horizontal ordering before manual layout.
 - **`indexForCanvas(doc)`** — grouped read model for the first UI (see `src/canvas-index.ts`).
 
 ## Workflows
 
 The timeline can focus on one named path through the model (a *workflow*) instead of the whole thing; one event can sit in many workflows. See `docs/workflows.md`.
-Triggers and automations are now one card type, the *interface* (person, external or internal), and each interface that faces outward has its own card on the **Users · External Systems** row. See `docs/bridges.md`.
+Triggers and automations are now one card type, the *interface* (person, external or internal), and each interface that faces outward has its own card on the **Users · Integrations** row. See `docs/bridges.md`.
 
 ## Commands
 

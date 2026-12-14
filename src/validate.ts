@@ -106,7 +106,7 @@ export function validateBlueprint(doc: BlueprintDocument): ValidationIssue[] {
 
   // Each interface has its own session card. A key an interface reads must be saved by some interface,
   // and every key an interface saves or reads must be one of its own card's keys.
-  const sessions = doc.nodes.filter((n) => n.type === "external" && n.kind === "session");
+  const sessions = doc.nodes.filter((n) => n.type === "external" && n.kind === "internalService" && n.sessionKeys !== undefined);
   const sessionIds = new Set(sessions.map((n) => n.id));
   const savedAnywhere = new Set<string>();
   for (const e of doc.edges) {

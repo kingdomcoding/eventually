@@ -73,7 +73,7 @@ test("timeline gutter rows use main labels only", () => {
   assert.equal(layout.streamRows.find((r) => r.band === "ui")?.name, "Interfaces");
   assert.equal(layout.streamRows.find((r) => r.band === "commandView")?.name, "Commands · Data Tables");
   assert.equal(layout.streamRows.find((r) => r.band === "events")?.name, "Outcomes");
-  assert.equal(layout.streamRows.find((r) => r.band === "external")?.name, "Users · External Systems");
+  assert.equal(layout.streamRows.find((r) => r.band === "external")?.name, "Users · Integrations");
   assert.equal(layout.streamRows.length, 4);
 });
 
@@ -237,7 +237,7 @@ test("apex timeline places external Paystack checkout with the payment page colu
   const crossing = bridgeFieldsBySource(payBridge);
   assert.deepEqual(
     crossing.map((f) => f.source),
-    ["dataTable", "dataTable", "dataTable", "dataTable", "userInput", "userInput", "session"],
+    ["dataTable", "dataTable", "dataTable", "dataTable", "userInput", "userInput", "internalServiceResponse"],
     "License Checkout Modal: four from data tables (prices stay in Kobo on the bridge), two typed by the user, one from the session",
   );
   assert.equal(
@@ -250,7 +250,7 @@ test("apex timeline places external Paystack checkout with the payment page colu
   );
   assert.deepEqual(
     groupBridgeFields(crossing).map((group) => group.label),
-    ["Gotten From Data Table", "Gotten From User Input", "Gotten From Session"],
+    ["Gotten From Data Table", "Gotten From User Input", "Gotten From Internal Service Response"],
   );
   const initiateLicense = apex.nodes.find((n) => n.id === "cmd-initiate-license-purchase");
   assert.ok(initiateLicense?.type === "command");
@@ -1305,12 +1305,12 @@ test("externals sit in their own row above the bridges they face", () => {
   const bridgeRow = layout.streamRows.find((r) => r.band === "ui")!;
   assert.ok(externalRow.y < bridgeRow.y);
   const isShared = (id: string) =>
-    apex.nodes.some((n) => n.id === id && n.type === "external" && (n.kind === "sharedService" || n.kind === "session"));
+    apex.nodes.some((n) => n.id === id && n.type === "external" && n.kind === "internalService");
   const externals = apex.nodes.filter((n) => n.type === "external");
-  // A shared service is one card used by any interface, so it is not counted one per exchange.
+  // An internal service is one card used by any interface, so it is not counted one per exchange.
   const exchanges = apex.edges.filter((e) => e.rel === "exchangesWith" && !isShared(e.to));
   assert.equal(
-    externals.filter((n) => n.type === "external" && n.kind !== "sharedService" && n.kind !== "session").length,
+    externals.filter((n) => n.type === "external" && n.kind !== "internalService").length,
     exchanges.length,
     "one external per exchange: a bridge that speaks to two services has two",
   );
@@ -1321,9 +1321,9 @@ test("externals sit in their own row above the bridges they face", () => {
 });
 
 test("every non-internal bridge faces an external, internal ones face none", () => {
-  // Using one of the app's own shared services does not make an interface face the outside.
+  // Using one of the app's own internal services does not make an interface face the outside.
   const shared = new Set(
-    apex.nodes.filter((n) => n.type === "external" && (n.kind === "sharedService" || n.kind === "session")).map((n) => n.id),
+    apex.nodes.filter((n) => n.type === "external" && n.kind === "internalService").map((n) => n.id),
   );
   const linked = new Set(apex.edges.filter((e) => e.rel === "exchangesWith" && !shared.has(e.to)).map((e) => e.from));
   for (const n of apex.nodes) {
@@ -1391,7 +1391,7 @@ test("bridge cards group by source only; outside cards keep crossing groups with
   const groups = groupBridgeFields([
     { name: "price", type: "integer", description: "x", category: "presented", source: "dataTable" },
     { name: "email", type: "string", description: "x", category: "collected", source: "userInput" },
-    { name: "user_id", type: "uuid", description: "x", source: "session" },
+    { name: "user_id", type: "uuid", description: "x", source: "internalServiceResponse" },
     { name: "window", type: "uuid", description: "x", source: "url" },
     { name: "note", type: "string", description: "x" },
   ]);
@@ -1400,7 +1400,7 @@ test("bridge cards group by source only; outside cards keep crossing groups with
     "Data Collected",
     "Gotten From URL",
     "Source Not Set",
-    "Gotten From Session",
+    "Gotten From Internal Service Response",
   ]);
   assert.deepEqual(groups.map((g) => g.showSource), [true, true, false, false, false]);
   assert.equal(sourceTag({ name: "p", type: "t", description: "d", source: "dataTable" }), "Gotten From Data Table");
@@ -1510,14 +1510,10 @@ test("kind labels: User, External API, External System; the checkout page is use
   assert.equal(formatUiCategoryLabel({ kind: "external", name: "x", externalKind: "person" }), "User");
   assert.equal(formatUiCategoryLabel({ kind: "external", name: "x", externalKind: "webhook" }), "External Webhook");
   assert.equal(formatExternalGroupLabel("collected", "webhook"), "Data Returned From External Webhook");
-  assert.equal(formatUiCategoryLabel({ kind: "external", name: "x", externalKind: "sharedService" }), "Shared Service");
-  assert.equal(resolveUiKindIconKey({ kind: "external", name: "x", externalKind: "sharedService" }), "sharedService");
-  assert.equal(formatExternalGroupLabel("presented", "sharedService"), "Data Sent To Shared Service");
-  assert.equal(formatExternalGroupLabel("collected", "sharedService"), "Data Returned From Shared Service");
-  assert.equal(formatUiCategoryLabel({ kind: "external", name: "x", externalKind: "session" }), "Session");
-  assert.equal(resolveUiKindIconKey({ kind: "external", name: "x", externalKind: "session" }), "session");
-  assert.equal(formatExternalGroupLabel("collected", "session"), "Data Retrieved From Session");
-  assert.equal(formatExternalGroupLabel("presented", "session"), "Data Stored In Session");
+  assert.equal(formatUiCategoryLabel({ kind: "external", name: "x", externalKind: "internalService" }), "Internal Service");
+  assert.equal(resolveUiKindIconKey({ kind: "external", name: "x", externalKind: "internalService" }), "internalService");
+  assert.equal(formatExternalGroupLabel("presented", "internalService"), "Data Sent To Internal Service");
+  assert.equal(formatExternalGroupLabel("collected", "internalService"), "Data Returned From Internal Service");
   for (const id of ["ext-paystack-webhook", "ext-monnify-webhook"]) {
     const hook = apex.nodes.find((n) => n.id === id);
     assert.ok(hook?.type === "external" && hook.kind === "webhook");

@@ -48,7 +48,7 @@
   "streams": [
     {
       "id": "lane-external",
-      "name": "Users · External Systems",
+      "name": "Users · Integrations",
       "band": "external",
       "order": 0
     },
@@ -2371,7 +2371,7 @@
           "name": "user_id",
           "type": "uuid",
           "description": "User ID of the learner checking out. Sourced from the signed-in session, not shown or entered on the modal.",
-          "source": "session"
+          "source": "internalServiceResponse"
         }
       ],
       "status": "new",
@@ -3563,7 +3563,7 @@
           "name": "google_sign_in_attempt_id",
           "type": "uuid",
           "description": "The attempt ID the Initiate route saved in the session. Compared with the state Google sent back.",
-          "source": "session"
+          "source": "internalServiceResponse"
         }
       ],
       "notes": "Where Google sends the visitor back, with a code on success or an error on refusal. Checks the state against the session, then issues Record Google Consent Response. A code redirects to Fetch User Google Profile Route, keeping the attempt ID and the code in the session (never in the URL). A refusal, or a missing or mismatched state, redirects to the Landing Page with a sign-in error."
@@ -3586,7 +3586,7 @@
           "name": "authorization_code",
           "type": "string",
           "description": "The one-time code saved in the session by Handle Google Consent Response Route. Removed from the session once used.",
-          "source": "session"
+          "source": "internalServiceResponse"
         },
         {
           "name": "client_id",
@@ -3604,7 +3604,7 @@
           "name": "redirect_uri",
           "type": "string",
           "description": "The same return address used to start the sign-in, saved in the session by Initiate Google Sign-In Route. Google checks that it matches.",
-          "source": "session"
+          "source": "internalServiceResponse"
         },
         {
           "name": "grant_type",
@@ -3695,67 +3695,67 @@
           "name": "google_user_account_id",
           "type": "string",
           "description": "The Google user account ID: Google's own stable ID for the person's Google account, saved by Fetch User Google Profile Route.",
-          "source": "session"
+          "source": "internalServiceResponse"
         },
         {
           "name": "email",
           "type": "string",
           "description": "The user's email address, saved by Fetch User Google Profile Route.",
-          "source": "session"
+          "source": "internalServiceResponse"
         },
         {
           "name": "verified_email",
           "type": "boolean",
           "description": "True when Google has verified the email, saved by Fetch User Google Profile Route.",
-          "source": "session"
+          "source": "internalServiceResponse"
         },
         {
           "name": "name",
           "type": "string",
           "description": "The user's full name, saved by Fetch User Google Profile Route.",
-          "source": "session"
+          "source": "internalServiceResponse"
         },
         {
           "name": "given_name",
           "type": "string",
           "description": "The user's first name, saved by Fetch User Google Profile Route.",
-          "source": "session"
+          "source": "internalServiceResponse"
         },
         {
           "name": "family_name",
           "type": "string",
           "description": "The user's last name, saved by Fetch User Google Profile Route.",
-          "source": "session"
+          "source": "internalServiceResponse"
         },
         {
           "name": "picture",
           "type": "string",
           "description": "Link to the user's profile picture, saved by Fetch User Google Profile Route.",
-          "source": "session"
+          "source": "internalServiceResponse"
         },
         {
           "name": "locale",
           "type": "string",
           "description": "The user's preferred language, saved by Fetch User Google Profile Route.",
-          "source": "session"
+          "source": "internalServiceResponse"
         },
         {
           "name": "hd",
           "type": "string",
           "description": "The user's Google Workspace domain, saved by Fetch User Google Profile Route.",
-          "source": "session"
+          "source": "internalServiceResponse"
         },
         {
           "name": "google_sign_in_attempt_id",
           "type": "uuid",
           "description": "The attempt ID saved in the session by Initiate Google Sign-In Route. Record Google Account Sign-In carries it.",
-          "source": "session"
+          "source": "internalServiceResponse"
         },
         {
           "name": "return_to",
           "type": "string",
           "description": "Where to send the visitor once signed in, saved in the session by Initiate Google Sign-In Route. The Landing Page when there is none.",
-          "source": "session"
+          "source": "internalServiceResponse"
         },
         {
           "name": "user_id",
@@ -3767,7 +3767,7 @@
           "name": "google_account_encrypted_values",
           "type": "map",
           "description": "What the first call returned: the Google user account's personal information, each value encrypted with the Google user account's privacy key. An entry Google did not give is not in the map. Save Google Account Profile takes these, each as its encrypted_ field.",
-          "source": "sharedServiceResponse",
+          "source": "internalServiceResponse",
           "children": [
             {
               "name": "email",
@@ -3806,7 +3806,7 @@
           "name": "user_encrypted_values",
           "type": "map",
           "description": "What the second call returned: the user's personal information, each value encrypted with the user's own privacy key. An entry Google did not give is not in the map. Register User takes these, each as its encrypted_ field.",
-          "source": "sharedServiceResponse",
+          "source": "internalServiceResponse",
           "children": [
             {
               "name": "email",
@@ -3843,13 +3843,13 @@
           "name": "google_sign_in_attempt_id",
           "type": "uuid",
           "description": "The attempt ID saved in the session by Initiate Google Sign-In Route.",
-          "source": "session"
+          "source": "internalServiceResponse"
         },
         {
           "name": "google_user_account_id",
           "type": "string",
           "description": "The Google user account ID: Google's own stable ID for the person's Google account, saved by Fetch User Google Profile Route.",
-          "source": "session"
+          "source": "internalServiceResponse"
         },
         {
           "name": "user_id",
@@ -3861,7 +3861,7 @@
           "name": "return_to",
           "type": "string",
           "description": "Where to send the visitor once signed in, saved in the session by Initiate Google Sign-In Route.",
-          "source": "session"
+          "source": "internalServiceResponse"
         }
       ],
       "notes": "ApexBee's own route. Only reached by an existing user, straight from Fetch User Google Profile Route (a new user is signed in by Register Google User Route). Reads the user ID from the Which User Does This Google Account Belong To table by the Google user account ID, then issues two commands in order: Sign In User, then Record Google Account Sign-In, with its own copies of those commands and its own session write. Success: saves the user's ID in the session, signing the visitor in, and redirects to where they were going (the Landing Page) with a success flash. Failure: writes the failure to the app logs and redirects to the Landing Page with a sign-in error."
@@ -3959,7 +3959,7 @@
       "type": "external",
       "id": "ext-personal-information-encryption-service",
       "name": "Personal Information Encryption Service",
-      "kind": "sharedService",
+      "kind": "internalService",
       "streamId": "lane-external",
       "sentShape": [
         {
@@ -3988,7 +3988,7 @@
           ]
         }
       ],
-      "notes": "One operation of the Privacy Vault, a shared service every interface may use. It takes the general shape only, a subject ID and a map of keys to personal values, and returns the same keys with encrypted values. What the personal information is (email, name, address, picture and so on) is up to the caller. One call covers one subject, so a caller with values for two subjects, such as a user and a Google user account, calls it twice. The subject ID is never in the map: it is the key, not a value to encrypt. The key lives in the vault's key table, which is not event sourced and is not drawn on the model."
+      "notes": "One operation of the Privacy Vault, an internal service every interface may use. It takes the general shape only, a subject ID and a map of keys to personal values, and returns the same keys with encrypted values. What the personal information is (email, name, address, picture and so on) is up to the caller. One call covers one subject, so a caller with values for two subjects, such as a user and a Google user account, calls it twice. The subject ID is never in the map: it is the key, not a value to encrypt. The key lives in the vault's key table, which is not event sourced and is not drawn on the model."
     },
     {
       "contextId": "slice-google-onboarding",
@@ -3996,7 +3996,7 @@
       "type": "external",
       "id": "ext-personal-information-decryption-service",
       "name": "Personal Information Decryption Service",
-      "kind": "sharedService",
+      "kind": "internalService",
       "streamId": "lane-external",
       "sentShape": [
         {
@@ -4033,7 +4033,7 @@
       "type": "external",
       "id": "ext-person-deletion-service",
       "name": "Person Deletion Service",
-      "kind": "sharedService",
+      "kind": "internalService",
       "streamId": "lane-external",
       "sentShape": [
         {
@@ -4051,7 +4051,7 @@
       "type": "external",
       "id": "ext-session-initiate",
       "name": "Current Browser Session",
-      "kind": "session",
+      "kind": "internalService",
       "streamId": "lane-external",
       "sessionKeys": [
         {
@@ -4078,7 +4078,7 @@
       "type": "external",
       "id": "ext-session-return",
       "name": "Current Browser Session",
-      "kind": "session",
+      "kind": "internalService",
       "streamId": "lane-external",
       "sessionKeys": [
         {
@@ -4100,7 +4100,7 @@
       "type": "external",
       "id": "ext-session-fetch",
       "name": "Current Browser Session",
-      "kind": "session",
+      "kind": "internalService",
       "streamId": "lane-external",
       "sessionKeys": [
         {
@@ -4174,7 +4174,7 @@
       "type": "external",
       "id": "ext-session-register",
       "name": "Current Browser Session",
-      "kind": "session",
+      "kind": "internalService",
       "streamId": "lane-external",
       "sessionKeys": [
         {
@@ -4253,7 +4253,7 @@
       "type": "external",
       "id": "ext-session-sign-in",
       "name": "Current Browser Session",
-      "kind": "session",
+      "kind": "internalService",
       "streamId": "lane-external",
       "sessionKeys": [
         {

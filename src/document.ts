@@ -64,16 +64,48 @@ const BlueprintDocumentObjectSchema = z.object({
   workflows: z.array(WorkflowSchema).default([]),
 });
 
+const OLD_EXTERNAL_KINDS: Record<string, string> = { session: "internalService", sharedService: "internalService" };
+const OLD_FIELD_SOURCES: Record<string, string> = {
+  session: "internalServiceResponse",
+  sessionSaved: "sentToInternalService",
+  sharedServiceResponse: "internalServiceResponse",
+};
+
+/**
+ * Files saved before the session and shared services became internal services use the old external kinds
+ * (`session`, `sharedService`) and field sources (`session`, `sessionSaved`, `sharedServiceResponse`). They
+ * are read as the new ones, so an old file loads unchanged; saving writes the new names.
+ */
+function migrateInternalServices(doc: Record<string, unknown>): Record<string, unknown> {
+  if (!Array.isArray(doc.nodes)) return doc;
+  const nodes = doc.nodes.map((n) => {
+    if (!n || typeof n !== "object") return n;
+    const node = { ...(n as Record<string, unknown>) };
+    if (node.type === "external" && typeof node.kind === "string" && OLD_EXTERNAL_KINDS[node.kind]) node.kind = OLD_EXTERNAL_KINDS[node.kind];
+    if (Array.isArray(node.fields)) {
+      node.fields = node.fields.map((f) => {
+        const field = f as Record<string, unknown> | null;
+        const source = field && typeof field.source === "string" ? OLD_FIELD_SOURCES[field.source] : undefined;
+        return source ? { ...field, source } : f;
+      });
+    }
+    return node;
+  });
+  return { ...doc, nodes };
+}
+
 /**
  * Files saved before workflows were called stories keep their list under `stories`. It is read as
  * `workflows`, so an old file loads unchanged; saving writes `workflows`.
  */
 export const BlueprintDocumentSchema = z.preprocess((raw) => {
-  if (raw && typeof raw === "object" && "stories" in raw && !("workflows" in raw)) {
-    const { stories, ...rest } = raw as Record<string, unknown>;
-    return { ...rest, workflows: stories };
+  if (!raw || typeof raw !== "object") return raw;
+  let doc = raw as Record<string, unknown>;
+  if ("stories" in doc && !("workflows" in doc)) {
+    const { stories, ...rest } = doc;
+    doc = { ...rest, workflows: stories };
   }
-  return raw;
+  return migrateInternalServices(doc);
 }, BlueprintDocumentObjectSchema) as unknown as typeof BlueprintDocumentObjectSchema; // preprocess types its output as unknown; it is the object schema's
 
 export type BlueprintDocument = z.infer<typeof BlueprintDocumentObjectSchema>;
