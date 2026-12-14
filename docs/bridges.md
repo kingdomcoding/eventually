@@ -62,8 +62,15 @@ cross also carry a small source tag:
 
 A data table serves one interface. When two interfaces need data about the same entity, each gets its own table, even if
 the rows look alike. Several components on one page may share their page's table; two separate interfaces may not. The
-Google sign-in flow follows it: Existing Google Account feeds Fetch User Google Profile Route only, and Google Account
-Link feeds Sign In Google User Route only.
+Google sign-in flow follows it: Is This Google Account Already Registered? feeds Fetch User Google Profile Route only, and
+Which User Does This Google Account Belong To? feeds Sign In Google User Route only.
+
+### Naming a data table
+
+A data table is named after the question it answers, written in full, so the name says its purpose and a table can only
+answer one question. The opener tells the shape of the answer: **Is / Has** (yes or no: a row means yes, no row means no),
+**Which** (one specific thing), **What are** (a list) and **What does ... show for** (everything one page needs about one
+subject). In code the question mark is dropped and the words run together (`IsThisGoogleAccountAlreadyRegistered`).
 
 ## Externals and links
 
