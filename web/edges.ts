@@ -117,7 +117,7 @@ export function buildEdges(
     const sourceType = doc.nodes.find((n) => n.id === e.from)?.type;
     const stroke = (sourceType && SOURCE_STROKE[sourceType]) || "#5a6a7a";
 
-    const direction = e.rel === "exchangesWith" ? exchangeDirection(e.presents, e.collects) : null;
+    const direction = e.rel === "exchangesWith" ? exchangeDirection([...(e.presents ?? []), ...(e.writes ?? [])], e.collects) : null;
     // Collected-only links point from the outside back to the bridge.
     const reversed = direction === "in";
     const marker = { type: MarkerType.ArrowClosed, orient: "auto" as const, color: stroke };

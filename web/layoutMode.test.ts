@@ -1304,9 +1304,16 @@ test("externals sit in their own row above the bridges they face", () => {
   const externalRow = layout.streamRows.find((r) => r.band === "external")!;
   const bridgeRow = layout.streamRows.find((r) => r.band === "ui")!;
   assert.ok(externalRow.y < bridgeRow.y);
+  const isShared = (id: string) =>
+    apex.nodes.some((n) => n.id === id && n.type === "external" && (n.kind === "sharedService" || n.kind === "session"));
   const externals = apex.nodes.filter((n) => n.type === "external");
-  const exchanges = apex.edges.filter((e) => e.rel === "exchangesWith");
-  assert.equal(externals.length, exchanges.length, "one external per exchange: a bridge that speaks to two services has two");
+  // A shared service is one card used by any interface, so it is not counted one per exchange.
+  const exchanges = apex.edges.filter((e) => e.rel === "exchangesWith" && !isShared(e.to));
+  assert.equal(
+    externals.filter((n) => n.type === "external" && n.kind !== "sharedService" && n.kind !== "session").length,
+    exchanges.length,
+    "one external per exchange: a bridge that speaks to two services has two",
+  );
   const ys = new Set(externals.map((n) => layout.positions.get(n.id)?.y));
   assert.equal(ys.size, 1, "all externals share one row");
   const xs = externals.map((n) => layout.positions.get(n.id)!.x).sort((a, b) => a - b);
@@ -1314,7 +1321,11 @@ test("externals sit in their own row above the bridges they face", () => {
 });
 
 test("every non-internal bridge faces an external, internal ones face none", () => {
-  const linked = new Set(apex.edges.filter((e) => e.rel === "exchangesWith").map((e) => e.from));
+  // Using one of the app's own shared services does not make an interface face the outside.
+  const shared = new Set(
+    apex.nodes.filter((n) => n.type === "external" && (n.kind === "sharedService" || n.kind === "session")).map((n) => n.id),
+  );
+  const linked = new Set(apex.edges.filter((e) => e.rel === "exchangesWith" && !shared.has(e.to)).map((e) => e.from));
   for (const n of apex.nodes) {
     if (n.type !== "bridge") continue;
     assert.equal(linked.has(n.id), n.faces !== "internal", `${n.id} link matches its faces`);
@@ -1499,6 +1510,14 @@ test("kind labels: User, External API, External System; the checkout page is use
   assert.equal(formatUiCategoryLabel({ kind: "external", name: "x", externalKind: "person" }), "User");
   assert.equal(formatUiCategoryLabel({ kind: "external", name: "x", externalKind: "webhook" }), "External Webhook");
   assert.equal(formatExternalGroupLabel("collected", "webhook"), "Data Returned From External Webhook");
+  assert.equal(formatUiCategoryLabel({ kind: "external", name: "x", externalKind: "sharedService" }), "Shared Service");
+  assert.equal(resolveUiKindIconKey({ kind: "external", name: "x", externalKind: "sharedService" }), "sharedService");
+  assert.equal(formatExternalGroupLabel("presented", "sharedService"), "Data Sent To Shared Service");
+  assert.equal(formatExternalGroupLabel("collected", "sharedService"), "Data Returned From Shared Service");
+  assert.equal(formatUiCategoryLabel({ kind: "external", name: "x", externalKind: "session" }), "Session");
+  assert.equal(resolveUiKindIconKey({ kind: "external", name: "x", externalKind: "session" }), "session");
+  assert.equal(formatExternalGroupLabel("collected", "session"), "Data Retrieved From Session");
+  assert.equal(formatExternalGroupLabel("presented", "session"), "Data Stored In Session");
   for (const id of ["ext-paystack-webhook", "ext-monnify-webhook"]) {
     const hook = apex.nodes.find((n) => n.id === id);
     assert.ok(hook?.type === "external" && hook.kind === "webhook");

@@ -73,7 +73,7 @@ export function storyNodeIds(doc: BlueprintDocument, eventIds: readonly string[]
 export function withoutDatalessExternals(doc: BlueprintDocument): BlueprintDocument {
   const hasData = new Set<string>();
   for (const e of doc.edges) {
-    if (e.rel === "exchangesWith" && (e.presents?.length || e.collects?.length)) hasData.add(e.to);
+    if (e.rel === "exchangesWith" && (e.presents?.length || e.collects?.length || e.writes?.length)) hasData.add(e.to);
   }
   const drop = new Set(doc.nodes.filter((n) => n.type === "external" && !hasData.has(n.id)).map((n) => n.id));
   if (!drop.size) return doc;

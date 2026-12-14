@@ -25,8 +25,10 @@ export const BlueprintEdgeSchema = z.object({
   request: z.string().min(1).optional(),
   /** exchangesWith only: names of the bridge's fields it shows to the external. */
   presents: z.array(z.string().min(1)).optional(),
-  /** exchangesWith only: names of the bridge's fields it gets from the external. */
+  /** exchangesWith only: names of the bridge's fields it gets from the external. For the session, what the bridge reads from it. */
   collects: z.array(z.string().min(1)).optional(),
+  /** exchangesWith the session only: names of the session's keys this bridge saves into it. The bridge does not list them as fields. */
+  writes: z.array(z.string().min(1)).optional(),
   /**
    * exchangesWith only: how a presented or collected field looks to the external when it differs from the
    * bridge's own field (e.g. the bridge holds a price in Kobo, the person is shown it in Naira). Keyed by the bridge's field name.

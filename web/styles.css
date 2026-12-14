@@ -1303,3 +1303,38 @@ body,
   background: rgba(255, 255, 255, 0.2);
   color: #fff;
 }
+
+/* A field that holds a map: the whole row opens, with the same turning arrow as the other drop-downs. */
+.sticky-field__map > summary {
+  display: flex;
+  align-items: center;
+  list-style: none;
+  cursor: pointer;
+}
+.sticky-field__map > summary::-webkit-details-marker {
+  display: none;
+}
+.sticky-field__map > summary > .sticky-field__line {
+  flex: 1;
+  min-width: 0;
+}
+.sticky-field__map > summary::before {
+  content: "";
+  flex: none;
+  width: 0.35em;
+  height: 0.35em;
+  margin-right: 0.4em;
+  border-right: 1.5px solid currentColor;
+  border-bottom: 1.5px solid currentColor;
+  transform: translateY(-0.08em) rotate(-45deg);
+  opacity: 0.7;
+  transition: transform 0.2s ease;
+}
+.sticky-field__map[open] > summary::before {
+  transform: translateY(-0.02em) rotate(45deg);
+}
+@media (prefers-reduced-motion: reduce) {
+  .sticky-field__map > summary::before {
+    transition: none;
+  }
+}

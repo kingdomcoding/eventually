@@ -14,6 +14,7 @@ export function bridgeFieldsBySource(bridge: Bridge): StickyField[] {
     type: field.type,
     description: field.description,
     source: field.source,
+    children: field.children,
   }));
 }
 
@@ -25,6 +26,7 @@ export function externalExchangeFields(
   doc: BlueprintDocument,
   external: Extract<BlueprintNode, { type: "external" }>,
 ): StickyField[] {
+  if (external.kind === "session") return sessionKeyFields(doc, external);
   const out: StickyField[] = [];
   for (const e of doc.edges) {
     if (e.rel !== "exchangesWith" || e.to !== external.id) continue;
@@ -50,4 +52,30 @@ export function externalExchangeFields(
     ];
   }
   return out;
+}
+
+/**
+ * This interface's own session card: the data it stores in the session (presented) and the data it retrieves
+ * from it (collected). A key it both stores and retrieves shows in both groups.
+ */
+export function sessionKeyFields(
+  doc: BlueprintDocument,
+  session: Extract<BlueprintNode, { type: "external" }>,
+): StickyField[] {
+  const stored = new Set<string>();
+  const retrieved = new Set<string>();
+  for (const e of doc.edges) {
+    if (e.rel !== "exchangesWith" || e.to !== session.id) continue;
+    for (const name of e.writes ?? []) stored.add(name);
+    for (const name of e.collects ?? []) {
+      retrieved.add(name);
+      for (const k of session.sessionKeys ?? []) if (k.children?.some((c) => c.name === name)) retrieved.add(k.name);
+    }
+  }
+  const keys = session.sessionKeys ?? [];
+  const as = (names: Set<string>, category: "presented" | "collected"): StickyField[] =>
+    keys
+      .filter((k) => names.has(k.name))
+      .map((k) => ({ name: k.name, type: k.type, description: k.description, category, children: k.children }));
+  return [...as(stored, "presented"), ...as(retrieved, "collected")];
 }

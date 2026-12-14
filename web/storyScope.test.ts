@@ -192,3 +192,99 @@ test("Google sign-in routes: a new user registers then signs in; an existing use
   const registerRoute = sample.nodes.find((n) => n.id === register);
   assert.ok(registerRoute?.type === "bridge" && !registerRoute.fields?.some((f) => f.source === "sessionSaved"), "register saves nothing that signs anyone in");
 });
+
+test("the Privacy Vault is three shared services: encrypt, decrypt and delete a person", () => {
+  const services = ["ext-personal-information-encryption-service", "ext-personal-information-decryption-service", "ext-person-deletion-service"].map((id) =>
+    sample.nodes.find((n) => n.id === id),
+  );
+  assert.deepEqual(
+    services.map((n) => n?.name),
+    ["Personal Information Encryption Service", "Personal Information Decryption Service", "Person Deletion Service"],
+  );
+  for (const n of services) assert.ok(n?.type === "external" && n.kind === "sharedService");
+});
+
+test("only an interface may call a shared service, so decrypt is always called from an interface", () => {
+  const call = (from: string) =>
+    validateBlueprint({
+      ...sample,
+      edges: [
+        ...sample.edges,
+        { id: "bad-call", from, to: "ext-personal-information-decryption-service", rel: "exchangesWith" },
+      ],
+    }).map((i) => i.code);
+
+  assert.ok(call("cmd-register-user").includes("invalid_edge_types"), "a command cannot call it");
+  assert.ok(call("evt-user-registered").includes("invalid_edge_types"), "an event cannot call it");
+  assert.ok(!call("bridge-register-google-user-route").includes("invalid_edge_types"), "an interface can");
+});
+
+test("Register Google User Route gets encrypted values from the Personal Information Encryption Service; the commands take them as they are", () => {
+  const exchange = sample.edges.find((e) => e.from === "bridge-register-google-user-route" && e.to === "ext-personal-information-encryption-service");
+  assert.ok(exchange?.rel === "exchangesWith");
+  const route = sample.nodes.find((n) => n.id === "bridge-register-google-user-route");
+  assert.ok(route?.type === "bridge");
+  assert.deepEqual(exchange.collects, ["google_account_encrypted_values", "user_encrypted_values"]);
+  for (const name of exchange.collects ?? []) {
+    const field = route.fields?.find((f) => f.name === name);
+    assert.equal(field?.source, "sharedServiceResponse", name);
+    assert.ok(field?.children?.every((c) => c.type === "encrypted"), `${name} holds encrypted entries`);
+  }
+  const keys = (name: string) => route.fields?.find((f) => f.name === name)?.children?.map((c) => c.name);
+  assert.deepEqual(keys("google_account_encrypted_values"), ["email", "name", "given_name", "family_name", "picture", "hd"]);
+  assert.deepEqual(keys("user_encrypted_values"), ["email", "given_name", "family_name"]);
+  for (const id of ["cmd-save-google-account-profile", "cmd-register-user"]) {
+    const command = sample.nodes.find((n) => n.id === id);
+    assert.ok(command?.type === "command");
+    assert.ok(command.fields?.some((f) => f.name.startsWith("encrypted_")), `${command.name} takes encrypted values`);
+    for (const f of command.fields ?? []) {
+      if (f.name.startsWith("encrypted_")) assert.equal(f.type, "encrypted", `${command.name}.${f.name} is of type encrypted`);
+    }
+    assert.ok(!command.fields?.some((f) => ["email", "name", "given_name", "family_name", "picture", "hd", "first_name", "last_name"].includes(f.name)), `${command.name} takes no plain personal value`);
+  }
+});
+
+test("the Personal Information Encryption Service takes a subject ID and a map of values, and returns encrypted_values", () => {
+  const service = sample.nodes.find((n) => n.id === "ext-personal-information-encryption-service");
+  assert.ok(service?.type === "external");
+  assert.deepEqual(service.sentShape?.map((f) => [f.name, f.type]), [["subject_id", "string"], ["values", "map"]]);
+  assert.ok(service.sentShape?.every((f) => !f.children), "the shape names no keys");
+  assert.deepEqual(service.receivedShapes?.[0]?.fields.map((f) => [f.name, f.type]), [["encrypted_values", "map"]]);
+  // The subject ID is the key, so it is shown as one, never inside the map of values.
+  const exchange = sample.edges.find((e) => e.to === service.id && e.rel === "exchangesWith");
+  assert.ok(exchange?.rel === "exchangesWith");
+  assert.equal(exchange.shownAs?.["user_id"]?.name, "subject_id");
+  assert.equal(exchange.shownAs?.["google_user_account_id"]?.name, "subject_id");
+});
+
+test("each interface has its own session card, and lists only what it reads", () => {
+  const sessions = sample.nodes.filter((n) => n.type === "external" && n.kind === "session");
+  assert.equal(sessions.length, 5);
+  for (const session of sessions) {
+    const links = sample.edges.filter((e) => e.rel === "exchangesWith" && e.to === session.id);
+    assert.equal(links.length, 1, `${session.id} has one interface`);
+  }
+  const initiate = sample.nodes.find((n) => n.id === "ext-session-initiate");
+  assert.ok(initiate?.type === "external");
+  assert.deepEqual(initiate.sessionKeys?.map((k) => k.name), ["google_sign_in_attempt_id", "return_to", "redirect_uri"]);
+
+  // Nothing is "saved to the session" on an interface card: that lives on its session card's link.
+  for (const n of sample.nodes) {
+    if (n.type !== "bridge") continue;
+    assert.ok(!n.fields?.some((f) => f.source === "sessionSaved"), `${n.name} lists no saved-to-session field`);
+  }
+  const link = sample.edges.find((e) => e.to === "ext-session-return");
+  assert.deepEqual(link?.writes, ["authorization_code"]);
+});
+
+test("a session read nobody saves, and a save of an unknown key, are caught", () => {
+  const codes = (edges: BlueprintDocument["edges"]) => validateBlueprint({ ...sample, edges }).map((i) => i.code);
+  const saves = (e: BlueprintDocument["edges"][number]) => e.to === "ext-session-return";
+  const noSaver = sample.edges.map((e) => (saves(e) ? { ...e, writes: [] } : e));
+  assert.ok(codes(noSaver).includes("session_key_never_written"));
+  const badWrite = sample.edges.map((e) => (saves(e) ? { ...e, writes: ["nope"] } : e));
+  assert.ok(codes(badWrite).includes("session_write_unknown_key"));
+  const badRead = sample.edges.map((e) => (e.to === "ext-session-fetch" ? { ...e, collects: ["nope"] } : e));
+  assert.ok(codes(badRead).includes("session_read_unknown_key"));
+  assert.deepEqual(validateBlueprint(sample), []);
+});

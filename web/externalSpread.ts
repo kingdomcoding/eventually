@@ -21,9 +21,14 @@ export function centerExternalGroups(
     if (!positions.has(e.to) || !positions.has(e.from)) continue;
     byBridge.set(e.from, [...(byBridge.get(e.from) ?? []), e.to]);
   }
+  // A shared service used by only one interface sits right over it too; one used by several stays where it is.
+  const callers = new Map<string, number>();
+  for (const ids of byBridge.values()) for (const id of ids) callers.set(id, (callers.get(id) ?? 0) + 1);
+  const isLoneSharedService = (id: string) =>
+    callers.get(id) === 1 && doc.nodes.some((n) => n.id === id && n.type === "external" && (n.kind === "sharedService" || n.kind === "session"));
   const next = new Map(positions);
   for (const [bridgeId, ids] of byBridge) {
-    if (ids.length < 2) continue;
+    if (ids.length < 2 && !(ids.length === 1 && isLoneSharedService(ids[0]!))) continue;
     const ordered = [...ids].sort((a, b) => positions.get(a)!.x - positions.get(b)!.x);
     const total = ordered.reduce((sum, id) => sum + widthOf(id), 0) + (ordered.length - 1) * INTER_COL_GAP;
     const bridge = positions.get(bridgeId)!;
@@ -33,6 +38,22 @@ export function centerExternalGroups(
       next.set(id, { ...positions.get(id)!, x });
       x += widthOf(id) + INTER_COL_GAP;
     }
+  }
+  // Groups centered over neighbouring bridges can run into each other: a card that would overlap the one before
+  // it in its row moves right, past it.
+  const heightOf = (id: string) => sizes.get(id)?.height ?? 160;
+  const outsiders = [...new Set([...byBridge.values()].flat())].sort((a, b) => next.get(a)!.x - next.get(b)!.x);
+  const placed: string[] = [];
+  for (const id of outsiders) {
+    const at = next.get(id)!;
+    let x = at.x;
+    for (const other of placed) {
+      const o = next.get(other)!;
+      const sameRow = at.y < o.y + heightOf(other) && o.y < at.y + heightOf(id);
+      if (sameRow && x < o.x + widthOf(other) + INTER_COL_GAP && o.x < x + widthOf(id)) x = o.x + widthOf(other) + INTER_COL_GAP;
+    }
+    if (x !== at.x) next.set(id, { ...at, x });
+    placed.push(id);
   }
   return next;
 }

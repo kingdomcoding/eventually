@@ -36,7 +36,8 @@ export const EventFieldSchema = z.object({
  * Where a bridge field's value comes from.
  * dataTable = read from a data table in the system; session = read from the session; sessionSaved = saved into the session by this bridge;
  * url = from the page URL (path or query); config = a configured constant;
- * userInput = typed or chosen by a person; externalApiResponse = picked from what an outside API returns.
+ * userInput = typed or chosen by a person; externalApiResponse = picked from what an outside API returns;
+ * sharedServiceResponse = picked from what one of the app's own shared services returns; generated = made by this bridge itself (for example a new ID).
  */
 export const BridgeFieldSourceSchema = z.enum([
   "dataTable",
@@ -46,10 +47,14 @@ export const BridgeFieldSourceSchema = z.enum([
   "config",
   "userInput",
   "externalApiResponse",
+  "sharedServiceResponse",
+  "generated",
 ]);
 
 export const BridgeFieldSchema = EventFieldSchema.extend({
   source: BridgeFieldSourceSchema.optional(),
+  /** A field that holds a map: the entries inside it, shown as a drop-down on the card. */
+  children: z.lazy(() => z.array(ShapeFieldSchema)).optional(),
 });
 
 /** One outcome shape returned by an API client (e.g. Paystack success vs error). */
@@ -183,7 +188,7 @@ export const ShapeFieldSchema: z.ZodType<ShapeField> = z.lazy(() =>
 /** The person or outside system on the far side of one or more bridges. */
 export const ExternalNodeSchema = NodeBase.extend({
   type: z.literal("external"),
-  kind: z.enum(["person", "system", "api", "webhook"]),
+  kind: z.enum(["person", "system", "api", "webhook", "sharedService", "session"]),
   /** Systems: the exact shape of what the system expects to be sent (nested as the system defines it). */
   sentShape: z.array(ShapeFieldSchema).optional(),
   /** Systems: each response the system can return, with its exact nested shape. */
@@ -193,6 +198,11 @@ export const ExternalNodeSchema = NodeBase.extend({
    * "gotten from external API response" fields hold only the parts the app uses.
    */
   returnedFields: z.array(EventFieldSchema).optional(),
+  /**
+   * Sessions: the keys held in the session. Bridges link to the session to write keys into it (the link's
+   * writes) and to read them (a field sourced from the session that the link collects).
+   */
+  sessionKeys: z.array(ShapeFieldSchema).optional(),
 });
 
 export const BlueprintNodeSchema = z.discriminatedUnion("type", [

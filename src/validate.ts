@@ -104,6 +104,34 @@ export function validateBlueprint(doc: BlueprintDocument): ValidationIssue[] {
     });
   }
 
+  // Each interface has its own session card. A key an interface reads must be saved by some interface,
+  // and every key an interface saves or reads must be one of its own card's keys.
+  const sessions = doc.nodes.filter((n) => n.type === "external" && n.kind === "session");
+  const sessionIds = new Set(sessions.map((n) => n.id));
+  const savedAnywhere = new Set<string>();
+  for (const e of doc.edges) {
+    if (e.rel === "exchangesWith" && sessionIds.has(e.to)) for (const name of e.writes ?? []) savedAnywhere.add(name);
+  }
+  for (const e of doc.edges) {
+    if (e.rel !== "exchangesWith" || !sessionIds.has(e.to)) continue;
+    const session = byId.get(e.to);
+    const keys = session?.type === "external" ? (session.sessionKeys ?? []) : [];
+    const who = byId.get(e.from)?.name ?? e.from;
+    for (const name of e.writes ?? []) {
+      if (!keys.some((k) => k.name === name)) {
+        issues.push({ code: "session_write_unknown_key", message: `"${who}" saves "${name}", which is not a key of its session`, edgeId: e.id });
+      }
+    }
+    for (const name of e.collects ?? []) {
+      const key = keys.find((k) => k.name === name || k.children?.some((c) => c.name === name));
+      if (!key) {
+        issues.push({ code: "session_read_unknown_key", message: `"${who}" reads "${name}", which is not in its session`, edgeId: e.id });
+      } else if (!savedAnywhere.has(key.name)) {
+        issues.push({ code: "session_key_never_written", message: `"${who}" reads "${name}" but no interface saves "${key.name}" to a session`, edgeId: e.id });
+      }
+    }
+  }
+
   for (const e of doc.edges) {
     const from = byId.get(e.from);
     const to = byId.get(e.to);
