@@ -1103,7 +1103,10 @@ export function BlueprintCanvas() {
                 <i style={{ background: "#c5d4e8" }} /> Interface
               </span>
               <span>
-                <i style={{ background: "#3a2314" }} /> Outside Entity
+                <i style={{ background: "#3a2314" }} /> Outside Entity (user)
+              </span>
+              <span>
+                <i style={{ background: "#3b2358" }} /> Outside Entity (system)
               </span>
             </div>
           ) : null}

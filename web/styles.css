@@ -939,6 +939,12 @@ body,
   border-color: #6a4529;
 }
 
+.sticky.external.external--system {
+  background: linear-gradient(165deg, #3b2358, #251437);
+  color: #eadcf7;
+  border-color: #65418f;
+}
+
 .sticky.bridge--reactive {
   border-style: dashed;
 }

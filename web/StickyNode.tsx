@@ -793,6 +793,8 @@ function StickyNodeComponent({ id, data }: NodeProps) {
 
   const classNames = ["sticky", d.kind, d.errorOutcome ? "sticky--error" : ""];
   if (d.kind === "bridge" && d.reactive) classNames.push("bridge--reactive");
+  // Outside entities that are not people are purple, as external systems are in Event Storming; people stay brown.
+  if (d.kind === "external" && d.externalKind !== "person") classNames.push("external--system");
   if (d.selected && tier !== "hidden") classNames.push("sticky--selected");
   if (tier === "hidden") classNames.push("sticky--hidden");
   if (tier === "context") classNames.push("sticky--context");
