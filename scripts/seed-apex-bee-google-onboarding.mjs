@@ -278,7 +278,7 @@ doc.nodes.push(
       { ...f("hd", "string", "The user's Google Workspace domain. Only sent for Workspace accounts."), source: "externalApiResponse" },
       { ...f("google_user_account_id", "string", "The Google user account ID, looked up here. If a row exists the person is an existing user; if not, a new one."), source: "dataTable" },
     ],
-    notes: "ApexBee's own route. Trades the code for the user's details with Google. It issues no command: it keeps the details in the session and redirects. It looks the Google user account ID up in the Existing Google Account table, only to tell whether the person is new or existing; it does not read a user ID and keeps none. A new user goes to Register Google User Route, which then redirects to Sign In Google User Route. An existing user goes straight to Sign In Google User Route. Failure (code rejected, Google unreachable, no email, email not verified): writes the failure to the app logs and redirects to the Landing Page with a sign-in error. The code is removed from the session once used, so a reload finds nothing to fetch with. The details sit in the session cookie, which is signed but not encrypted." },
+    notes: "ApexBee's own route. Trades the code for the user's details with Google. It issues no command: it keeps the details in the session and redirects. It looks the Google user account ID up in the Is This Google Account Already Registered? table, only to tell whether the person is new or existing; it does not read a user ID and keeps none. A new user goes to Register Google User Route, which then redirects to Sign In Google User Route. An existing user goes straight to Sign In Google User Route. Failure (code rejected, Google unreachable, no email, email not verified): writes the failure to the app logs and redirects to the Landing Page with a sign-in error. The code is removed from the session once used, so a reload finds nothing to fetch with. The details sit in the session cookie, which is signed but not encrypted." },
   { ...base, type: "bridge", faces: "internal", id: ids.routeRegister, name: "Register Google User Route", streamId: "lane-visitor",
     appRoute: true,
     fields: [
@@ -327,7 +327,7 @@ doc.nodes.push({
 
 // --- Data table: which Google accounts are known
 doc.nodes.push({
-  ...base, type: "dataTable", id: ids.table, name: "Existing Google Account", streamId: "lane-writes",
+  ...base, type: "dataTable", id: ids.table, name: "Is This Google Account Already Registered?", streamId: "lane-writes",
   fields: [
     tableField("google_user_account_id", "string", ids.evtLinked),
   ],
@@ -337,13 +337,13 @@ doc.nodes.push({
 
 // --- Data table: the user each Google account is linked to. One table per interface: this one is only for Sign In Google User Route.
 doc.nodes.push({
-  ...base, type: "dataTable", id: ids.tableLink, name: "Google Account Link", streamId: "lane-writes",
+  ...base, type: "dataTable", id: ids.tableLink, name: "Which User Does This Google Account Belong To?", streamId: "lane-writes",
   fields: [
     tableField("google_user_account_id", "string", ids.evtLinked),
     tableField("user_id", "uuid", ids.evtLinked),
   ],
   fedBy: [ids.evtLinked],
-  notes: "One row per Google account linked to a user: the Google user account ID and the user ID, both from Google Account Linked With User, the only event that fills it. Sign In Google User Route reads the user ID from it by the Google user account ID. It is kept apart from Existing Google Account because each table serves one interface. Open point: a table is filled after the events, so the row might not be there yet when Sign In Google User Route runs right after Register Google User Route.",
+  notes: "One row per Google account linked to a user: the Google user account ID and the user ID, both from Google Account Linked With User, the only event that fills it. Sign In Google User Route reads the user ID from it by the Google user account ID. It is kept apart from Is This Google Account Already Registered? because each table serves one interface. Open point: a table is filled after the events, so the row might not be there yet when Sign In Google User Route runs right after Register Google User Route.",
 });
 
 // --- Outside entities (internal bridges face none)
