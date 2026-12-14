@@ -124,7 +124,7 @@
     },
     {
       "id": "stream-licensing",
-      "name": "customer wants access to the app",
+      "name": "visitor wants access to the app",
       "band": "events",
       "order": 1,
       "streamPattern": "licensing-{userId}",
@@ -294,7 +294,7 @@
       "band": "events",
       "order": 11,
       "streamPattern": "user-{userId}",
-      "context": "customer wants access to the app"
+      "context": "visitor wants access to the app"
     },
     {
       "id": "stream-google-sign-in",
@@ -302,7 +302,7 @@
       "band": "events",
       "order": 12,
       "streamPattern": "google-sign-in-{googleSignInId}",
-      "context": "customer wants access to the app"
+      "context": "visitor wants access to the app"
     },
     {
       "id": "stream-google-account",
@@ -310,7 +310,7 @@
       "band": "events",
       "order": 16,
       "streamPattern": "google-user-account-{googleUserAccountId}",
-      "context": "customer wants access to the app"
+      "context": "visitor wants access to the app"
     }
   ],
   "nodes": [

@@ -72,7 +72,7 @@ test("timeline gutter rows use main labels only", () => {
   const layout = computeLayout(apex, "timeline");
   assert.equal(layout.streamRows.find((r) => r.band === "ui")?.name, "Interfaces");
   assert.equal(layout.streamRows.find((r) => r.band === "commandView")?.name, "Commands · Data Tables");
-  assert.equal(layout.streamRows.find((r) => r.band === "events")?.name, "Results");
+  assert.equal(layout.streamRows.find((r) => r.band === "events")?.name, "Outcomes");
   assert.equal(layout.streamRows.find((r) => r.band === "external")?.name, "Outside Entities");
   assert.equal(layout.streamRows.length, 4);
 });
@@ -316,7 +316,7 @@ test("apex timeline places external Paystack checkout with the payment page colu
   );
   const licensingStream = apex.streams.find((s) => s.id === "stream-licensing");
   assert.ok(licensingStream);
-  assert.equal(licensingStream.name, "customer wants access to the app");
+  assert.equal(licensingStream.name, "visitor wants access to the app");
   const initiatedLicenseTable = apex.nodes.find(
     (n) => n.id === "data-table-initiated-license-purchases",
   );

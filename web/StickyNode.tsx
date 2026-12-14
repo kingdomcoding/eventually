@@ -719,7 +719,7 @@ function StickySections({
 function StickyOutcomes({ rows }: { rows: OutcomeRow[] }) {
   return (
     <div className="sticky-outcomes">
-      <div className="sticky-outcomes__title">Results</div>
+      <div className="sticky-outcomes__title">Outcomes</div>
       {rows.map((row) => (
         <div key={row.label} className="sticky-outcomes__row">
           <div className="sticky-outcomes__strip" aria-hidden>

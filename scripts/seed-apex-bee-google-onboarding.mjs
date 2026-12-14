@@ -72,8 +72,8 @@ if (!doc.streams.some((x) => x.id === ids.streamAccount)) {
   account.streamPattern = "google-user-account-{googleUserAccountId}";
 }
 
-// Every stream in this story sits in one context: a customer wanting access to the app.
-for (const id of [CONTEXT_STREAM, "stream-user", ids.streamAccount]) doc.streams.find((x) => x.id === id).context = "customer wants access to the app";
+// Every stream in this story sits in one context: a visitor wanting access to the app.
+for (const id of [CONTEXT_STREAM, "stream-user", ids.streamAccount]) doc.streams.find((x) => x.id === id).context = "visitor wants access to the app";
 
 // Start clean so re-running changes nothing.
 const old = new Set(
