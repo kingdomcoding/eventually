@@ -22,6 +22,7 @@ const ids = {
   evtStarted: "evt-google-sign-in-started",
   cmdResponse: "cmd-record-google-sign-in-response",
   table: "data-table-google-accounts",
+  tableLink: "data-table-google-account-links",
   cmdSave: "cmd-save-google-account-profile",
   cmdLink: "cmd-link-google-account-with-user",
   cmdRegister: "cmd-register-user",
@@ -136,7 +137,7 @@ doc.nodes.push(
     f("google_user_account_id", "string", "The Google user account ID: Google's own stable ID for the person's Google account. The key of the Google user account stream."),
   ], "Issued second by Sign In Google User Route, after the user is signed in, for new and existing users alike. It is dispatched to the Google user account's own stream and records that the sign-in attempt got this Google account."),
   command(ids.cmdSignIn, "Sign In User", [{ label: "Signed in", produces: [ids.evtSignedIn] }], [
-    f("user_id", "uuid", "The user to sign in. Read from the Existing Google Account table by the Google user account ID."),
+    f("user_id", "uuid", "The user to sign in."),
   ], "Issued first by Sign In Google User Route. Signs the user in, whether they are new or existing.")
 );
 
@@ -313,10 +314,10 @@ doc.nodes.push(
     fields: [
       { ...f("google_sign_in_attempt_id", "uuid", "The attempt ID saved in the session by Initiate Google Sign-In Route."), source: "session" },
       { ...f("google_user_account_id", "string", "The Google user account ID: Google's own stable ID for the person's Google account, saved by Fetch User Google Profile Route."), source: "session" },
-      { ...f("user_id", "uuid", "The user this Google user account ID belongs to, read from the Existing Google Account table. It is what the route signs in."), source: "dataTable" },
+      { ...f("user_id", "uuid", "The user this Google user account ID is linked to, read from the Google Account Link table. It is what the route signs in."), source: "dataTable" },
       { ...f("return_to", "string", "Where to send the visitor once signed in, saved in the session by Initiate Google Sign-In Route."), source: "session" },
     ],
-    notes: "ApexBee's own route. Reached by a new user after Register Google User Route, and by an existing user straight from Fetch User Google Profile Route. Reads the user ID from the Existing Google Account table by the Google user account ID. Issues two commands in order: Sign In User, then Record Google Account Sign-In. Success: saves the user's ID in the session, signing the visitor in, and redirects to where they were going (the Landing Page). Failure: writes the failure to the app logs and redirects to the Landing Page with a sign-in error." },
+    notes: "ApexBee's own route. Reached by a new user after Register Google User Route, and by an existing user straight from Fetch User Google Profile Route. Issues two commands in order: Sign In User, then Record Google Account Sign-In. Reads the user ID from the Google Account Link table by the Google user account ID. Success: saves the user's ID in the session, signing the visitor in, and redirects to where they were going (the Landing Page). Failure: writes the failure to the app logs and redirects to the Landing Page with a sign-in error." },
 );
 
 doc.nodes.push({
@@ -324,15 +325,25 @@ doc.nodes.push({
   notes: "Where the flow starts and ends. It holds the Sign In With Google button. The visitor comes back here signed in, or sees one sign-in error message whichever step failed. It does not issue a command.",
 });
 
-// --- Data table: which Google accounts are known, and the user each belongs to
+// --- Data table: which Google accounts are known
 doc.nodes.push({
   ...base, type: "dataTable", id: ids.table, name: "Existing Google Account", streamId: "lane-writes",
   fields: [
-    tableField("google_user_account_id", "string", ids.evtFetched),
+    tableField("google_user_account_id", "string", ids.evtLinked),
+  ],
+  fedBy: [ids.evtLinked],
+  notes: "One row per Google account that has been linked to a user: just the Google user account ID, from Google Account Linked With User, the only event that fills it. Fetch User Google Profile Route looks the Google user account ID up in it to tell a new person from an existing one. Open point: a table is filled after the events, so the row might not be there yet when Sign In Google User Route runs right after Register Google User Route.",
+});
+
+// --- Data table: the user each Google account is linked to. One table per interface: this one is only for Sign In Google User Route.
+doc.nodes.push({
+  ...base, type: "dataTable", id: ids.tableLink, name: "Google Account Link", streamId: "lane-writes",
+  fields: [
+    tableField("google_user_account_id", "string", ids.evtLinked),
     tableField("user_id", "uuid", ids.evtLinked),
   ],
-  fedBy: [ids.evtFetched, ids.evtLinked],
-  notes: "One row per Google account: the Google user account ID from Google Account Profile Saved, and the user it was linked to from Google Account Linked With User. Fetch User Google Profile Route looks the Google user account ID up in it to tell a new person from an existing one. Sign In Google User Route reads the user ID from it. Open point: a table is filled after the events, so the row might not be there yet when Sign In Google User Route runs right after Register Google User Route.",
+  fedBy: [ids.evtLinked],
+  notes: "One row per Google account linked to a user: the Google user account ID and the user ID, both from Google Account Linked With User, the only event that fills it. Sign In Google User Route reads the user ID from it by the Google user account ID. It is kept apart from Existing Google Account because each table serves one interface. Open point: a table is filled after the events, so the row might not be there yet when Sign In Google User Route runs right after Register Google User Route.",
 });
 
 // --- Outside entities (internal bridges face none)
@@ -429,10 +440,10 @@ edge("produces", ids.cmdResponse, ids.evtRequestFailed);
 edge("redirectsTo", ids.ret, ids.verify);
 edge("redirectsTo", ids.ret, ids.landing);
 // Fetch User Google Profile Route calls Google, issues nothing, and redirects by whether the user is new.
-edge("updates", ids.evtFetched, ids.table);
 edge("updates", ids.evtLinked, ids.table);
+edge("updates", ids.evtLinked, ids.tableLink);
 edge("observes", ids.table, ids.verify);
-edge("observes", ids.table, ids.routeSignIn);
+edge("observes", ids.tableLink, ids.routeSignIn);
 edge("redirectsTo", ids.verify, ids.routeRegister);
 edge("redirectsTo", ids.verify, ids.routeSignIn);
 edge("redirectsTo", ids.verify, ids.landing);

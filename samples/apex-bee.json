@@ -3093,7 +3093,7 @@
         {
           "name": "user_id",
           "type": "uuid",
-          "description": "The user to sign in. Read from the Existing Google Account table by the Google user account ID."
+          "description": "The user to sign in."
         }
       ],
       "notes": "Issued first by Sign In Google User Route. Signs the user in, whether they are new or existing.",
@@ -3750,7 +3750,7 @@
         {
           "name": "user_id",
           "type": "uuid",
-          "description": "The user this Google user account ID belongs to, read from the Existing Google Account table. It is what the route signs in.",
+          "description": "The user this Google user account ID is linked to, read from the Google Account Link table. It is what the route signs in.",
           "source": "dataTable"
         },
         {
@@ -3760,7 +3760,7 @@
           "source": "session"
         }
       ],
-      "notes": "ApexBee's own route. Reached by a new user after Register Google User Route, and by an existing user straight from Fetch User Google Profile Route. Reads the user ID from the Existing Google Account table by the Google user account ID. Issues two commands in order: Sign In User, then Record Google Account Sign-In. Success: saves the user's ID in the session, signing the visitor in, and redirects to where they were going (the Landing Page). Failure: writes the failure to the app logs and redirects to the Landing Page with a sign-in error."
+      "notes": "ApexBee's own route. Reached by a new user after Register Google User Route, and by an existing user straight from Fetch User Google Profile Route. Issues two commands in order: Sign In User, then Record Google Account Sign-In. Reads the user ID from the Google Account Link table by the Google user account ID. Success: saves the user's ID in the session, signing the visitor in, and redirects to where they were going (the Landing Page). Failure: writes the failure to the app logs and redirects to the Landing Page with a sign-in error."
     },
     {
       "contextId": "slice-google-onboarding",
@@ -3787,7 +3787,31 @@
           "optional": false,
           "source": {
             "kind": "fromEvent",
-            "eventId": "evt-google-account-profile-saved",
+            "eventId": "evt-google-account-linked-with-user",
+            "field": "google_user_account_id"
+          }
+        }
+      ],
+      "fedBy": [
+        "evt-google-account-linked-with-user"
+      ],
+      "notes": "One row per Google account that has been linked to a user: just the Google user account ID, from Google Account Linked With User, the only event that fills it. Fetch User Google Profile Route looks the Google user account ID up in it to tell a new person from an existing one. Open point: a table is filled after the events, so the row might not be there yet when Sign In Google User Route runs right after Register Google User Route."
+    },
+    {
+      "contextId": "slice-google-onboarding",
+      "status": "new",
+      "type": "dataTable",
+      "id": "data-table-google-account-links",
+      "name": "Google Account Link",
+      "streamId": "lane-writes",
+      "fields": [
+        {
+          "name": "google_user_account_id",
+          "type": "string",
+          "optional": false,
+          "source": {
+            "kind": "fromEvent",
+            "eventId": "evt-google-account-linked-with-user",
             "field": "google_user_account_id"
           }
         },
@@ -3803,10 +3827,9 @@
         }
       ],
       "fedBy": [
-        "evt-google-account-profile-saved",
         "evt-google-account-linked-with-user"
       ],
-      "notes": "One row per Google account: the Google user account ID from Google Account Profile Saved, and the user it was linked to from Google Account Linked With User. Fetch User Google Profile Route looks the Google user account ID up in it to tell a new person from an existing one. Sign In Google User Route reads the user ID from it. Open point: a table is filled after the events, so the row might not be there yet when Sign In Google User Route runs right after Register Google User Route."
+      "notes": "One row per Google account linked to a user: the Google user account ID and the user ID, both from Google Account Linked With User, the only event that fills it. Sign In Google User Route reads the user ID from it by the Google user account ID. It is kept apart from Existing Google Account because each table serves one interface. Open point: a table is filled after the events, so the row might not be there yet when Sign In Google User Route runs right after Register Google User Route."
     },
     {
       "contextId": "slice-google-onboarding",
@@ -5705,15 +5728,15 @@
       "rel": "redirectsTo"
     },
     {
-      "id": "gob-updates-evt-google-account-profile-saved-data-table-google-accounts",
-      "from": "evt-google-account-profile-saved",
+      "id": "gob-updates-evt-google-account-linked-with-user-data-table-google-accounts",
+      "from": "evt-google-account-linked-with-user",
       "to": "data-table-google-accounts",
       "rel": "updates"
     },
     {
-      "id": "gob-updates-evt-google-account-linked-with-user-data-table-google-accounts",
+      "id": "gob-updates-evt-google-account-linked-with-user-data-table-google-account-links",
       "from": "evt-google-account-linked-with-user",
-      "to": "data-table-google-accounts",
+      "to": "data-table-google-account-links",
       "rel": "updates"
     },
     {
@@ -5723,8 +5746,8 @@
       "rel": "observes"
     },
     {
-      "id": "gob-observes-data-table-google-accounts-bridge-sign-in-google-user-route",
-      "from": "data-table-google-accounts",
+      "id": "gob-observes-data-table-google-account-links-bridge-sign-in-google-user-route",
+      "from": "data-table-google-account-links",
       "to": "bridge-sign-in-google-user-route",
       "rel": "observes"
     },
