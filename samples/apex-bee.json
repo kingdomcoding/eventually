@@ -48,7 +48,7 @@
   "streams": [
     {
       "id": "lane-external",
-      "name": "Outside Entities",
+      "name": "Users · External Systems",
       "band": "external",
       "order": 0
     },

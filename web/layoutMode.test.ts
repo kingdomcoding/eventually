@@ -73,7 +73,7 @@ test("timeline gutter rows use main labels only", () => {
   assert.equal(layout.streamRows.find((r) => r.band === "ui")?.name, "Interfaces");
   assert.equal(layout.streamRows.find((r) => r.band === "commandView")?.name, "Commands · Data Tables");
   assert.equal(layout.streamRows.find((r) => r.band === "events")?.name, "Outcomes");
-  assert.equal(layout.streamRows.find((r) => r.band === "external")?.name, "Outside Entities");
+  assert.equal(layout.streamRows.find((r) => r.band === "external")?.name, "Users · External Systems");
   assert.equal(layout.streamRows.length, 4);
 });
 

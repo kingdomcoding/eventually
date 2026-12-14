@@ -1,10 +1,13 @@
 import type { StreamBand } from "@schema/document.js";
 
+/** Title of the external band: the people and outside systems each interface faces. */
+export const EXTERNAL_LANE_LABEL = "Users · External Systems";
+
 export const BAND_LABEL: Record<StreamBand, string> = {
   ui: "User categories",
   commandView: "Commands · Data Tables",
   events: "Streams",
-  external: "Outside Entities",
+  external: EXTERNAL_LANE_LABEL,
 };
 
 /** Band title for the ui band when Design mode shows only category rows. */
@@ -18,7 +21,7 @@ export const BAND_LABEL_TIMELINE: Record<StreamBand, string> = {
 
 export function streamRowLabel(band: StreamBand, laneName: string): string {
   if (band === "ui" || band === "events" || band === "commandView") return laneName;
-  if (band === "external") return "Outside Entities";
+  if (band === "external") return EXTERNAL_LANE_LABEL;
   return BAND_LABEL[band];
 }
 

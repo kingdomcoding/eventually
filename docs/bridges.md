@@ -79,7 +79,7 @@ Externals are **per slice**: every interface that faces outward has its own exte
 the same person or system (two Subscriber externals, one per interface). That way each external shows only what
 crosses in its own slice.
 
-Externals sit in their own timeline row, **Outside Entities**, directly above their interface.
+Externals sit in their own timeline row, **Users · External Systems**, directly above their interface.
 
 An interface connects to its external with an `exchangesWith` edge. The edge carries two lists of the interface's
 field names: `presents` (shown to the external) and `collects` (taken from it). The external card shows those

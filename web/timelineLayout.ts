@@ -1,6 +1,7 @@
 import type { BlueprintDocument } from "@schema/document.js";
 import type { BlueprintNode } from "@schema/nodes.js";
 import { workflowIndexForEvent } from "../src/narrativeOrder.js";
+import { EXTERNAL_LANE_LABEL } from "./streamLabels.js";
 import {
   BAND_GAP,
   GAP_AFTER_COMMAND,
@@ -34,7 +35,7 @@ function buildTimelineStreamRows(doc: BlueprintDocument): StreamRow[] {
       if (!doc.nodes.some((n) => n.type === "external")) continue;
       rows.push({
         id: TIMELINE_EXTERNAL_ROW_ID,
-        name: "Outside Entities",
+        name: EXTERNAL_LANE_LABEL,
         band: "external",
         order: 0,
         y,
