@@ -288,3 +288,12 @@ test("a session read nobody saves, and a save of an unknown key, are caught", ()
   assert.ok(codes(badRead).includes("session_read_unknown_key"));
   assert.deepEqual(validateBlueprint(sample), []);
 });
+
+test("the Google sign-in data tables each feed one interface", () => {
+  const googleTables = ["Existing Google Account", "Google Account Link"].map((name) => sample.nodes.find((n) => n.name === name));
+  for (const table of googleTables) {
+    assert.ok(table?.type === "dataTable", "the table exists");
+    const readers = sample.edges.filter((e) => e.rel === "observes" && e.from === table.id);
+    assert.equal(readers.length, 1, `${table.name} feeds exactly one interface`);
+  }
+});
