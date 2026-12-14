@@ -3074,7 +3074,7 @@
           "description": "The Google user account ID: Google's own stable ID for the person's Google account. The key of the Google user account stream."
         }
       ],
-      "notes": "Issued second by Sign In Google User Route, after the user is signed in, for new and existing users alike. It is dispatched to the Google user account's own stream and records that the sign-in attempt got this Google account.",
+      "notes": "Issued second by Sign In Google User Route, after Sign In User, for an existing user. Register Google User Route has its own copy of this command. It is dispatched to the Google user account's own stream and records that the sign-in attempt got this Google account.",
       "produces": [
         "evt-google-account-sign-in-attempt-successful"
       ],
@@ -3096,9 +3096,58 @@
           "description": "The user to sign in."
         }
       ],
-      "notes": "Issued first by Sign In Google User Route. Signs the user in, whether they are new or existing.",
+      "notes": "Issued first by Sign In Google User Route, for an existing user. Register Google User Route has its own copy of this command. It only records that the user signed in; keeping them signed in is the route's job, by saving the user ID in the session.",
       "produces": [
         "evt-user-signed-in"
+      ],
+      "streamTag": "User"
+    },
+    {
+      "contextId": "slice-google-onboarding",
+      "status": "new",
+      "type": "command",
+      "id": "cmd-register-record-google-account-sign-in",
+      "name": "Record Google Account Sign-In",
+      "streamId": "lane-writes",
+      "input": [],
+      "rejections": [],
+      "fields": [
+        {
+          "name": "google_sign_in_attempt_id",
+          "type": "uuid",
+          "description": "The sign-in attempt this came from. Carried as a plain field on Google Account Sign-In Attempt Successful."
+        },
+        {
+          "name": "google_user_account_id",
+          "type": "string",
+          "description": "The Google user account ID: Google's own stable ID for the person's Google account. The key of the Google user account stream."
+        }
+      ],
+      "notes": "Issued last by Register Google User Route, after Sign In User, for a new user. This is Register's own copy; Sign In Google User Route has its own. It is dispatched to the Google user account's own stream and records that the sign-in attempt got this Google account.",
+      "produces": [
+        "evt-register-google-account-sign-in-attempt-successful"
+      ],
+      "streamTag": "Google User Account"
+    },
+    {
+      "contextId": "slice-google-onboarding",
+      "status": "new",
+      "type": "command",
+      "id": "cmd-register-sign-in-user",
+      "name": "Sign In User",
+      "streamId": "lane-writes",
+      "input": [],
+      "rejections": [],
+      "fields": [
+        {
+          "name": "user_id",
+          "type": "uuid",
+          "description": "The user to sign in."
+        }
+      ],
+      "notes": "Issued fourth by Register Google User Route, once the user is registered and linked. This is Register's own copy; Sign In Google User Route has its own. It only records that the user signed in; keeping them signed in is the route's job, by saving the user ID in the session.",
+      "produces": [
+        "evt-register-user-signed-in"
       ],
       "streamTag": "User"
     },
@@ -3288,6 +3337,49 @@
       ],
       "notes": "Not in ApexBee yet. Only happens the first time a Google account signs in: it is linked to its user then.",
       "streamTag": "Google User Account"
+    },
+    {
+      "contextId": "slice-google-onboarding",
+      "status": "new",
+      "type": "event",
+      "id": "evt-register-google-account-sign-in-attempt-successful",
+      "name": "Google Account Sign-In Attempt Successful",
+      "streamId": "stream-google-account",
+      "timelineIndex": 3,
+      "payload": [],
+      "fields": [
+        {
+          "name": "google_user_account_id",
+          "type": "string",
+          "description": "The Google user account ID the attempt got: Google's own stable ID for the person's Google account. The key of the Google user account stream. A plain identifier, not encrypted."
+        },
+        {
+          "name": "google_sign_in_attempt_id",
+          "type": "uuid",
+          "description": "ID of the sign-in attempt. Just a plain field here, not the stream key."
+        }
+      ],
+      "notes": "Register Google User Route's own copy, for a new user's sign-in.",
+      "streamTag": "Google User Account"
+    },
+    {
+      "contextId": "slice-google-onboarding",
+      "status": "new",
+      "type": "event",
+      "id": "evt-register-user-signed-in",
+      "name": "User Signed In",
+      "streamId": "stream-user",
+      "timelineIndex": 2,
+      "payload": [],
+      "fields": [
+        {
+          "name": "user_id",
+          "type": "uuid",
+          "description": "The user who signed in, new or existing."
+        }
+      ],
+      "notes": "Register Google User Route's own copy, for a new user's sign-in.",
+      "streamTag": "User"
     },
     {
       "contextId": "slice-google-onboarding",
@@ -3654,6 +3746,18 @@
           "source": "session"
         },
         {
+          "name": "google_sign_in_attempt_id",
+          "type": "uuid",
+          "description": "The attempt ID saved in the session by Initiate Google Sign-In Route. Record Google Account Sign-In carries it.",
+          "source": "session"
+        },
+        {
+          "name": "return_to",
+          "type": "string",
+          "description": "Where to send the visitor once signed in, saved in the session by Initiate Google Sign-In Route. The Landing Page when there is none.",
+          "source": "session"
+        },
+        {
           "name": "user_id",
           "type": "uuid",
           "description": "The new user's ID, generated here. It is also the subject of the user's privacy key.",
@@ -3723,7 +3827,7 @@
           ]
         }
       ],
-      "notes": "ApexBee's own route. Only reached for a new user. It generates the new user's ID itself and has every personal value encrypted by the Personal Information Encryption Service in two calls, one with the Google user account ID as the subject and one with the user ID, before any command runs. Each call's encrypted_values are kept as one field, Google account encrypted values and user encrypted values, with an entry for every value. The commands only ever get encrypted values. Then it issues three commands in order: Save Google Account Profile, Register User, Link Google Account With User. Then redirects to Sign In Google User Route. It does not sign anyone in itself. It has no error outcome."
+      "notes": "ApexBee's own route. Only reached for a new user. It generates the new user's ID itself and has every personal value encrypted by the Personal Information Encryption Service in two calls, one with the Google user account ID as the subject and one with the user ID, before any command runs. Each call's encrypted_values are kept as one field, Google account encrypted values and user encrypted values, with an entry for every value. The commands only ever get encrypted values. Then it issues five commands in order: Save Google Account Profile, Register User, Link Google Account With User, then its own copies of Sign In User and Record Google Account Sign-In (the Sign In Google User Route has its own), and saves the user ID in the session by its own write, not shared with the Sign In route. It then saves the user's ID in the session, signing the visitor in, and redirects to where they were going (the Landing Page) with a success flash. It has no error outcome."
     },
     {
       "contextId": "slice-google-onboarding",
@@ -3750,7 +3854,7 @@
         {
           "name": "user_id",
           "type": "uuid",
-          "description": "The user this Google user account ID is linked to, read from the Google Account Link table. It is what the route signs in.",
+          "description": "The user this Google user account ID is linked to, read from the Which User Does This Google Account Belong To table. It is what the route signs in.",
           "source": "dataTable"
         },
         {
@@ -3760,7 +3864,7 @@
           "source": "session"
         }
       ],
-      "notes": "ApexBee's own route. Reached by a new user after Register Google User Route, and by an existing user straight from Fetch User Google Profile Route. Issues two commands in order: Sign In User, then Record Google Account Sign-In. Reads the user ID from the Google Account Link table by the Google user account ID. Success: saves the user's ID in the session, signing the visitor in, and redirects to where they were going (the Landing Page). Failure: writes the failure to the app logs and redirects to the Landing Page with a sign-in error."
+      "notes": "ApexBee's own route. Only reached by an existing user, straight from Fetch User Google Profile Route (a new user is signed in by Register Google User Route). Reads the user ID from the Which User Does This Google Account Belong To table by the Google user account ID, then issues two commands in order: Sign In User, then Record Google Account Sign-In, with its own copies of those commands and its own session write. Success: saves the user's ID in the session, signing the visitor in, and redirects to where they were going (the Landing Page) with a success flash. Failure: writes the failure to the app logs and redirects to the Landing Page with a sign-in error."
     },
     {
       "contextId": "slice-google-onboarding",
@@ -4074,6 +4178,16 @@
       "streamId": "lane-external",
       "sessionKeys": [
         {
+          "name": "google_sign_in_attempt_id",
+          "type": "uuid",
+          "description": "The ID of the sign-in attempt in progress. Google sends it back as state, and it is compared with this."
+        },
+        {
+          "name": "return_to",
+          "type": "string",
+          "description": "Where to send the visitor once signed in. Only a path on this site is ever kept."
+        },
+        {
           "name": "google_profile",
           "type": "map",
           "description": "The profile Google handed over, kept until the register route has taken it, and then removed. The session cookie is signed but not encrypted, so these personal values are readable by the visitor's browser.",
@@ -4124,6 +4238,11 @@
               "description": "The Google Workspace domain. Only for Workspace accounts."
             }
           ]
+        },
+        {
+          "name": "user_id",
+          "type": "uuid",
+          "description": "The signed-in user's ID. Saving it here is what signs the visitor in."
         }
       ],
       "notes": "This interface's own copy of the visitor's session: a signed cookie that lives in their browser and travels with every request. It lists only the keys this interface saves or reads."
@@ -5585,6 +5704,7 @@
       "to": "ext-session-register",
       "rel": "exchangesWith",
       "collects": [
+        "google_sign_in_attempt_id",
         "google_user_account_id",
         "email",
         "verified_email",
@@ -5593,7 +5713,11 @@
         "family_name",
         "picture",
         "locale",
-        "hd"
+        "hd",
+        "return_to"
+      ],
+      "writes": [
+        "user_id"
       ]
     },
     {
@@ -5806,9 +5930,33 @@
       "rel": "produces"
     },
     {
-      "id": "gob-redirectsTo-bridge-register-google-user-route-bridge-sign-in-google-user-route",
+      "id": "gob-issues-bridge-register-google-user-route-cmd-register-sign-in-user",
       "from": "bridge-register-google-user-route",
-      "to": "bridge-sign-in-google-user-route",
+      "to": "cmd-register-sign-in-user",
+      "rel": "issues"
+    },
+    {
+      "id": "gob-issues-bridge-register-google-user-route-cmd-register-record-google-account-sign-in",
+      "from": "bridge-register-google-user-route",
+      "to": "cmd-register-record-google-account-sign-in",
+      "rel": "issues"
+    },
+    {
+      "id": "gob-produces-cmd-register-record-google-account-sign-in-evt-register-google-account-sign-in-attempt-successful",
+      "from": "cmd-register-record-google-account-sign-in",
+      "to": "evt-register-google-account-sign-in-attempt-successful",
+      "rel": "produces"
+    },
+    {
+      "id": "gob-produces-cmd-register-sign-in-user-evt-register-user-signed-in",
+      "from": "cmd-register-sign-in-user",
+      "to": "evt-register-user-signed-in",
+      "rel": "produces"
+    },
+    {
+      "id": "gob-redirectsTo-bridge-register-google-user-route-scr-google-sign-in-landing",
+      "from": "bridge-register-google-user-route",
+      "to": "scr-google-sign-in-landing",
       "rel": "redirectsTo"
     },
     {
@@ -5922,6 +6070,12 @@
         },
         {
           "event": "evt-google-account-linked-with-user"
+        },
+        {
+          "event": "evt-register-user-signed-in"
+        },
+        {
+          "event": "evt-register-google-account-sign-in-attempt-successful"
         },
         {
           "event": "evt-user-signed-in"

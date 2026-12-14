@@ -61,7 +61,7 @@ test("scoping narrows the model without copying it", () => {
     assert.ok(scoped.nodes.some((n) => n.id === e.from) && scoped.nodes.some((n) => n.id === e.to));
   }
   // The full model is untouched.
-  assert.equal(sample.nodes.filter((n) => n.type === "event").length, 46);
+  assert.equal(sample.nodes.filter((n) => n.type === "event").length, 48);
 });
 
 test("no story, or an unknown story, means the whole model", () => {
@@ -185,12 +185,12 @@ test("Google sign-in routes: a new user registers then signs in; an existing use
   assert.ok(sample.nodes.some((n) => n.id === register && n.name === "Register Google User Route"));
   assert.ok(sample.nodes.some((n) => n.id === signIn && n.name === "Sign In Google User Route"));
   assert.deepEqual(redirects(fetch), [register, "scr-google-sign-in-landing", signIn].sort(), "fetch goes to register (new), sign in (existing), or the landing page (failure)");
-  assert.deepEqual(redirects(register), [signIn], "register redirects to sign in and does not sign anyone in itself");
+  assert.deepEqual(redirects(register), ["scr-google-sign-in-landing"], "register signs the new user in itself and goes to the landing page");
   assert.deepEqual(issued(fetch), [], "the fetch route issues no command");
-  assert.deepEqual(issued(register), ["cmd-save-google-account-profile", "cmd-register-user", "cmd-link-google-account-with-user"]);
+  assert.deepEqual(issued(register), ["cmd-save-google-account-profile", "cmd-register-user", "cmd-link-google-account-with-user", "cmd-register-sign-in-user", "cmd-register-record-google-account-sign-in"], "register has its own copies of the sign-in commands");
   assert.deepEqual(issued(signIn), ["cmd-sign-in-user", "cmd-record-google-account-sign-in"]);
   const registerRoute = sample.nodes.find((n) => n.id === register);
-  assert.ok(registerRoute?.type === "bridge" && !registerRoute.fields?.some((f) => f.source === "sessionSaved"), "register saves nothing that signs anyone in");
+  assert.ok(registerRoute?.type === "bridge", "register is a bridge");
 });
 
 test("the Privacy Vault is three shared services: encrypt, decrypt and delete a person", () => {

@@ -32,6 +32,10 @@ const ids = {
   evtAttemptOk: "evt-google-account-sign-in-attempt-successful",
   streamAccount: "stream-google-account",
   cmdSignIn: "cmd-sign-in-user",
+  cmdSignInReg: "cmd-register-sign-in-user",
+  cmdFetchReg: "cmd-register-record-google-account-sign-in",
+  evtSignedInReg: "evt-register-user-signed-in",
+  evtAttemptOkReg: "evt-register-google-account-sign-in-attempt-successful",
   evtGranted: "evt-google-consent-granted",
   evtFetched: "evt-google-account-profile-saved",
   evtRefused: "evt-google-consent-refused",
@@ -135,16 +139,23 @@ doc.nodes.push(
   command(ids.cmdFetch, "Record Google Account Sign-In", [{ label: "Successful", produces: [ids.evtAttemptOk] }], [
     f("google_sign_in_attempt_id", "uuid", "The sign-in attempt this came from. Carried as a plain field on Google Account Sign-In Attempt Successful."),
     f("google_user_account_id", "string", "The Google user account ID: Google's own stable ID for the person's Google account. The key of the Google user account stream."),
-  ], "Issued second by Sign In Google User Route, after the user is signed in, for new and existing users alike. It is dispatched to the Google user account's own stream and records that the sign-in attempt got this Google account."),
+  ], "Issued second by Sign In Google User Route, after Sign In User, for an existing user. Register Google User Route has its own copy of this command. It is dispatched to the Google user account's own stream and records that the sign-in attempt got this Google account."),
   command(ids.cmdSignIn, "Sign In User", [{ label: "Signed in", produces: [ids.evtSignedIn] }], [
     f("user_id", "uuid", "The user to sign in."),
-  ], "Issued first by Sign In Google User Route. Signs the user in, whether they are new or existing.")
+  ], "Issued first by Sign In Google User Route, for an existing user. Register Google User Route has its own copy of this command. It only records that the user signed in; keeping them signed in is the route's job, by saving the user ID in the session."),
+  command(ids.cmdFetchReg, "Record Google Account Sign-In", [{ label: "Successful", produces: [ids.evtAttemptOkReg] }], [
+    f("google_sign_in_attempt_id", "uuid", "The sign-in attempt this came from. Carried as a plain field on Google Account Sign-In Attempt Successful."),
+    f("google_user_account_id", "string", "The Google user account ID: Google's own stable ID for the person's Google account. The key of the Google user account stream."),
+  ], "Issued last by Register Google User Route, after Sign In User, for a new user. This is Register's own copy; Sign In Google User Route has its own. It is dispatched to the Google user account's own stream and records that the sign-in attempt got this Google account."),
+  command(ids.cmdSignInReg, "Sign In User", [{ label: "Signed in", produces: [ids.evtSignedInReg] }], [
+    f("user_id", "uuid", "The user to sign in."),
+  ], "Issued fourth by Register Google User Route, once the user is registered and linked. This is Register's own copy; Sign In Google User Route has its own. It only records that the user signed in; keeping them signed in is the route's job, by saving the user ID in the session.")
 );
 
 // --- Events
 // The next free spot on the user's stream, after everything already there except this story's own events.
 const userStreamNext = () =>
-  1 + Math.max(...doc.nodes.filter((n) => n.type === "event" && n.id !== ids.evtSignedIn && n.streamId === doc.nodes.find((m) => m.id === "evt-user-registered").streamId).map((n) => n.timelineIndex));
+  1 + Math.max(...doc.nodes.filter((n) => n.type === "event" && n.id !== ids.evtSignedIn && n.id !== ids.evtSignedInReg && n.streamId === doc.nodes.find((m) => m.id === "evt-user-registered").streamId).map((n) => n.timelineIndex));
 
 const event = (id, name, fields, timelineIndex, notes) => ({
   ...base, type: "event", id, name, streamId: CONTEXT_STREAM, timelineIndex, payload: [], fields, notes,
@@ -184,6 +195,18 @@ doc.nodes.push(
     f("google_user_account_id", "string", "The Google user account ID: Google's own stable ID for the person's Google account. The key of the Google user account stream. A plain identifier, not encrypted."),
     f("user_id", "uuid", "The user the Google account was linked to."),
   ], 1, "Not in ApexBee yet. Only happens the first time a Google account signs in: it is linked to its user then."),
+  event(ids.evtAttemptOkReg, "Google Account Sign-In Attempt Successful", [
+    f("google_user_account_id", "string", "The Google user account ID the attempt got: Google's own stable ID for the person's Google account. The key of the Google user account stream. A plain identifier, not encrypted."),
+    f("google_sign_in_attempt_id", "uuid", "ID of the sign-in attempt. Just a plain field here, not the stream key."),
+  ], 3, "Register Google User Route's own copy, for a new user's sign-in."),
+  {
+    ...base, type: "event", id: ids.evtSignedInReg, name: "User Signed In",
+    streamId: doc.nodes.find((n) => n.id === "evt-user-registered").streamId,
+    timelineIndex: userStreamNext() + 1,
+    payload: [],
+    fields: [f("user_id", "uuid", "The user who signed in, new or existing.")],
+    notes: "Register Google User Route's own copy, for a new user's sign-in.",
+  },
   {
     ...base, type: "event", id: ids.evtSignedIn, name: "User Signed In",
     streamId: doc.nodes.find((n) => n.id === "evt-user-registered").streamId,
@@ -217,7 +240,7 @@ const sessionCards = [
   { id: "ext-session-initiate", route: ids.route, keys: ["google_sign_in_attempt_id", "return_to", "redirect_uri"], writes: ["google_sign_in_attempt_id", "return_to", "redirect_uri"], reads: [] },
   { id: "ext-session-return", route: ids.ret, keys: ["google_sign_in_attempt_id", "authorization_code"], writes: ["authorization_code"], reads: ["google_sign_in_attempt_id"] },
   { id: "ext-session-fetch", route: ids.verify, keys: ["authorization_code", "redirect_uri", "google_profile"], writes: ["google_profile"], reads: ["authorization_code", "redirect_uri"] },
-  { id: "ext-session-register", route: ids.routeRegister, keys: ["google_profile"], writes: [], reads: ["google_user_account_id", "email", "verified_email", "name", "given_name", "family_name", "picture", "locale", "hd"] },
+  { id: "ext-session-register", route: ids.routeRegister, keys: ["google_sign_in_attempt_id", "google_profile", "return_to", "user_id"], writes: ["user_id"], reads: ["google_sign_in_attempt_id", "google_user_account_id", "email", "verified_email", "name", "given_name", "family_name", "picture", "locale", "hd", "return_to"] },
   { id: "ext-session-sign-in", route: ids.routeSignIn, keys: ["google_sign_in_attempt_id", "google_profile", "return_to", "user_id"], writes: ["user_id"], reads: ["google_sign_in_attempt_id", "google_user_account_id", "return_to"] },
 ];
 // --- Bridges
@@ -291,6 +314,8 @@ doc.nodes.push(
       { ...f("picture", "string", "Link to the user's profile picture, saved by Fetch User Google Profile Route."), source: "session" },
       { ...f("locale", "string", "The user's preferred language, saved by Fetch User Google Profile Route."), source: "session" },
       { ...f("hd", "string", "The user's Google Workspace domain, saved by Fetch User Google Profile Route."), source: "session" },
+      { ...f("google_sign_in_attempt_id", "uuid", "The attempt ID saved in the session by Initiate Google Sign-In Route. Record Google Account Sign-In carries it."), source: "session" },
+      { ...f("return_to", "string", "Where to send the visitor once signed in, saved in the session by Initiate Google Sign-In Route. The Landing Page when there is none."), source: "session" },
       { ...f("user_id", "uuid", "The new user's ID, generated here. It is also the subject of the user's privacy key."), source: "generated" },
       { ...f("google_account_encrypted_values", "map", "What the first call returned: the Google user account's personal information, each value encrypted with the Google user account's privacy key. An entry Google did not give is not in the map. Save Google Account Profile takes these, each as its encrypted_ field."), source: "sharedServiceResponse",
         children: [
@@ -308,16 +333,16 @@ doc.nodes.push(
           { name: "family_name", type: "encrypted", description: "The last name, which Register User takes as encrypted_last_name. Not in the map when Google gave none." },
         ] },
     ],
-    notes: "ApexBee's own route. Only reached for a new user. It generates the new user's ID itself and has every personal value encrypted by the Personal Information Encryption Service in two calls, one with the Google user account ID as the subject and one with the user ID, before any command runs. Each call's encrypted_values are kept as one field, Google account encrypted values and user encrypted values, with an entry for every value. The commands only ever get encrypted values. Then it issues three commands in order: Save Google Account Profile, Register User, Link Google Account With User. Then redirects to Sign In Google User Route. It does not sign anyone in itself. It has no error outcome." },
+    notes: "ApexBee's own route. Only reached for a new user. It generates the new user's ID itself and has every personal value encrypted by the Personal Information Encryption Service in two calls, one with the Google user account ID as the subject and one with the user ID, before any command runs. Each call's encrypted_values are kept as one field, Google account encrypted values and user encrypted values, with an entry for every value. The commands only ever get encrypted values. Then it issues five commands in order: Save Google Account Profile, Register User, Link Google Account With User, then its own copies of Sign In User and Record Google Account Sign-In (the Sign In Google User Route has its own), and saves the user ID in the session by its own write, not shared with the Sign In route. It then saves the user's ID in the session, signing the visitor in, and redirects to where they were going (the Landing Page) with a success flash. It has no error outcome." },
   { ...base, type: "bridge", faces: "internal", id: ids.routeSignIn, name: "Sign In Google User Route", streamId: "lane-visitor",
     appRoute: true,
     fields: [
       { ...f("google_sign_in_attempt_id", "uuid", "The attempt ID saved in the session by Initiate Google Sign-In Route."), source: "session" },
       { ...f("google_user_account_id", "string", "The Google user account ID: Google's own stable ID for the person's Google account, saved by Fetch User Google Profile Route."), source: "session" },
-      { ...f("user_id", "uuid", "The user this Google user account ID is linked to, read from the Google Account Link table. It is what the route signs in."), source: "dataTable" },
+      { ...f("user_id", "uuid", "The user this Google user account ID is linked to, read from the Which User Does This Google Account Belong To table. It is what the route signs in."), source: "dataTable" },
       { ...f("return_to", "string", "Where to send the visitor once signed in, saved in the session by Initiate Google Sign-In Route."), source: "session" },
     ],
-    notes: "ApexBee's own route. Reached by a new user after Register Google User Route, and by an existing user straight from Fetch User Google Profile Route. Issues two commands in order: Sign In User, then Record Google Account Sign-In. Reads the user ID from the Google Account Link table by the Google user account ID. Success: saves the user's ID in the session, signing the visitor in, and redirects to where they were going (the Landing Page). Failure: writes the failure to the app logs and redirects to the Landing Page with a sign-in error." },
+    notes: "ApexBee's own route. Only reached by an existing user, straight from Fetch User Google Profile Route (a new user is signed in by Register Google User Route). Reads the user ID from the Which User Does This Google Account Belong To table by the Google user account ID, then issues two commands in order: Sign In User, then Record Google Account Sign-In, with its own copies of those commands and its own session write. Success: saves the user's ID in the session, signing the visitor in, and redirects to where they were going (the Landing Page) with a success flash. Failure: writes the failure to the app logs and redirects to the Landing Page with a sign-in error." },
 );
 
 doc.nodes.push({
@@ -453,7 +478,11 @@ edge("issues", ids.routeRegister, ids.cmdLink);
 edge("produces", ids.cmdSave, ids.evtFetched);
 edge("produces", ids.cmdRegister, "evt-user-registered");
 edge("produces", ids.cmdLink, ids.evtLinked);
-edge("redirectsTo", ids.routeRegister, ids.routeSignIn);
+edge("issues", ids.routeRegister, ids.cmdSignInReg);
+edge("issues", ids.routeRegister, ids.cmdFetchReg);
+edge("produces", ids.cmdFetchReg, ids.evtAttemptOkReg);
+edge("produces", ids.cmdSignInReg, ids.evtSignedInReg);
+edge("redirectsTo", ids.routeRegister, ids.landing);
 edge("issues", ids.routeSignIn, ids.cmdSignIn);
 edge("issues", ids.routeSignIn, ids.cmdFetch);
 edge("produces", ids.cmdFetch, ids.evtAttemptOk);
@@ -471,6 +500,8 @@ doc.stories.push({
     { event: ids.evtFetched },
     { event: "evt-user-registered" },
     { event: ids.evtLinked },
+    { event: ids.evtSignedInReg },
+    { event: ids.evtAttemptOkReg },
     { event: ids.evtSignedIn },
     { event: ids.evtAttemptOk },
     { event: ids.evtRefused },
@@ -478,14 +509,14 @@ doc.stories.push({
   ],
 });
 
-for (const id of [ids.evtFetched, ids.evtLinked, ids.evtAttemptOk]) doc.nodes.find((n) => n.id === id).streamId = ids.streamAccount;
+for (const id of [ids.evtFetched, ids.evtLinked, ids.evtAttemptOk, ids.evtAttemptOkReg]) doc.nodes.find((n) => n.id === id).streamId = ids.streamAccount;
 
 // --- Stream tags: which stream each command writes to and each event lives in.
 const ATTEMPT = "Google Sign-In Attempt";
 const tags = new Map([
   ...[ids.cmdStarted, ids.cmdResponse, ids.evtStarted, ids.evtGranted, ids.evtRefused, ids.evtRequestFailed].map((id) => [id, ATTEMPT]),
-  ...[ids.cmdSave, ids.cmdLink, ids.cmdFetch, ids.evtFetched, ids.evtLinked, ids.evtAttemptOk].map((id) => [id, "Google User Account"]),
-  ...[ids.cmdRegister, ids.cmdSignIn, ids.evtSignedIn, "evt-user-registered"].map((id) => [id, "User"]),
+  ...[ids.cmdSave, ids.cmdLink, ids.cmdFetch, ids.cmdFetchReg, ids.evtFetched, ids.evtLinked, ids.evtAttemptOk, ids.evtAttemptOkReg].map((id) => [id, "Google User Account"]),
+  ...[ids.cmdRegister, ids.cmdSignIn, ids.cmdSignInReg, ids.evtSignedIn, ids.evtSignedInReg, "evt-user-registered"].map((id) => [id, "User"]),
 ]);
 for (const n of doc.nodes) if (tags.has(n.id)) n.streamTag = tags.get(n.id);
 
