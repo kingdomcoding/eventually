@@ -2,7 +2,7 @@ import type { BlueprintDocument } from "./document.js";
 import type { BlueprintNode } from "./nodes.js";
 
 /** Map event id → column index on the global timeline spine. */
-export function storyIndexByEventId(doc: BlueprintDocument): Map<string, number> {
+export function workflowIndexByEventId(doc: BlueprintDocument): Map<string, number> {
   const events = doc.nodes.filter((n): n is BlueprintNode & { type: "event" } => n.type === "event");
   const map = new Map<string, number>();
 
@@ -25,11 +25,11 @@ export function storyIndexByEventId(doc: BlueprintDocument): Map<string, number>
   return map;
 }
 
-export function storyIndexForEvent(doc: BlueprintDocument, eventId: string): number {
-  return storyIndexByEventId(doc).get(eventId) ?? 0;
+export function workflowIndexForEvent(doc: BlueprintDocument, eventId: string): number {
+  return workflowIndexByEventId(doc).get(eventId) ?? 0;
 }
 
 export function orderedNarrativeEventIds(doc: BlueprintDocument): string[] {
-  const byIndex = [...storyIndexByEventId(doc).entries()].sort((a, b) => a[1] - b[1]);
+  const byIndex = [...workflowIndexByEventId(doc).entries()].sort((a, b) => a[1] - b[1]);
   return byIndex.map(([id]) => id);
 }

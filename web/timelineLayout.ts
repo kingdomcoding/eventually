@@ -1,6 +1,6 @@
 import type { BlueprintDocument } from "@schema/document.js";
 import type { BlueprintNode } from "@schema/nodes.js";
-import { storyIndexForEvent } from "../src/narrativeOrder.js";
+import { workflowIndexForEvent } from "../src/narrativeOrder.js";
 import {
   BAND_GAP,
   GAP_AFTER_COMMAND,
@@ -157,11 +157,11 @@ function anchorEventForDataTable(
     .filter(Boolean) as Array<BlueprintNode & { type: "event" }>;
   if (!candidates.length) return undefined;
   return candidates.sort(
-    (a, b) => storyIndexForEvent(doc, b.id) - storyIndexForEvent(doc, a.id),
+    (a, b) => workflowIndexForEvent(doc, b.id) - workflowIndexForEvent(doc, a.id),
   )[0];
 }
 
-function storyIndexForCatalogView(
+function workflowIndexForCatalogView(
   doc: BlueprintDocument,
   view: BlueprintNode & { type: "dataTable" },
   events: Array<BlueprintNode & { type: "event" }>,
@@ -178,14 +178,14 @@ function storyIndexForCatalogView(
     const cmd = cmdId ? doc.nodes.find((n) => n.id === cmdId && n.type === "command") : undefined;
     const evtId = cmd?.type === "command" ? cmd.produces[0] : undefined;
     const evt = evtId ? events.find((e) => e.id === evtId) : undefined;
-    if (evt) return storyIndexForEvent(doc, evt.id);
+    if (evt) return workflowIndexForEvent(doc, evt.id);
   }
   return undefined;
 }
 
-function columnContentWidthAtStoryIndex(
+function columnContentWidthAtWorkflowIndex(
   doc: BlueprintDocument,
-  storyIndex: number,
+  workflowIndex: number,
   events: Array<BlueprintNode & { type: "event" }>,
   viewsByAnchor: Map<string, BlueprintNode[]>,
   maxScreensAtSi: Map<number, number>,
@@ -193,7 +193,7 @@ function columnContentWidthAtStoryIndex(
   let need = NODE_W;
 
   for (const event of events) {
-    if (storyIndexForEvent(doc, event.id) !== storyIndex) continue;
+    if (workflowIndexForEvent(doc, event.id) !== workflowIndex) continue;
     const cmd = producingCommand(doc, event.id);
     const pre = cmd ? catalogViewsBeforeCommand(doc, cmd.id) : [];
     const fan = viewsByAnchor.get(event.id) ?? [];
@@ -204,7 +204,7 @@ function columnContentWidthAtStoryIndex(
     need = Math.max(need, span);
   }
 
-  const stack = maxScreensAtSi.get(storyIndex) ?? 0;
+  const stack = maxScreensAtSi.get(workflowIndex) ?? 0;
   if (stack > 1) {
     need = Math.max(need, NODE_W + (stack - 1) * SCREEN_STAGGER_X);
   }
@@ -213,7 +213,7 @@ function columnContentWidthAtStoryIndex(
     if (n.type !== "command") continue;
     const producesEvt = n.produces
       .map((id) => events.find((e) => e.id === id))
-      .find((e) => e && storyIndexForEvent(doc, e.id) === storyIndex);
+      .find((e) => e && workflowIndexForEvent(doc, e.id) === workflowIndex);
     if (producesEvt) need = Math.max(need, NODE_W);
   }
 
@@ -229,8 +229,8 @@ function isFlowOpeningScreen(doc: BlueprintDocument, screen: BlueprintNode): boo
   );
 }
 
-/** Story columns whose command is issued by a route that a page element calls: that element needs a column before it (and its page one more). */
-function callerLeadInStoryIndices(
+/** Workflow columns whose command is issued by a route that a page element calls: that element needs a column before it (and its page one more). */
+function callerLeadInWorkflowIndices(
   doc: BlueprintDocument,
   events: Array<BlueprintNode & { type: "event" }>,
 ): Map<number, number> {
@@ -244,32 +244,32 @@ function callerLeadInStoryIndices(
     if (!evt) continue;
     const caller = doc.nodes.find((n) => n.id === call.from);
     const opensFlow = caller?.type === "bridge" && doc.nodes.some((n) => isFlowOpeningScreen(doc, n) && caller.parents?.includes(n.name));
-    const si = storyIndexForEvent(doc, evt.id);
+    const si = workflowIndexForEvent(doc, evt.id);
     out.set(si, Math.max(out.get(si) ?? 0, opensFlow ? 2 : 1));
   }
   return out;
 }
 
-function buildStoryX(
+function buildWorkflowX(
   doc: BlueprintDocument,
   events: Array<BlueprintNode & { type: "event" }>,
   viewsByAnchor: Map<string, BlueprintNode[]>,
   maxScreensAtSi: Map<number, number>,
-  storyIndices: number[],
-): (storyIndex: number) => number {
+  workflowIndices: number[],
+): (workflowIndex: number) => number {
   const xAt = new Map<number, number>();
-  const leadIn = callerLeadInStoryIndices(doc, events);
+  const leadIn = callerLeadInWorkflowIndices(doc, events);
   let x = STREAM_GUTTER + MARGIN_X;
-  for (const si of storyIndices) {
+  for (const si of workflowIndices) {
     x += (leadIn.get(si) ?? 0) * SCREEN_STAGGER_X;
     xAt.set(si, x);
-    x += columnContentWidthAtStoryIndex(doc, si, events, viewsByAnchor, maxScreensAtSi) + INTER_COL_GAP;
+    x += columnContentWidthAtWorkflowIndex(doc, si, events, viewsByAnchor, maxScreensAtSi) + INTER_COL_GAP;
   }
-  const fallback = xAt.get(storyIndices[0] ?? 0) ?? STREAM_GUTTER + MARGIN_X;
-  return (storyIndex: number) => xAt.get(storyIndex) ?? fallback;
+  const fallback = xAt.get(workflowIndices[0] ?? 0) ?? STREAM_GUTTER + MARGIN_X;
+  return (workflowIndex: number) => xAt.get(workflowIndex) ?? fallback;
 }
 
-function screenStoryIndex(
+function screenWorkflowIndex(
   doc: BlueprintDocument,
   n: BlueprintNode,
   events: Array<BlueprintNode & { type: "event" }>,
@@ -279,28 +279,28 @@ function screenStoryIndex(
     const cmd = doc.nodes.find((x) => x.id === issue.to && x.type === "command");
     const evtId = cmd?.type === "command" ? cmd.produces[0] : undefined;
     const evt = evtId ? events.find((e) => e.id === evtId) : undefined;
-    return evt ? storyIndexForEvent(doc, evt.id) : 0;
+    return evt ? workflowIndexForEvent(doc, evt.id) : 0;
   }
   const render = doc.edges.find((e) => e.rel === "rendersOn" && e.to === n.id);
   if (render) {
     const view = doc.nodes.find((x) => x.id === render.from && x.type === "dataTable");
     if (view?.type === "dataTable") {
       const anchor = anchorEventForDataTable(doc, view, events);
-      if (anchor) return storyIndexForEvent(doc, anchor.id);
-      const catalogSi = storyIndexForCatalogView(doc, view, events);
+      if (anchor) return workflowIndexForEvent(doc, anchor.id);
+      const catalogSi = workflowIndexForCatalogView(doc, view, events);
       if (catalogSi !== undefined) return catalogSi;
     }
   }
   const inSlice = doc.nodes.filter((x) => x.contextId === n.contextId);
   const evt = inSlice.find((x) => x.type === "event");
-  if (evt?.type === "event") return storyIndexForEvent(doc, evt.id);
+  if (evt?.type === "event") return workflowIndexForEvent(doc, evt.id);
 
   // Modality-only slices (e.g. Paystack checkout) may have views/screens but no events.
   // Anchor UI to the view's fedBy event, or to a sibling screen that renders a view.
   for (const sibling of inSlice) {
     if (sibling.type === "dataTable") {
       const anchor = anchorEventForDataTable(doc, sibling, events);
-      if (anchor) return storyIndexForEvent(doc, anchor.id);
+      if (anchor) return workflowIndexForEvent(doc, anchor.id);
     }
   }
   for (const sibling of inSlice) {
@@ -310,20 +310,20 @@ function screenStoryIndex(
     const view = doc.nodes.find((x) => x.id === siblingRender.from && x.type === "dataTable");
     if (view?.type === "dataTable") {
       const anchor = anchorEventForDataTable(doc, view, events);
-      if (anchor) return storyIndexForEvent(doc, anchor.id);
+      if (anchor) return workflowIndexForEvent(doc, anchor.id);
     }
   }
   return 0;
 }
 
-function maxScreensPerStoryIndex(
+function maxScreensPerWorkflowIndex(
   doc: BlueprintDocument,
   events: Array<BlueprintNode & { type: "event" }>,
 ): Map<number, number> {
   const countAtSi = new Map<number, number>();
   for (const n of doc.nodes) {
     if (n.type !== "screen" && n.type !== "bridge") continue;
-    const si = screenStoryIndex(doc, n, events);
+    const si = screenWorkflowIndex(doc, n, events);
     countAtSi.set(si, (countAtSi.get(si) ?? 0) + 1);
   }
   return countAtSi;
@@ -406,20 +406,20 @@ export function computeTimelineLayout(doc: BlueprintDocument): LayoutResult {
     }
   }
 
-  const storyIndices = [
+  const workflowIndices = [
     ...new Set(
-      events.filter((e) => !parkedEventIds.has(e.id)).map((e) => storyIndexForEvent(doc, e.id)),
+      events.filter((e) => !parkedEventIds.has(e.id)).map((e) => workflowIndexForEvent(doc, e.id)),
     ),
   ].sort((a, b) => a - b);
-  const maxScreensAtSi = maxScreensPerStoryIndex(doc, events);
-  const xAtStory = buildStoryX(doc, events, viewsByAnchor, maxScreensAtSi, storyIndices);
+  const maxScreensAtSi = maxScreensPerWorkflowIndex(doc, events);
+  const xAtWorkflow = buildWorkflowX(doc, events, viewsByAnchor, maxScreensAtSi, workflowIndices);
 
   const screenSlot = new Map<string, number>();
 
   const screensRowY = yByStream.get(TIMELINE_BRIDGES_ROW_ID) ?? yUi;
 
-  function placeScreen(id: string, baseX: number, storyIndex: number) {
-    const key = `${storyIndex}|${Math.round(baseX)}`;
+  function placeScreen(id: string, baseX: number, workflowIndex: number) {
+    const key = `${workflowIndex}|${Math.round(baseX)}`;
     const idx = screenSlot.get(key) ?? 0;
     screenSlot.set(key, idx + 1);
     positions.set(id, { x: baseX + idx * SCREEN_STAGGER_X, y: yForLaneRow(screensRowY) });
@@ -429,8 +429,8 @@ export function computeTimelineLayout(doc: BlueprintDocument): LayoutResult {
 
   for (const event of events) {
     if (parkedEventIds.has(event.id)) continue;
-    const si = storyIndexForEvent(doc, event.id);
-    const anchorX = xAtStory(si);
+    const si = workflowIndexForEvent(doc, event.id);
+    const anchorX = xAtWorkflow(si);
     const cmd = producingCommand(doc, event.id);
     const pre = cmd ? catalogViewsBeforeCommand(doc, cmd.id) : [];
 
@@ -467,15 +467,15 @@ export function computeTimelineLayout(doc: BlueprintDocument): LayoutResult {
 
   for (const view of viewsByAnchor.get("orphan") ?? []) {
     if (placedCatalogIds.has(view.id)) continue;
-    const catalogSi = storyIndexForCatalogView(doc, view, events);
+    const catalogSi = workflowIndexForCatalogView(doc, view, events);
     if (catalogSi !== undefined) {
       positions.set(view.id, {
-        x: xAtStory(catalogSi),
+        x: xAtWorkflow(catalogSi),
         y: yMidPlaced,
       });
       continue;
     }
-    positions.set(view.id, { x: xAtStory(0) + NODE_W + GAP_AFTER_COMMAND, y: yMidPlaced });
+    positions.set(view.id, { x: xAtWorkflow(0) + NODE_W + GAP_AFTER_COMMAND, y: yMidPlaced });
   }
 
   /** Screens that only receive redirects (no issues) — place after redirect sources. */
@@ -498,8 +498,8 @@ export function computeTimelineLayout(doc: BlueprintDocument): LayoutResult {
           cmd?.type === "command"
             ? cmd.produces[0]
             : undefined;
-        const si = evtId ? storyIndexForEvent(doc, evtId) : 0;
-        placeScreen(n.id, (cmdPos?.x ?? xAtStory(si)) - (callee ? SCREEN_STAGGER_X : 0), si);
+        const si = evtId ? workflowIndexForEvent(doc, evtId) : 0;
+        placeScreen(n.id, (cmdPos?.x ?? xAtWorkflow(si)) - (callee ? SCREEN_STAGGER_X : 0), si);
         continue;
       }
       // An app route that a redirect lands on follows the redirect, even when it reads a table.
@@ -510,8 +510,8 @@ export function computeTimelineLayout(doc: BlueprintDocument): LayoutResult {
       const render = doc.edges.find((e) => e.rel === "rendersOn" && e.to === n.id);
       if (render) {
         const viewPos = positions.get(render.from);
-        const si = screenStoryIndex(doc, n, events);
-        placeScreen(n.id, viewPos?.x ?? xAtStory(0), si);
+        const si = screenWorkflowIndex(doc, n, events);
+        placeScreen(n.id, viewPos?.x ?? xAtWorkflow(0), si);
         continue;
       }
       if (isFlowOpeningScreen(doc, n)) {
@@ -527,13 +527,13 @@ export function computeTimelineLayout(doc: BlueprintDocument): LayoutResult {
       const viewInSlice = doc.nodes.find(
         (x) => x.contextId === n.contextId && x.type === "dataTable",
       );
-      const si = screenStoryIndex(doc, n, events);
+      const si = screenWorkflowIndex(doc, n, events);
       if (viewInSlice) {
         const viewPos = positions.get(viewInSlice.id);
-        placeScreen(n.id, viewPos?.x ?? xAtStory(si), si);
+        placeScreen(n.id, viewPos?.x ?? xAtWorkflow(si), si);
         continue;
       }
-      placeScreen(n.id, xAtStory(si), si);
+      placeScreen(n.id, xAtWorkflow(si), si);
     }
   }
 
@@ -543,7 +543,7 @@ export function computeTimelineLayout(doc: BlueprintDocument): LayoutResult {
       .filter((b) => b.type === "bridge" && b.parents?.includes(n.name))
       .map((b) => positions.get(b.id)?.x)
       .filter((x): x is number => x !== undefined);
-    placeScreen(n.id, (heldX.length ? Math.min(...heldX) : xAtStory(0)) - SCREEN_STAGGER_X, screenStoryIndex(doc, n, events));
+    placeScreen(n.id, (heldX.length ? Math.min(...heldX) : xAtWorkflow(0)) - SCREEN_STAGGER_X, screenWorkflowIndex(doc, n, events));
   }
 
   for (const n of redirectLandingUi) {
@@ -553,7 +553,7 @@ export function computeTimelineLayout(doc: BlueprintDocument): LayoutResult {
       const sourcePos = positions.get(edge.from);
       if (sourcePos) maxSourceX = Math.max(maxSourceX, sourcePos.x);
     }
-    const si = screenStoryIndex(doc, n, events);
+    const si = screenWorkflowIndex(doc, n, events);
     placeScreen(n.id, maxSourceX + SCREEN_STAGGER_X, si);
   }
 

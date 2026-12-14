@@ -16,7 +16,8 @@ function normalizeBoard(raw: SessionSnapshot["board"]): SessionSnapshot["board"]
     openEventIds: [...raw.openEventIds],
     openOrder: [...raw.openOrder],
     focusAnchorId: raw.focusAnchorId ?? null,
-    activeStoryId: raw.activeStoryId ?? null,
+    // Sessions saved before workflows were called stories hold the focused one as activeStoryId.
+    activeWorkflowId: raw.activeWorkflowId ?? (raw as { activeStoryId?: string | null }).activeStoryId ?? null,
   };
 }
 

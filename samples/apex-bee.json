@@ -5990,11 +5990,11 @@
       "rel": "redirectsTo"
     }
   ],
-  "stories": [
+  "workflows": [
     {
-      "id": "story-paystack-checkout",
+      "id": "workflow-paystack-checkout",
       "name": "Paystack checkout",
-      "description": "Collect one payment through Paystack's hosted checkout: initiate the charge, send the customer out, record where they come back, verify the result. Reusable from any story that takes a payment.",
+      "description": "Collect one payment through Paystack's hosted checkout: initiate the charge, send the customer out, record where they come back, verify the result. Reusable from any workflow that takes a payment.",
       "steps": [
         {
           "event": "evt-single-charge-initiated"
@@ -6014,7 +6014,7 @@
       ]
     },
     {
-      "id": "story-license-purchase",
+      "id": "workflow-license-purchase",
       "name": "License purchase",
       "description": "A registered user buys a license in an open cohort window, paying through Paystack. Presumes User Registered, which ApexBee does not emit yet.",
       "steps": [
@@ -6028,7 +6028,7 @@
           "event": "evt-license-purchase-initiated"
         },
         {
-          "story": "story-paystack-checkout"
+          "workflow": "workflow-paystack-checkout"
         },
         {
           "event": "evt-license-issued"
@@ -6039,7 +6039,7 @@
       ]
     },
     {
-      "id": "story-onboarding",
+      "id": "workflow-onboarding",
       "name": "Onboarding",
       "description": "DRAFT: a person signs in, their device is registered and their trial starts. Membership is a first guess for review.",
       "steps": [
@@ -6052,7 +6052,7 @@
       ]
     },
     {
-      "id": "story-google-auth",
+      "id": "workflow-google-auth",
       "name": "Google Auth",
       "description": "DRAFT sketch: a visitor clicks Sign In With Google, approves on Google's page, and Google sends them back with a one-time code; the response route records it (consent granted, refused, or the request failed) and redirects to a route that calls Google for the profile (a failure goes to the app logs, not the event log); that route issues no command; it sends a new user to a register route (save the Google account's profile, register the user, link them) and then on to a sign-in route, and sends an existing user straight to the sign-in route (sign the user in, record the attempt as successful), before landing the visitor. Every failure lands on the same page with one error. Nothing after sign-in (trial, entitlement, device) belongs here. Target design for implementing Google authentication; today's code does all of this in one request.",
       "steps": [

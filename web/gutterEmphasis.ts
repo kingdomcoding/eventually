@@ -105,7 +105,7 @@ function gutterExpanded(state: FocusState): boolean {
   return state.diagramMode === "timeline" && !state.timelineStackDeferred;
 }
 
-export function isPureStory(state: FocusState): boolean {
+export function isPureWorkflow(state: FocusState): boolean {
   return (
     state.diagramMode === "stream" &&
     state.openEventIds.size === 0 &&

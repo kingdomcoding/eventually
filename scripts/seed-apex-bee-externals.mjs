@@ -1,5 +1,5 @@
 // Adds external nodes and exchangesWith links to samples/apex-bee.json, and moves each bridge field's
-// presented/collected category onto the link. Idempotent. Run after enrich and seed-stories.
+// presented/collected category onto the link. Idempotent. Run after enrich and seed-workflows.
 import { readFileSync, writeFileSync } from "node:fs";
 
 const path = new URL("../samples/apex-bee.json", import.meta.url);

@@ -1,7 +1,7 @@
 // A rough sketch of Google authentication as events (the target design, not today's single-request code).
 // Visitor signs in with Google -> the response is recorded (consent granted, refused, or the request failed) -> the verify route
 // fetches the user's details from Google's API (a failure goes to the app logs) -> an account resolver registers a new user or signs a
-// returning one in. Starting a trial or registering a device is not part of this story. Each decision is one command with
+// returning one in. Starting a trial or registering a device is not part of this workflow. Each decision is one command with
 // outcomes. Idempotent. Run after the other seed scripts.
 import { readFileSync, writeFileSync } from "node:fs";
 
@@ -77,7 +77,7 @@ if (!doc.streams.some((x) => x.id === ids.streamAccount)) {
   account.streamPattern = "google-user-account-{googleUserAccountId}";
 }
 
-// Every stream in this story sits in one context: a visitor wanting access to the app.
+// Every stream in this workflow sits in one context: a visitor wanting access to the app.
 for (const id of [CONTEXT_STREAM, "stream-user", ids.streamAccount]) doc.streams.find((x) => x.id === id).context = "visitor wants access to the app";
 
 // Start clean so re-running changes nothing.
@@ -86,7 +86,7 @@ const old = new Set(
 );
 doc.nodes = doc.nodes.filter((n) => !old.has(n.id));
 doc.edges = doc.edges.filter((e) => !old.has(e.from) && !old.has(e.to) && !e.id.startsWith("gob-"));
-doc.stories = doc.stories.filter((s) => s.id !== "story-google-onboarding" && s.id !== "story-google-auth");
+doc.workflows = doc.workflows.filter((s) => s.id !== "workflow-google-onboarding" && s.id !== "workflow-google-auth");
 
 const base = { contextId: SLICE, status: "new" };
 const f = (name, type, description) => ({ name, type, description });
@@ -153,7 +153,7 @@ doc.nodes.push(
 );
 
 // --- Events
-// The next free spot on the user's stream, after everything already there except this story's own events.
+// The next free spot on the user's stream, after everything already there except this workflow's own events.
 const userStreamNext = () =>
   1 + Math.max(...doc.nodes.filter((n) => n.type === "event" && n.id !== ids.evtSignedIn && n.id !== ids.evtSignedInReg && n.streamId === doc.nodes.find((m) => m.id === "evt-user-registered").streamId).map((n) => n.timelineIndex));
 
@@ -488,9 +488,9 @@ edge("issues", ids.routeSignIn, ids.cmdFetch);
 edge("produces", ids.cmdFetch, ids.evtAttemptOk);
 edge("produces", ids.cmdSignIn, ids.evtSignedIn);
 edge("redirectsTo", ids.routeSignIn, ids.landing);
-// --- Story
-doc.stories.push({
-  id: "story-google-auth",
+// --- Workflow
+doc.workflows.push({
+  id: "workflow-google-auth",
   name: "Google Auth",
   description:
     "DRAFT sketch: a visitor clicks Sign In With Google, approves on Google's page, and Google sends them back with a one-time code; the response route records it (consent granted, refused, or the request failed) and redirects to a route that calls Google for the profile (a failure goes to the app logs, not the event log); that route issues no command; it sends a new user to a register route (save the Google account's profile, register the user, link them) and then on to a sign-in route, and sends an existing user straight to the sign-in route (sign the user in, record the attempt as successful), before landing the visitor. Every failure lands on the same page with one error. Nothing after sign-in (trial, entitlement, device) belongs here. Target design for implementing Google authentication; today's code does all of this in one request.",

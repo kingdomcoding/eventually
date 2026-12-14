@@ -5,4 +5,4 @@ export * from "./nodes.js";
 export * from "./patch.js";
 export { validateBlueprint, type ValidationIssue } from "./validate.js";
 export { indexForCanvas } from "./canvas-index.js";
-export { storyById, storyEventIds, storiesContainingEvent, storiesCalling } from "./stories.js";
+export { workflowById, workflowEventIds, workflowsContainingEvent, workflowsCalling } from "./workflows.js";

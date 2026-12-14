@@ -11,8 +11,8 @@ import type { LayoutResult } from "./layout.js";
 import type { CameraIntent } from "./sessionState.js";
 import type { FocusState, PreviewPhase } from "./viewMode.js";
 import { visibleDiagramNodeIds } from "./viewMode.js";
-import { DESIGN_BOARD_PADDING, designBoardViewport, designScreenNodeIds } from "./designStoryCamera.js";
-import { STREAM_STORY_PADDING, streamStoryViewport } from "./streamStoryCamera.js";
+import { DESIGN_BOARD_PADDING, designBoardViewport, designScreenNodeIds } from "./designWorkflowCamera.js";
+import { STREAM_WORKFLOW_PADDING, streamWorkflowViewport } from "./streamWorkflowCamera.js";
 
 const FOCUS_DEBOUNCE_MS = 80;
 const DEFAULT_FIT_MS = 280;
@@ -25,7 +25,7 @@ export type CameraRunOptions = {
 
 function fitPaddingForIntent(intent: CameraIntent): number {
   switch (intent.type) {
-    case "FrameStoryTimeline":
+    case "FrameWorkflowTimeline":
       return 0.12;
     case "FrameDesignBoard":
       return DESIGN_BOARD_PADDING;
@@ -69,7 +69,7 @@ export function useCameraController(options: {
       switch (intent.type) {
         case "Preserve":
           return [];
-        case "FrameStoryTimeline":
+        case "FrameWorkflowTimeline":
           return eventTimelineNodeIds(doc);
         case "FrameDesignBoard":
           return designScreenNodeIds(doc);
@@ -99,18 +99,18 @@ export function useCameraController(options: {
 
       const padding = fitPaddingForIntent(intent);
       const mode = getFocusState().diagramMode;
-      const streamStory = intent.type === "FrameStoryTimeline" && mode === "stream";
+      const streamWorkflow = intent.type === "FrameWorkflowTimeline" && mode === "stream";
       const designBoard = intent.type === "FrameDesignBoard" && mode === "design";
 
       requestAnimationFrame(() => {
-        if (streamStory) {
+        if (streamWorkflow) {
           const { width, height } = getFlowPaneSize();
-          const vp = streamStoryViewport(
+          const vp = streamWorkflowViewport(
             layout,
             doc,
             width,
             height,
-            STREAM_STORY_PADDING,
+            STREAM_WORKFLOW_PADDING,
             minZoom,
             maxZoom,
           );

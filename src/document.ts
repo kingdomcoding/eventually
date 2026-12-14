@@ -27,44 +27,56 @@ export const BlueprintMetaSchema = z.object({
   name: z.string().min(1),
   version: z.number().int().positive(),
   modelVersion: z.number().int().positive(),
-  /** Global left-to-right story order (event node ids) for timeline mode. */
+  /** Global left-to-right workflow order (event node ids) for timeline mode. */
   narrativeOrder: z.array(z.string().min(1)).optional(),
   createdAt: z.string().datetime().optional(),
   updatedAt: z.string().datetime().optional(),
 });
 
 /**
- * One step of a story: an event (by id) or a call to another story.
- * Steps reference model nodes; they never copy them, so one event can sit in many stories.
+ * One step of a workflow: an event (by id) or a call to another workflow.
+ * Steps reference model nodes; they never copy them, so one event can sit in many workflows.
  */
-export const StoryStepSchema = z.union([
+export const WorkflowStepSchema = z.union([
   z.object({ event: z.string().min(1) }),
-  z.object({ story: z.string().min(1) }),
+  z.object({ workflow: z.string().min(1) }),
 ]);
 
-export type StoryStep = z.infer<typeof StoryStepSchema>;
+export type WorkflowStep = z.infer<typeof WorkflowStepSchema>;
 
-/** A named, ordered path through the model (e.g. "License purchase"). May call other stories. */
-export const StorySchema = z.object({
+/** A named, ordered path through the model (e.g. "License purchase"). May call other workflows. */
+export const WorkflowSchema = z.object({
   id: z.string().min(1),
   name: z.string().min(1),
   description: z.string().optional(),
-  steps: z.array(StoryStepSchema).min(1),
+  steps: z.array(WorkflowStepSchema).min(1),
 });
 
-export type Story = z.infer<typeof StorySchema>;
+export type Workflow = z.infer<typeof WorkflowSchema>;
 
-export const BlueprintDocumentSchema = z.object({
+const BlueprintDocumentObjectSchema = z.object({
   schemaVersion: z.literal(1),
   meta: BlueprintMetaSchema,
   streams: z.array(StreamSchema).min(1),
   nodes: z.array(BlueprintNodeSchema),
   edges: z.array(BlueprintEdgeSchema),
-  /** Named stories. Absent = only the implicit "All" view over meta.narrativeOrder. */
-  stories: z.array(StorySchema).default([]),
+  /** Named workflows. Absent = only the implicit "All" view over meta.narrativeOrder. */
+  workflows: z.array(WorkflowSchema).default([]),
 });
 
-export type BlueprintDocument = z.infer<typeof BlueprintDocumentSchema>;
+/**
+ * Files saved before workflows were called stories keep their list under `stories`. It is read as
+ * `workflows`, so an old file loads unchanged; saving writes `workflows`.
+ */
+export const BlueprintDocumentSchema = z.preprocess((raw) => {
+  if (raw && typeof raw === "object" && "stories" in raw && !("workflows" in raw)) {
+    const { stories, ...rest } = raw as Record<string, unknown>;
+    return { ...rest, workflows: stories };
+  }
+  return raw;
+}, BlueprintDocumentObjectSchema) as unknown as typeof BlueprintDocumentObjectSchema; // preprocess types its output as unknown; it is the object schema's
+
+export type BlueprintDocument = z.infer<typeof BlueprintDocumentObjectSchema>;
 
 /** Which band a node type must live in. */
 export const NODE_BAND: Record<string, StreamBand> = {

@@ -8,13 +8,13 @@ const HUB_DEGREE = 9;
 const MAX_DEPTH = 9;
 
 /**
- * Suggest the events of a story starting from one node: follow the causal links
+ * Suggest the events of a workflow starting from one node: follow the causal links
  * (produces, updates, observes, issues, rendersOn, redirectsTo) in both directions and collect the
  * events met on the way. It is a first draft to trim and reorder, not the answer: shared
  * screens and tables can pull in neighbours, which is why very connected nodes are not walked through.
  * Result is in the model's narrative order.
  */
-export function suggestStoryEvents(doc: BlueprintDocument, anchorId: string): string[] {
+export function suggestWorkflowEvents(doc: BlueprintDocument, anchorId: string): string[] {
   const adj = new Map<string, Set<string>>();
   const link = (a: string, b: string) => {
     if (!adj.has(a)) adj.set(a, new Set());
@@ -33,7 +33,7 @@ export function suggestStoryEvents(doc: BlueprintDocument, anchorId: string): st
     const id = queue.shift()!;
     const d = depth.get(id)!;
     if (d >= MAX_DEPTH) continue;
-    // An event ends the walk in that direction: its own story neighbours are the next event's job.
+    // An event ends the walk in that direction: its own workflow neighbours are the next event's job.
     if (id !== anchorId && kind.get(id) === "event") continue;
     const next = adj.get(id) ?? [];
     if (id !== anchorId && next.size > HUB_DEGREE) continue;

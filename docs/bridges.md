@@ -108,7 +108,7 @@ Internal interfaces have no external and no link. The Paystack checkout page fac
 learner who uses it stays as the interface's actor.
 
 `scripts/seed-apex-bee-externals.mjs` creates the externals and links for the ApexBee sample and moves the old
-presented / collected / metadata categories onto the links. Run it after the enrich and story scripts.
+presented / collected / metadata categories onto the links. Run it after the enrich and workflow scripts.
 
 ## Kind labels on cards
 

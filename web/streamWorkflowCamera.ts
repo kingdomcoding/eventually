@@ -4,17 +4,17 @@ import { eventTimelineNodeIds } from "./graphIndex.js";
 import type { LayoutResult } from "./layout.js";
 
 /** Keep stream labels legible; pan vertically for long multi-stream boards. */
-export const STREAM_STORY_MIN_ZOOM = 0.52;
+export const STREAM_WORKFLOW_MIN_ZOOM = 0.52;
 
-/** Extra inset for stream story framing (gutter + first column breathing room). */
-export const STREAM_STORY_PADDING = 0.14;
+/** Extra inset for stream workflow framing (gutter + first column breathing room). */
+export const STREAM_WORKFLOW_PADDING = 0.14;
 
 /**
- * Stream "story" framing: fill the viewport with the EventStore stream band
+ * Stream "workflow" framing: fill the viewport with the EventStore stream band
  * (vertical) and anchor on the left spine (horizontal). Does not zoom out to
  * fit the widest stream — pan right for long chains.
  */
-export function streamStoryViewport(
+export function streamWorkflowViewport(
   layout: LayoutResult,
   doc: BlueprintDocument,
   paneWidth: number,
@@ -42,7 +42,7 @@ export function streamStoryViewport(
   const zoomFromHeight = innerH / bandH;
   const zoom = Math.min(
     maxZoom,
-    Math.max(minZoom, STREAM_STORY_MIN_ZOOM, zoomFromHeight),
+    Math.max(minZoom, STREAM_WORKFLOW_MIN_ZOOM, zoomFromHeight),
   );
 
   const screenPadX = paneWidth * pad;
@@ -55,7 +55,7 @@ export function streamStoryViewport(
   };
 }
 
-/** Rough check that saved viewport matches stream story scale (not timeline full-board). */
+/** Rough check that saved viewport matches stream workflow scale (not timeline full-board). */
 export function streamViewportLooksStale(
   zoom: number,
   layout: LayoutResult,
@@ -64,7 +64,7 @@ export function streamViewportLooksStale(
   minZoom: number,
   maxZoom: number,
 ): boolean {
-  const target = streamStoryViewport(
+  const target = streamWorkflowViewport(
     layout,
     doc,
     800,

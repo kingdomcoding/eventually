@@ -9,9 +9,9 @@ Minimal **Event Modeling** document schema (TypeScript + Zod). JSON on disk; no 
 - **Events** carry **`timelineIndex`** — default horizontal ordering before manual layout.
 - **`indexForCanvas(doc)`** — grouped read model for the first UI (see `src/canvas-index.ts`).
 
-## Stories
+## Workflows
 
-The timeline can focus on one named path through the model (a *story*) instead of the whole thing; one event can sit in many stories. See `docs/stories.md`.
+The timeline can focus on one named path through the model (a *workflow*) instead of the whole thing; one event can sit in many workflows. See `docs/workflows.md`.
 Triggers and automations are now one card type, the *interface* (person, external or internal), and each interface that faces outward has its own card on the **Outside Entities** row. See `docs/bridges.md`.
 
 ## Commands

@@ -1,13 +1,13 @@
 import type { BlueprintDocument } from "@schema/document.js";
 import type { BlueprintNode } from "@schema/nodes.js";
-import { storyById, storyEventIds } from "../src/stories.js";
+import { workflowById, workflowEventIds } from "../src/workflows.js";
 
 /**
- * Node ids that belong on screen when a story is the focus: its events plus the
+ * Node ids that belong on screen when a workflow is the focus: its events plus the
  * commands, views, screens and bridges that directly serve them.
  * Deliberately tighter than `eventDetailCluster`, which also pulls in every UI node of the same context.
  */
-export function storyNodeIds(doc: BlueprintDocument, eventIds: readonly string[]): Set<string> {
+export function workflowNodeIds(doc: BlueprintDocument, eventIds: readonly string[]): Set<string> {
   const events = new Set(eventIds);
   const ids = new Set<string>(events);
   const byId = new Map(doc.nodes.map((n) => [n.id, n]));
@@ -85,15 +85,15 @@ export function withoutDatalessExternals(doc: BlueprintDocument): BlueprintDocum
 }
 
 /**
- * A copy of the document narrowed to one story, in that story's order.
- * Everything downstream (layout, focus, camera) then works on it unchanged: the story is a view
+ * A copy of the document narrowed to one workflow, in that workflow's order.
+ * Everything downstream (layout, focus, camera) then works on it unchanged: the workflow is a view
  * over the model, never a second copy of it.
  */
-export function scopeDocumentToStory(doc: BlueprintDocument, storyId: string | null): BlueprintDocument {
-  if (!storyId || !storyById(doc, storyId)) return doc;
-  const eventIds = storyEventIds(doc, storyId).filter((id) => doc.nodes.some((n) => n.id === id));
+export function scopeDocumentToWorkflow(doc: BlueprintDocument, workflowId: string | null): BlueprintDocument {
+  if (!workflowId || !workflowById(doc, workflowId)) return doc;
+  const eventIds = workflowEventIds(doc, workflowId).filter((id) => doc.nodes.some((n) => n.id === id));
   const events = new Set(eventIds);
-  const keep = storyNodeIds(doc, eventIds);
+  const keep = workflowNodeIds(doc, eventIds);
 
   const nodes = doc.nodes
     .filter((n) => keep.has(n.id))

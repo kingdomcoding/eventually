@@ -145,7 +145,7 @@ test("apex timeline places external Paystack checkout with the payment page colu
   assert.ok(successAutoRedirectPos);
   assert.ok(failureAutoRedirectPos);
   assert.ok(payButton);
-  // Must not park at the left spine (story index 0) — same neighborhood as payment page.
+  // Must not park at the left spine (workflow index 0) — same neighborhood as payment page.
   assert.ok(checkout.x > payButton.x, "checkout should be after License Checkout Modal");
   assert.ok(Math.abs(checkout.x - payment.x) < 400, "checkout should sit near payment page");
   assert.equal(checkout.y, payment.y);

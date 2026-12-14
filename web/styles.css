@@ -133,7 +133,7 @@ body,
   max-width: 42rem;
 }
 
-.story-bar {
+.workflow-bar {
   display: flex;
   flex-direction: column;
   gap: 0.4rem;
@@ -142,14 +142,14 @@ body,
   background: #101820;
 }
 
-.story-bar__chips {
+.workflow-bar__chips {
   display: flex;
   align-items: center;
   flex-wrap: wrap;
   gap: 0.4rem;
 }
 
-.story-bar__label {
+.workflow-bar__label {
   font-size: 0.65rem;
   font-weight: 600;
   letter-spacing: 0.06em;
@@ -158,7 +158,7 @@ body,
   margin-right: 0.25rem;
 }
 
-.story-chip {
+.workflow-chip {
   font: inherit;
   font-size: 0.82rem;
   font-weight: 600;
@@ -170,18 +170,18 @@ body,
   cursor: pointer;
 }
 
-.story-chip:hover {
+.workflow-chip:hover {
   border-color: #5b9bf5;
   color: #fff;
 }
 
-.story-chip--active {
+.workflow-chip--active {
   border-color: #5b9bf5;
   background: rgba(91, 155, 245, 0.18);
   color: #fff;
 }
 
-.story-bar__message {
+.workflow-bar__message {
   margin: 0;
   font-size: 0.72rem;
   color: #8fa3bc;
@@ -993,11 +993,11 @@ body,
   filter: none;
 }
 
-.story-bar__new {
+.workflow-bar__new {
   margin-left: auto;
 }
 
-.story-builder__backdrop {
+.workflow-builder__backdrop {
   position: fixed;
   inset: 0;
   z-index: 50;
@@ -1009,7 +1009,7 @@ body,
   overflow: auto;
 }
 
-.story-builder {
+.workflow-builder {
   width: min(34rem, 100%);
   display: flex;
   flex-direction: column;
@@ -1022,12 +1022,12 @@ body,
   box-shadow: 0 16px 48px rgba(0, 0, 0, 0.5);
 }
 
-.story-builder__title {
+.workflow-builder__title {
   margin: 0;
   font-size: 1rem;
 }
 
-.story-builder__field {
+.workflow-builder__field {
   display: flex;
   flex-direction: column;
   gap: 0.25rem;
@@ -1038,8 +1038,8 @@ body,
   color: #6b829c;
 }
 
-.story-builder__field select,
-.story-builder__field input {
+.workflow-builder__field select,
+.workflow-builder__field input {
   font: inherit;
   font-size: 0.82rem;
   letter-spacing: 0;
@@ -1051,13 +1051,13 @@ body,
   color: #e7ecf3;
 }
 
-.story-builder__hint {
+.workflow-builder__hint {
   margin: 0;
   font-size: 0.72rem;
   color: #8fa3bc;
 }
 
-.story-builder__steps {
+.workflow-builder__steps {
   margin: 0;
   padding: 0;
   list-style: decimal inside;
@@ -1067,7 +1067,7 @@ body,
   border-radius: 8px;
 }
 
-.story-builder__step {
+.workflow-builder__step {
   display: flex;
   align-items: center;
   justify-content: space-between;
@@ -1077,11 +1077,11 @@ body,
   border-bottom: 1px solid #1a2433;
 }
 
-.story-builder__step-name {
+.workflow-builder__step-name {
   flex: 1;
 }
 
-.story-builder__new {
+.workflow-builder__new {
   margin-left: 0.4rem;
   padding: 0 0.35rem;
   border-radius: 999px;
@@ -1091,8 +1091,8 @@ body,
   color: #f0a850;
 }
 
-.story-builder__step-actions button,
-.story-builder__buttons button {
+.workflow-builder__step-actions button,
+.workflow-builder__buttons button {
   font: inherit;
   font-size: 0.75rem;
   padding: 0.2rem 0.5rem;
@@ -1103,32 +1103,32 @@ body,
   cursor: pointer;
 }
 
-.story-builder__step-actions button:disabled,
-.story-builder__buttons button:disabled {
+.workflow-builder__step-actions button:disabled,
+.workflow-builder__buttons button:disabled {
   opacity: 0.4;
   cursor: default;
 }
 
-.story-builder__empty {
+.workflow-builder__empty {
   padding: 0.5rem;
   font-size: 0.78rem;
   color: #6b829c;
   list-style: none;
 }
 
-.story-builder__error {
+.workflow-builder__error {
   margin: 0;
   font-size: 0.75rem;
   color: #f0a8a8;
 }
 
-.story-builder__buttons {
+.workflow-builder__buttons {
   display: flex;
   justify-content: flex-end;
   gap: 0.5rem;
 }
 
-.story-builder__save {
+.workflow-builder__save {
   border-color: #5b9bf5 !important;
   color: #fff !important;
 }

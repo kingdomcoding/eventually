@@ -1,7 +1,7 @@
 #!/usr/bin/env node
 /**
- * Idempotent: sets `status` on ApexBee nodes and seeds the first `stories` in samples/apex-bee.json.
- * Run: node scripts/seed-apex-bee-stories.mjs
+ * Idempotent: sets `status` on ApexBee nodes and seeds the first `workflows` in samples/apex-bee.json.
+ * Run: node scripts/seed-apex-bee-workflows.mjs
  *
  * "new" = not in the ApexBee codebase yet. Events were diffed against the `*V1` event modules in
  * lib/apex_bee/** (28 exist; these 10 do not). Everything else is left unset rather than guessed.
@@ -55,12 +55,12 @@ for (const n of doc.nodes) {
   n.status = status;
 }
 
-doc.stories = [
+doc.workflows = [
   {
-    id: "story-paystack-checkout",
+    id: "workflow-paystack-checkout",
     name: "Paystack checkout",
     description:
-      "Collect one payment through Paystack's hosted checkout: initiate the charge, send the customer out, record where they come back, verify the result. Reusable from any story that takes a payment.",
+      "Collect one payment through Paystack's hosted checkout: initiate the charge, send the customer out, record where they come back, verify the result. Reusable from any workflow that takes a payment.",
     steps: [
       { event: "evt-single-charge-initiated" },
       { event: "evt-customer-redirected-to-success" },
@@ -70,7 +70,7 @@ doc.stories = [
     ],
   },
   {
-    id: "story-license-purchase",
+    id: "workflow-license-purchase",
     name: "License purchase",
     description:
       "A registered user buys a license in an open cohort window, paying through Paystack. Presumes User Registered, which ApexBee does not emit yet.",
@@ -78,13 +78,13 @@ doc.stories = [
       { event: "evt-user-registered" },
       { event: "evt-mmdp-cohort-window-opened" },
       { event: "evt-license-purchase-initiated" },
-      { story: "story-paystack-checkout" },
+      { workflow: "workflow-paystack-checkout" },
       { event: "evt-license-issued" },
       { event: "evt-cohort-window-closed" },
     ],
   },
   {
-    id: "story-onboarding",
+    id: "workflow-onboarding",
     name: "Onboarding",
     description:
       "DRAFT: a person signs in, their device is registered and their trial starts. Membership is a first guess for review.",
@@ -97,4 +97,4 @@ doc.stories = [
 
 writeFileSync(path, `${JSON.stringify(doc, null, 2)}\n`);
 const count = (s) => doc.nodes.filter((n) => n.status === s).length;
-console.log(`status: ${count("new")} new, ${count("exists")} exists; ${doc.stories.length} stories`);
+console.log(`status: ${count("new")} new, ${count("exists")} exists; ${doc.workflows.length} workflows`);

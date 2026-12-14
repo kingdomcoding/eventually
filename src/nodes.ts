@@ -13,7 +13,7 @@ const NodeBase = z.object({
   id: z.string().min(1),
   name: z.string().min(1),
   streamId: z.string().min(1),
-  /** Business area / bounded context (e.g. billing). Not a slice: one context holds many stories and slices. */
+  /** Business area / bounded context (e.g. billing). Not a slice: one context holds many workflows and slices. */
   contextId: z.string().min(1).optional(),
   /** In the real codebase yet? "exists" or "new" (not yet). Omitted = unknown. Drives the pill on the card. */
   status: z.enum(["exists", "new"]).optional(),

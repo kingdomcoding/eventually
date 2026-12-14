@@ -210,42 +210,42 @@ export function validateBlueprint(doc: BlueprintDocument): ValidationIssue[] {
     }
   }
 
-  const storyIds = new Set<string>();
-  for (const story of doc.stories) {
-    if (storyIds.has(story.id)) {
-      issues.push({ code: "story_duplicate_id", message: `Duplicate story id "${story.id}"` });
+  const workflowIds = new Set<string>();
+  for (const workflow of doc.workflows) {
+    if (workflowIds.has(workflow.id)) {
+      issues.push({ code: "workflow_duplicate_id", message: `Duplicate workflow id "${workflow.id}"` });
     }
-    storyIds.add(story.id);
+    workflowIds.add(workflow.id);
   }
-  for (const story of doc.stories) {
-    for (const step of story.steps) {
+  for (const workflow of doc.workflows) {
+    for (const step of workflow.steps) {
       if ("event" in step) {
         const node = byId.get(step.event);
         if (!node) {
           issues.push({
-            code: "story_unknown_event",
-            message: `Story "${story.name}" references missing node "${step.event}"`,
+            code: "workflow_unknown_event",
+            message: `Workflow "${workflow.name}" references missing node "${step.event}"`,
           });
         } else if (node.type !== "event") {
           issues.push({
-            code: "story_step_not_event",
-            message: `Story "${story.name}" event step "${step.event}" is a ${node.type}, not an event`,
+            code: "workflow_step_not_event",
+            message: `Workflow "${workflow.name}" event step "${step.event}" is a ${node.type}, not an event`,
             nodeId: step.event,
           });
         }
-      } else if (!storyIds.has(step.story)) {
+      } else if (!workflowIds.has(step.workflow)) {
         issues.push({
-          code: "story_unknown_story",
-          message: `Story "${story.name}" calls missing story "${step.story}"`,
+          code: "workflow_unknown_workflow",
+          message: `Workflow "${workflow.name}" calls missing workflow "${step.workflow}"`,
         });
       }
     }
   }
-  // A story must not (transitively) call itself.
+  // A workflow must not (transitively) call itself.
   const callees = new Map(
-    doc.stories.map((s) => [
+    doc.workflows.map((s) => [
       s.id,
-      s.steps.flatMap((st) => ("story" in st ? [st.story] : [])),
+      s.steps.flatMap((st) => ("workflow" in st ? [st.workflow] : [])),
     ]),
   );
   const reported = new Set<string>();
@@ -256,8 +256,8 @@ export function validateBlueprint(doc: BlueprintDocument): ValidationIssue[] {
       if (!reported.has(key)) {
         reported.add(key);
         issues.push({
-          code: "story_cycle",
-          message: `Stories call each other in a loop: ${cycle.join(" → ")}`,
+          code: "workflow_cycle",
+          message: `Workflows call each other in a loop: ${cycle.join(" → ")}`,
         });
       }
       return;

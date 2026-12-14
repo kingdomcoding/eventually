@@ -2,24 +2,24 @@ import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import { test } from "node:test";
 import { BlueprintDocumentSchema, type BlueprintDocument } from "../src/document.js";
-import { storiesCalling, storiesContainingEvent, storyEventIds } from "../src/stories.js";
+import { workflowsCalling, workflowsContainingEvent, workflowEventIds } from "../src/workflows.js";
 import { validateBlueprint } from "../src/validate.js";
-import { scopeDocumentToStory } from "./storyScope.js";
+import { scopeDocumentToWorkflow } from "./workflowScope.js";
 
 const sample: BlueprintDocument = BlueprintDocumentSchema.parse(
   JSON.parse(readFileSync(new URL("../samples/apex-bee.json", import.meta.url), "utf8")),
 );
 
-function withStories(stories: BlueprintDocument["stories"]): BlueprintDocument {
-  return { ...sample, stories };
+function withWorkflows(workflows: BlueprintDocument["workflows"]): BlueprintDocument {
+  return { ...sample, workflows };
 }
 
-test("the sample model validates with its stories", () => {
+test("the sample model validates with its workflows", () => {
   assert.deepEqual(validateBlueprint(sample), []);
 });
 
-test("a called story is expanded in place, in order", () => {
-  const ids = storyEventIds(sample, "story-license-purchase");
+test("a called workflow is expanded in place, in order", () => {
+  const ids = workflowEventIds(sample, "workflow-license-purchase");
   assert.deepEqual(ids, [
     "evt-user-registered",
     "evt-mmdp-cohort-window-opened",
@@ -34,17 +34,17 @@ test("a called story is expanded in place, in order", () => {
   ]);
 });
 
-test("one event can belong to several stories", () => {
-  const names = storiesContainingEvent(sample, "evt-user-registered").map((s) => s.id);
-  assert.deepEqual(names, ["story-license-purchase", "story-google-auth"]);
+test("one event can belong to several workflows", () => {
+  const names = workflowsContainingEvent(sample, "evt-user-registered").map((s) => s.id);
+  assert.deepEqual(names, ["workflow-license-purchase", "workflow-google-auth"]);
 });
 
-test("a sub-story knows who calls it and can be viewed alone", () => {
+test("a sub-workflow knows who calls it and can be viewed alone", () => {
   assert.deepEqual(
-    storiesCalling(sample, "story-paystack-checkout").map((s) => s.id),
-    ["story-license-purchase"],
+    workflowsCalling(sample, "workflow-paystack-checkout").map((s) => s.id),
+    ["workflow-license-purchase"],
   );
-  const alone = scopeDocumentToStory(sample, "story-paystack-checkout");
+  const alone = scopeDocumentToWorkflow(sample, "workflow-paystack-checkout");
   const eventIds = alone.nodes.filter((n) => n.type === "event").map((n) => n.id);
   assert.equal(eventIds.length, 5);
   assert.ok(!eventIds.includes("evt-user-registered"));
@@ -53,10 +53,10 @@ test("a sub-story knows who calls it and can be viewed alone", () => {
 });
 
 test("scoping narrows the model without copying it", () => {
-  const scoped = scopeDocumentToStory(sample, "story-license-purchase");
+  const scoped = scopeDocumentToWorkflow(sample, "workflow-license-purchase");
   const original = sample.nodes.find((n) => n.id === "evt-user-registered");
   assert.strictEqual(scoped.nodes.find((n) => n.id === "evt-user-registered"), original);
-  assert.deepEqual(scoped.meta.narrativeOrder, storyEventIds(sample, "story-license-purchase"));
+  assert.deepEqual(scoped.meta.narrativeOrder, workflowEventIds(sample, "workflow-license-purchase"));
   for (const e of scoped.edges) {
     assert.ok(scoped.nodes.some((n) => n.id === e.from) && scoped.nodes.some((n) => n.id === e.to));
   }
@@ -64,35 +64,35 @@ test("scoping narrows the model without copying it", () => {
   assert.equal(sample.nodes.filter((n) => n.type === "event").length, 48);
 });
 
-test("no story, or an unknown story, means the whole model", () => {
-  assert.strictEqual(scopeDocumentToStory(sample, null), sample);
-  assert.strictEqual(scopeDocumentToStory(sample, "story-nope"), sample);
+test("no workflow, or an unknown workflow, means the whole model", () => {
+  assert.strictEqual(scopeDocumentToWorkflow(sample, null), sample);
+  assert.strictEqual(scopeDocumentToWorkflow(sample, "workflow-nope"), sample);
 });
 
 test("validation catches missing references and loops", () => {
-  const bad = withStories([
-    { id: "a", name: "A", steps: [{ event: "evt-nope" }, { story: "b" }] },
-    { id: "b", name: "B", steps: [{ story: "a" }] },
-    { id: "c", name: "C", steps: [{ story: "missing" }, { event: "cmd-register-device" }] },
+  const bad = withWorkflows([
+    { id: "a", name: "A", steps: [{ event: "evt-nope" }, { workflow: "b" }] },
+    { id: "b", name: "B", steps: [{ workflow: "a" }] },
+    { id: "c", name: "C", steps: [{ workflow: "missing" }, { event: "cmd-register-device" }] },
   ]);
   const codes = validateBlueprint(bad).map((i) => i.code);
-  assert.ok(codes.includes("story_unknown_event"));
-  assert.ok(codes.includes("story_cycle"));
-  assert.ok(codes.includes("story_unknown_story"));
-  assert.ok(codes.includes("story_step_not_event"));
+  assert.ok(codes.includes("workflow_unknown_event"));
+  assert.ok(codes.includes("workflow_cycle"));
+  assert.ok(codes.includes("workflow_unknown_workflow"));
+  assert.ok(codes.includes("workflow_step_not_event"));
 });
 
-test("a looping story does not hang event expansion", () => {
-  const loop = withStories([
-    { id: "a", name: "A", steps: [{ event: "evt-user-registered" }, { story: "b" }] },
-    { id: "b", name: "B", steps: [{ story: "a" }, { event: "evt-device-registered" }] },
+test("a looping workflow does not hang event expansion", () => {
+  const loop = withWorkflows([
+    { id: "a", name: "A", steps: [{ event: "evt-user-registered" }, { workflow: "b" }] },
+    { id: "b", name: "B", steps: [{ workflow: "a" }, { event: "evt-device-registered" }] },
   ]);
-  assert.deepEqual(storyEventIds(loop, "a"), ["evt-user-registered", "evt-device-registered"]);
+  assert.deepEqual(workflowEventIds(loop, "a"), ["evt-user-registered", "evt-device-registered"]);
 });
 
-test("suggesting a story from one event follows causes across streams", async () => {
-  const { suggestStoryEvents } = await import("./storyDraft.js");
-  const ids = suggestStoryEvents(sample, "evt-single-charge-initiated");
+test("suggesting a workflow from one event follows causes across streams", async () => {
+  const { suggestWorkflowEvents } = await import("./workflowDraft.js");
+  const ids = suggestWorkflowEvents(sample, "evt-single-charge-initiated");
   // Reaches back through the bridge's views to the events that feed it.
   for (const id of ["evt-mmdp-cohort-window-opened", "evt-license-purchase-initiated"]) {
     assert.ok(ids.includes(id), `${id} should be suggested`);
@@ -296,4 +296,11 @@ test("the Google sign-in data tables each feed one interface", () => {
     const readers = sample.edges.filter((e) => e.rel === "observes" && e.from === table.id);
     assert.equal(readers.length, 1, `${table.name} feeds exactly one interface`);
   }
+});
+
+test("a file saved with a stories list (before the rename) still loads, as workflows", () => {
+  const { workflows, ...rest } = sample as unknown as Record<string, unknown>;
+  const old = BlueprintDocumentSchema.parse({ ...rest, stories: workflows });
+  assert.equal(old.workflows.length, (workflows as unknown[]).length);
+  assert.ok(old.workflows.length > 0);
 });

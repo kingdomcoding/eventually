@@ -1,5 +1,5 @@
 // Splits window opening into an MMDP-specific flow: no program, and a Basic and a Premium price set each time.
-// Idempotent. Run after the enrich, story and externals scripts (which still emit the general single-price fields).
+// Idempotent. Run after the enrich, workflow and externals scripts (which still emit the general single-price fields).
 import fs from "node:fs";
 
 const path = "samples/apex-bee.json";
