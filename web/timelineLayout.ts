@@ -118,7 +118,15 @@ function commandIssuedFromScreen(
   return doc.edges.find((e) => e.rel === "issues" && e.from === screen.id)?.to;
 }
 
-/** Tables that feed a bridge issuing this command — sit immediately before it (e.g. Open Cohort Windows → Available License Cards). */
+/** A table's link to the interface that uses it: shown on a page (`rendersOn`) or read by an automation (`observes`). */
+function isTableReadBy(rel: string): boolean {
+  return rel === "rendersOn" || rel === "observes";
+}
+
+/**
+ * Tables that feed a bridge issuing this command — sit immediately before it (e.g. Which MMDP Cohort Window Can I Get A License For? → Available
+ * License Cards, or Cohort Window Prices → Paystack Payment Initiator).
+ */
 function catalogViewsBeforeCommand(
   doc: BlueprintDocument,
   commandId: string,
@@ -126,17 +134,26 @@ function catalogViewsBeforeCommand(
   const out: Array<BlueprintNode & { type: "dataTable" }> = [];
   for (const view of doc.nodes) {
     if (view.type !== "dataTable") continue;
-    const feedsBridge = doc.edges.some((e) => {
-      if (e.rel !== "rendersOn" || e.from !== view.id) return false;
-      const target = doc.nodes.find((n) => n.id === e.to);
-      if (target?.type !== "bridge") return false;
-      return doc.edges.some(
-        (issue) => issue.rel === "issues" && issue.from === target.id && issue.to === commandId,
-      );
-    });
-    if (feedsBridge) out.push(view);
+    // A table that feeds several commands (one per button) sits before the earliest of them only.
+    if (commandsFedByTable(doc, view.id)[0] === commandId) out.push(view);
   }
   return out;
+}
+
+/** Commands issued by the bridges a table feeds, earliest on the timeline first. */
+function commandsFedByTable(doc: BlueprintDocument, tableId: string): string[] {
+  const ids = new Set<string>();
+  for (const e of doc.edges) {
+    if (!isTableReadBy(e.rel) || e.from !== tableId) continue;
+    if (doc.nodes.find((n) => n.id === e.to)?.type !== "bridge") continue;
+    for (const issue of doc.edges) if (issue.rel === "issues" && issue.from === e.to) ids.add(issue.to);
+  }
+  const indexOf = (commandId: string) => {
+    const cmd = doc.nodes.find((n) => n.id === commandId);
+    const evtId = cmd?.type === "command" ? cmd.produces[0] : undefined;
+    return evtId ? workflowIndexForEvent(doc, evtId) : Number.POSITIVE_INFINITY;
+  };
+  return [...ids].filter((id) => doc.nodes.some((n) => n.id === id && n.type === "command")).sort((a, b) => indexOf(a) - indexOf(b));
 }
 
 function viewsPrecedingAnyCommand(doc: BlueprintDocument): Set<string> {
@@ -167,8 +184,14 @@ function workflowIndexForCatalogView(
   view: BlueprintNode & { type: "dataTable" },
   events: Array<BlueprintNode & { type: "event" }>,
 ): number | undefined {
+  // Earliest command the table feeds through a bridge.
+  const earliest = commandsFedByTable(doc, view.id)
+    .map((id) => doc.nodes.find((n) => n.id === id))
+    .map((cmd) => (cmd?.type === "command" ? events.find((e) => e.id === cmd.produces[0]) : undefined))
+    .find(Boolean);
+  if (earliest) return workflowIndexForEvent(doc, earliest.id);
   for (const edge of doc.edges) {
-    if (edge.rel !== "rendersOn" || edge.from !== view.id) continue;
+    if (!isTableReadBy(edge.rel) || edge.from !== view.id) continue;
     const target = doc.nodes.find((n) => n.id === edge.to);
     let cmdId: string | undefined;
     if (target?.type === "bridge") {

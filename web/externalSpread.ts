@@ -5,9 +5,10 @@ import { INTER_COL_GAP, NODE_W, type NodePosition } from "./layoutMetrics";
 type Size = { width: number; height: number };
 
 /**
- * Outside entities that face the same bridge sit side by side, as one group centered over that bridge,
- * so none of them looks like the bridge's only partner. Runs after packing, on real card widths.
- * A lone entity is left where it is.
+ * Each interface's users and integrations sit side by side, as one group centered right over it, so their links
+ * run straight up. When a group is wider than the room its interface has, the interface's column and everything
+ * after it moves right to make room, instead of the group sliding off sideways. Runs after packing, on real widths.
+ * An outside entity shared by several interfaces (an internal service many use) stays where it is.
  */
 export function centerExternalGroups(
   doc: BlueprintDocument,
@@ -21,43 +22,43 @@ export function centerExternalGroups(
     if (!positions.has(e.to) || !positions.has(e.from)) continue;
     byBridge.set(e.from, [...(byBridge.get(e.from) ?? []), e.to]);
   }
-  // An internal service used by only one interface sits right over it too; one used by several stays where it is.
   const callers = new Map<string, number>();
   for (const ids of byBridge.values()) for (const id of ids) callers.set(id, (callers.get(id) ?? 0) + 1);
-  const isLoneInternalService = (id: string) =>
-    callers.get(id) === 1 && doc.nodes.some((n) => n.id === id && n.type === "external" && (n.kind === "internalService" || n.kind === "session"));
+  const KIND_ORDER = ["person", "system", "webhook", "api", "internalService", "session"];
+  const kindRank = (id: string) => {
+    const n = doc.nodes.find((node) => node.id === id);
+    const i = n?.type === "external" ? KIND_ORDER.indexOf(n.kind ?? "") : -1;
+    return i < 0 ? 0 : i;
+  };
   const next = new Map(positions);
-  for (const [bridgeId, ids] of byBridge) {
-    if (ids.length < 2 && !(ids.length === 1 && isLoneInternalService(ids[0]!))) continue;
-    const ordered = [...ids].sort((a, b) => positions.get(a)!.x - positions.get(b)!.x);
+  const settled = new Set<string>();
+  let rightEdge = Number.NEGATIVE_INFINITY;
+  const bridges = [...byBridge.keys()].sort((a, b) => positions.get(a)!.x - positions.get(b)!.x);
+  for (const bridgeId of bridges) {
+    const own = byBridge.get(bridgeId)!.filter((id) => callers.get(id) === 1);
+    if (!own.length) continue;
+    // Same order everywhere: users first, then systems and APIs, internal services, the session last.
+    const ordered = [...own].sort((a, b) => kindRank(a) - kindRank(b) || next.get(a)!.x - next.get(b)!.x);
     const total = ordered.reduce((sum, id) => sum + widthOf(id), 0) + (ordered.length - 1) * INTER_COL_GAP;
-    const bridge = positions.get(bridgeId)!;
-    const centre = bridge.x + widthOf(bridgeId) / 2;
-    let x = centre - total / 2;
+    const bridge = next.get(bridgeId)!;
+    let left = bridge.x + widthOf(bridgeId) / 2 - total / 2;
+    const shortBy = rightEdge + INTER_COL_GAP - left;
+    if (shortBy > 0) {
+      // Make room: this interface's column and every card after it move right together.
+      const from = bridge.x;
+      for (const [id, at] of next) if (!settled.has(id) && at.x >= from) next.set(id, { ...at, x: at.x + shortBy });
+      left += shortBy;
+    }
+    let x = left;
     for (const id of ordered) {
-      next.set(id, { ...positions.get(id)!, x });
+      next.set(id, { ...next.get(id)!, x });
+      settled.add(id);
       x += widthOf(id) + INTER_COL_GAP;
     }
-  }
-  // Groups centered over neighbouring bridges can run into each other: a card that would overlap the one before
-  // it in its row moves right, past it.
-  const heightOf = (id: string) => sizes.get(id)?.height ?? 160;
-  const outsiders = [...new Set([...byBridge.values()].flat())].sort((a, b) => next.get(a)!.x - next.get(b)!.x);
-  const placed: string[] = [];
-  for (const id of outsiders) {
-    const at = next.get(id)!;
-    let x = at.x;
-    for (const other of placed) {
-      const o = next.get(other)!;
-      const sameRow = at.y < o.y + heightOf(other) && o.y < at.y + heightOf(id);
-      if (sameRow && x < o.x + widthOf(other) + INTER_COL_GAP && o.x < x + widthOf(id)) x = o.x + widthOf(other) + INTER_COL_GAP;
-    }
-    if (x !== at.x) next.set(id, { ...at, x });
-    placed.push(id);
+    rightEdge = Math.max(rightEdge, x - INTER_COL_GAP);
   }
   return next;
 }
-
 
 /**
  * Outside entities beyond the first one facing a bridge. They take no column of their own while packing
