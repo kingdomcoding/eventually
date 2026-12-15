@@ -1,15 +1,20 @@
 import type { BlueprintDocument } from "@schema/document.js";
 import type { BlueprintNode } from "@schema/nodes.js";
-import { workflowById, workflowEventIds } from "../src/workflows.js";
+import { workflowById, workflowEventIds, workflowEventOnlyIds } from "../src/workflows.js";
 
 /**
  * Node ids that belong on screen when a workflow is the focus: its events plus the
  * commands, views, screens and bridges that directly serve them.
  * Deliberately tighter than `eventDetailCluster`, which also pulls in every UI node of the same context.
+ * Events in `eventOnlyIds` are shown on their own: nothing is pulled in for them.
  */
-export function workflowNodeIds(doc: BlueprintDocument, eventIds: readonly string[]): Set<string> {
-  const events = new Set(eventIds);
-  const ids = new Set<string>(events);
+export function workflowNodeIds(
+  doc: BlueprintDocument,
+  eventIds: readonly string[],
+  eventOnlyIds: ReadonlySet<string> = new Set(),
+): Set<string> {
+  const ids = new Set<string>(eventIds);
+  const events = new Set(eventIds.filter((id) => !eventOnlyIds.has(id)));
   const byId = new Map(doc.nodes.map((n) => [n.id, n]));
 
   const commandIds = new Set<string>();
@@ -63,6 +68,21 @@ export function workflowNodeIds(doc: BlueprintDocument, eventIds: readonly strin
   for (const e of doc.edges) {
     if (e.rel === "exchangesWith" && ids.has(e.from)) ids.add(e.to);
   }
+  // A table an eventOnly event fills is still shown when an interface in the workflow reads it.
+  const filledByEventOnly = (id: string) => {
+    const n = byId.get(id);
+    return n?.type === "dataTable" && n.fedBy.some((ev) => eventOnlyIds.has(ev));
+  };
+  for (const e of doc.edges) {
+    if (e.rel === "observes" && ids.has(e.to) && filledByEventOnly(e.from)) ids.add(e.from);
+  }
+  // An event can fill tables for other workflows. A table whose readers are all automations outside this
+  // workflow belongs to those workflows, not this one. (A page that shows a table is pulled in with it above.)
+  for (const id of [...ids]) {
+    if (byId.get(id)?.type !== "dataTable") continue;
+    const readers = doc.edges.filter((e) => (e.rel === "observes" || e.rel === "rendersOn") && e.from === id);
+    if (readers.length && readers.every((e) => e.rel === "observes" && !ids.has(e.to))) ids.delete(id);
+  }
   return ids;
 }
 
@@ -93,7 +113,7 @@ export function scopeDocumentToWorkflow(doc: BlueprintDocument, workflowId: stri
   if (!workflowId || !workflowById(doc, workflowId)) return doc;
   const eventIds = workflowEventIds(doc, workflowId).filter((id) => doc.nodes.some((n) => n.id === id));
   const events = new Set(eventIds);
-  const keep = workflowNodeIds(doc, eventIds);
+  const keep = workflowNodeIds(doc, eventIds, workflowEventOnlyIds(doc, workflowId));
 
   const nodes = doc.nodes
     .filter((n) => keep.has(n.id))

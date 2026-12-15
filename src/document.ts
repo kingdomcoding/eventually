@@ -38,7 +38,14 @@ export const BlueprintMetaSchema = z.object({
  * Steps reference model nodes; they never copy them, so one event can sit in many workflows.
  */
 export const WorkflowStepSchema = z.union([
-  z.object({ event: z.string().min(1) }),
+  z.object({
+    event: z.string().min(1),
+    /**
+     * Show just this event, without what produces it or what it feeds: an event that comes from somewhere
+     * else (another workflow, another part of the app) that this workflow starts from or depends on.
+     */
+    eventOnly: z.boolean().optional(),
+  }),
   z.object({ workflow: z.string().min(1) }),
 ]);
 

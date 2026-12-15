@@ -27,9 +27,15 @@ model; a **context** (`contextId` on a node) is a business area such as billing.
 ]
 ```
 
-A step is `{ "event": id }` or `{ "workflow": id }`. `validateBlueprint` rejects unknown events, unknown workflows,
+A step is `{ "event": id }` or `{ "workflow": id }`. An event step with `"eventOnly": true` shows just that event,
+without the command that produces it, the interface that issues that command or the tables it feeds: for an event
+that comes from somewhere else and that this workflow starts from or depends on (*License purchase* starts from
+`User Registered`, which the *Google Auth* workflow produces). If the same event is also a full step somewhere in
+the workflow, including a called workflow, it is shown in full. A table that an `eventOnly` event fills still shows when an
+interface in the workflow reads it. The other way round, a table an event in the workflow fills is left out when only
+automations outside the workflow read it: one event can fill tables for several workflows. `validateBlueprint` rejects unknown events, unknown workflows,
 non-event ids, duplicate workflow ids and workflows that call each other in a loop.
-`src/workflows.ts` has `workflowEventIds` (calls expanded in place, cycle-safe), `workflowsContainingEvent`, `workflowsCalling`.
+`src/workflows.ts` has `workflowEventIds` (calls expanded in place, cycle-safe), `workflowEventOnlyIds`, `workflowsContainingEvent`, `workflowsCalling`.
 
 Nodes also have an optional `status`: `exists` or `new` (in ApexBee yet?). Each card shows it as a small pill
 (`web/statusPill.ts`): a built event shows its version (read from the `V1` suffix of its name, ApexBee's existing
@@ -41,7 +47,7 @@ shows **Dev**; unset status shows no pill.
 Timeline mode has a **Workflow** bar: *Whole model*, one chip per workflow, and **+ New workflow**.
 
 - Picking a workflow **scopes the document** (`web/workflowScope.ts`): its events plus the commands, views, screens,
-  interfaces that directly serve them, laid out in the workflow's own order. Streams and Design
+  interfaces that directly serve them (nothing for an `eventOnly` step), laid out in the workflow's own order. Streams and Design
   always show the whole model.
 - The chosen workflow is saved in the session (`activeWorkflowId`). A saved id that no longer exists falls back to the
   whole model.

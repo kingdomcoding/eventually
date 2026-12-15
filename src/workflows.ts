@@ -35,6 +35,32 @@ export function workflowEventIds(doc: BlueprintDocument, workflowId: string): st
   return out;
 }
 
+/**
+ * Events this workflow shows on their own (`eventOnly` steps), without what produces them or what they feed.
+ * An event that is also a full step anywhere in the workflow, called workflows included, is not one.
+ */
+export function workflowEventOnlyIds(doc: BlueprintDocument, workflowId: string): Set<string> {
+  const only = new Set<string>();
+  const full = new Set<string>();
+  const visiting = new Set<string>();
+
+  const walk = (id: string) => {
+    if (visiting.has(id)) return;
+    const workflow = workflowById(doc, id);
+    if (!workflow) return;
+    visiting.add(id);
+    for (const step of workflow.steps) {
+      if ("event" in step) (step.eventOnly ? only : full).add(step.event);
+      else walk(step.workflow);
+    }
+    visiting.delete(id);
+  };
+
+  walk(workflowId);
+  for (const id of full) only.delete(id);
+  return only;
+}
+
 /** Workflows (directly or through calls) that include this event, in document order. */
 export function workflowsContainingEvent(doc: BlueprintDocument, eventId: string): Workflow[] {
   return doc.workflows.filter((s) => workflowEventIds(doc, s.id).includes(eventId));
