@@ -35,7 +35,9 @@
       "evt-flag-raised",
       "evt-flag-resolved",
       "evt-mmdp-cohort-window-opened",
-      "evt-license-purchase-initiated",
+      "evt-trial-mmdp-license-granted",
+      "evt-basic-mmdp-license-purchase-initiated",
+      "evt-premium-mmdp-license-purchase-initiated",
       "evt-single-charge-initiated",
       "evt-customer-redirected-to-success",
       "evt-customer-redirected-to-cancel",
@@ -65,34 +67,40 @@
       "order": 1
     },
     {
+      "id": "lane-prospect",
+      "name": "Prospect",
+      "band": "ui",
+      "order": 2
+    },
+    {
       "id": "lane-subscriber",
       "name": "Subscriber",
       "band": "ui",
-      "order": 2
+      "order": 3
     },
     {
       "id": "lane-group-member",
       "name": "Group member",
       "band": "ui",
-      "order": 3
+      "order": 4
     },
     {
       "id": "lane-group-host",
       "name": "Group host",
       "band": "ui",
-      "order": 4
+      "order": 5
     },
     {
       "id": "lane-marketing-lead",
       "name": "Marketing lead",
       "band": "ui",
-      "order": 5
+      "order": 6
     },
     {
       "id": "lane-product-admin",
       "name": "Product admin",
       "band": "ui",
-      "order": 6
+      "order": 7
     },
     {
       "id": "lane-writes",
@@ -124,14 +132,16 @@
     },
     {
       "id": "stream-licensing",
-      "name": "visitor wants access to the app",
+      "name": "prospect wants license",
       "band": "events",
       "order": 1,
       "streamPattern": "licensing-{userId}",
       "streamShape": {
         "entryOneOf": [
           "evt-mmdp-cohort-window-opened",
-          "evt-license-purchase-initiated",
+          "evt-trial-mmdp-license-granted",
+          "evt-basic-mmdp-license-purchase-initiated",
+          "evt-premium-mmdp-license-purchase-initiated",
           "evt-license-issued",
           "evt-cohort-window-closed"
         ],
@@ -140,7 +150,13 @@
             "evt-mmdp-cohort-window-opened"
           ],
           [
-            "evt-license-purchase-initiated"
+            "evt-trial-mmdp-license-granted"
+          ],
+          [
+            "evt-basic-mmdp-license-purchase-initiated"
+          ],
+          [
+            "evt-premium-mmdp-license-purchase-initiated"
           ],
           [
             "evt-license-issued"
@@ -428,16 +444,6 @@
           "name": "cohort_window_name",
           "type": "string",
           "description": "Display name of the cohort window."
-        },
-        {
-          "name": "basic_price_in_kobo",
-          "type": "integer",
-          "description": "Basic price in Kobo for licenses in this MMDP cohort window."
-        },
-        {
-          "name": "premium_price_in_kobo",
-          "type": "integer",
-          "description": "Premium price in Kobo for licenses in this MMDP cohort window."
         }
       ],
       "status": "new"
@@ -472,46 +478,9 @@
           "description": "Last name of the person who registered. Stored encrypted with the user's privacy key (Cloak), not plain. Empty when Google did not give it."
         }
       ],
-      "notes": "Standalone for now. The personal values are stored encrypted with the user's privacy key, not plain. Not wired to a command yet.",
+      "notes": "The personal values are stored encrypted with the user's privacy key, not plain. Produced by Register User in the Google Auth workflow. Fills Which Encrypted Email Does This User Have?",
       "status": "new",
       "streamTag": "User"
-    },
-    {
-      "type": "event",
-      "id": "evt-license-purchase-initiated",
-      "name": "License Purchase Initiated",
-      "streamId": "stream-licensing",
-      "contextId": "slice-billing",
-      "timelineIndex": 2,
-      "payload": [],
-      "fields": [
-        {
-          "name": "license_purchase_id",
-          "type": "uuid",
-          "description": "ID of the license purchase that was initiated."
-        },
-        {
-          "name": "user_id",
-          "type": "uuid",
-          "description": "User ID of the learner whose license purchase was initiated."
-        },
-        {
-          "name": "cohort_window_id",
-          "type": "uuid",
-          "description": "Cohort window ID for the license purchase that was initiated."
-        },
-        {
-          "name": "license_type",
-          "type": "atom",
-          "description": "Which license type the learner is buying: Basic or Premium."
-        },
-        {
-          "name": "payment_method",
-          "type": "atom",
-          "description": "Payment method collected from the learner when the license purchase was initiated. One of either Paystack or Monnify."
-        }
-      ],
-      "status": "new"
     },
     {
       "type": "event",
@@ -519,7 +488,7 @@
       "name": "License Issued",
       "streamId": "stream-licensing",
       "contextId": "slice-billing",
-      "timelineIndex": 3,
+      "timelineIndex": 5,
       "payload": [
         {
           "name": "payload",
@@ -539,7 +508,7 @@
       "name": "Cohort Window Closed",
       "streamId": "stream-licensing",
       "contextId": "slice-billing",
-      "timelineIndex": 4,
+      "timelineIndex": 6,
       "payload": [],
       "fields": [
         {
@@ -1157,22 +1126,6 @@
           "source": {
             "kind": "user"
           }
-        },
-        {
-          "name": "basic_price_in_kobo",
-          "type": "integer",
-          "optional": false,
-          "source": {
-            "kind": "user"
-          }
-        },
-        {
-          "name": "premium_price_in_kobo",
-          "type": "integer",
-          "optional": false,
-          "source": {
-            "kind": "user"
-          }
         }
       ],
       "produces": [
@@ -1189,24 +1142,202 @@
           "name": "cohort_window_name",
           "type": "string",
           "description": "Display name of the cohort window."
-        },
-        {
-          "name": "basic_price_in_kobo",
-          "type": "integer",
-          "description": "Basic price in Kobo for licenses in this MMDP cohort window."
-        },
-        {
-          "name": "premium_price_in_kobo",
-          "type": "integer",
-          "description": "Premium price in Kobo for licenses in this MMDP cohort window."
         }
       ],
       "status": "new"
     },
     {
       "type": "command",
-      "id": "cmd-initiate-license-purchase",
-      "name": "Initiate License Purchase",
+      "id": "cmd-activate-subscription",
+      "name": "Activate Subscription",
+      "streamId": "lane-writes",
+      "contextId": "slice-billing",
+      "input": [],
+      "produces": [
+        "evt-subscription-activated"
+      ],
+      "rejections": [],
+      "status": "exists"
+    },
+    {
+      "type": "event",
+      "id": "evt-trial-mmdp-license-granted",
+      "name": "Trial MMDP License Granted",
+      "streamId": "stream-licensing",
+      "contextId": "slice-billing",
+      "timelineIndex": 2,
+      "payload": [],
+      "fields": [
+        {
+          "name": "mmdp_license_id",
+          "type": "uuid",
+          "description": "ID for this trial MMDP license."
+        },
+        {
+          "name": "user_id",
+          "type": "uuid",
+          "description": "User ID of the prospect, from the signed-in session."
+        },
+        {
+          "name": "cohort_window_id",
+          "type": "uuid",
+          "description": "The MMDP cohort window the license is for."
+        }
+      ],
+      "notes": "A trial MMDP license is free, so it is granted at once: no payment follows.",
+      "status": "new"
+    },
+    {
+      "type": "command",
+      "id": "cmd-get-trial-mmdp-license",
+      "name": "Get Trial MMDP License",
+      "streamId": "lane-writes",
+      "contextId": "slice-billing",
+      "input": [
+        {
+          "name": "mmdp_license_id",
+          "type": "uuid",
+          "optional": false,
+          "source": {
+            "kind": "generated"
+          }
+        },
+        {
+          "name": "user_id",
+          "type": "uuid",
+          "optional": false,
+          "source": {
+            "kind": "user"
+          }
+        },
+        {
+          "name": "cohort_window_id",
+          "type": "uuid",
+          "optional": false,
+          "source": {
+            "kind": "user"
+          }
+        }
+      ],
+      "produces": [
+        "evt-trial-mmdp-license-granted"
+      ],
+      "rejections": [],
+      "fields": [
+        {
+          "name": "mmdp_license_id",
+          "type": "auto_generated_uuid",
+          "description": "Auto-generated ID for this trial MMDP license."
+        },
+        {
+          "name": "user_id",
+          "type": "uuid",
+          "description": "User ID of the prospect, from the signed-in session."
+        },
+        {
+          "name": "cohort_window_id",
+          "type": "uuid",
+          "description": "The MMDP cohort window the license is for."
+        }
+      ],
+      "status": "new"
+    },
+    {
+      "type": "bridge",
+      "id": "bridge-get-trial-mmdp-license-button",
+      "name": "Get Trial MMDP License Button",
+      "streamId": "lane-prospect",
+      "contextId": "slice-billing",
+      "actor": "Prospect",
+      "parents": [
+        "License Purchase Page"
+      ],
+      "status": "new",
+      "faces": "person",
+      "fields": [
+        {
+          "name": "cohort_window_id",
+          "type": "uuid",
+          "description": "ID of the cohort window the button is for. Held for the command, never shown.",
+          "source": "dataTable"
+        },
+        {
+          "name": "cohort_window_name",
+          "type": "string",
+          "description": "Display name of the cohort window.",
+          "source": "dataTable"
+        },
+        {
+          "name": "user_id",
+          "type": "uuid",
+          "description": "User ID of the prospect. Sourced from the signed-in session, not shown or entered.",
+          "source": "session"
+        }
+      ],
+      "notes": "Issues Get Trial MMDP License for the cohort window. Free: no price and no payment method."
+    },
+    {
+      "type": "external",
+      "id": "ext-get-trial-mmdp-license-button",
+      "name": "Prospect",
+      "kind": "person",
+      "streamId": "lane-external",
+      "contextId": "slice-billing"
+    },
+    {
+      "id": "ext-session-get-trial-mmdp-license-button",
+      "name": "Current Browser Session",
+      "streamId": "lane-external",
+      "contextId": "slice-billing",
+      "status": "new",
+      "notes": "This interface's own copy of the visitor's session: a signed cookie that lives in their browser and travels with every request. It lists only the keys this interface saves or reads.",
+      "type": "external",
+      "kind": "session",
+      "sessionKeys": [
+        {
+          "name": "user_id",
+          "type": "uuid",
+          "description": "The signed-in user's ID, saved by the Google sign-in routes (Register Google User Route or Sign In Google User Route)."
+        }
+      ]
+    },
+    {
+      "type": "event",
+      "id": "evt-basic-mmdp-license-purchase-initiated",
+      "name": "Basic MMDP License Purchase Initiated",
+      "streamId": "stream-licensing",
+      "contextId": "slice-billing",
+      "timelineIndex": 3,
+      "payload": [],
+      "fields": [
+        {
+          "name": "license_purchase_id",
+          "type": "uuid",
+          "description": "ID for this license purchase."
+        },
+        {
+          "name": "user_id",
+          "type": "uuid",
+          "description": "User ID of the prospect, from the signed-in session."
+        },
+        {
+          "name": "cohort_window_id",
+          "type": "uuid",
+          "description": "The MMDP cohort window the license is for."
+        },
+        {
+          "name": "payment_method",
+          "type": "atom",
+          "description": "Payment method the prospect picked: Paystack or Monnify."
+        }
+      ],
+      "notes": "Starts the payment for a basic MMDP license. The basic price comes from configuration.",
+      "status": "new"
+    },
+    {
+      "type": "command",
+      "id": "cmd-get-basic-mmdp-license",
+      "name": "Get Basic MMDP License",
       "streamId": "lane-writes",
       "contextId": "slice-billing",
       "input": [
@@ -1235,14 +1366,6 @@
           }
         },
         {
-          "name": "license_type",
-          "type": "atom",
-          "optional": false,
-          "source": {
-            "kind": "user"
-          }
-        },
-        {
           "name": "payment_method",
           "type": "atom",
           "optional": false,
@@ -1252,7 +1375,7 @@
         }
       ],
       "produces": [
-        "evt-license-purchase-initiated"
+        "evt-basic-mmdp-license-purchase-initiated"
       ],
       "rejections": [],
       "fields": [
@@ -1264,38 +1387,263 @@
         {
           "name": "user_id",
           "type": "uuid",
-          "description": "User ID of the learner initiating the license purchase."
+          "description": "User ID of the prospect, from the signed-in session."
         },
         {
           "name": "cohort_window_id",
           "type": "uuid",
-          "description": "Cohort window ID for the license being purchased."
-        },
-        {
-          "name": "license_type",
-          "type": "atom",
-          "description": "Which license type the learner is buying: Basic or Premium."
+          "description": "The MMDP cohort window the license is for."
         },
         {
           "name": "payment_method",
           "type": "atom",
-          "description": "Payment method collected from the learner at checkout. One of either Paystack or Monnify."
+          "description": "Payment method the prospect picked: Paystack or Monnify."
         }
       ],
       "status": "new"
     },
     {
+      "type": "bridge",
+      "id": "bridge-get-basic-mmdp-license-button",
+      "name": "Get Basic MMDP License Button",
+      "streamId": "lane-prospect",
+      "contextId": "slice-billing",
+      "actor": "Prospect",
+      "parents": [
+        "License Purchase Page"
+      ],
+      "status": "new",
+      "faces": "person",
+      "fields": [
+        {
+          "name": "cohort_window_id",
+          "type": "uuid",
+          "description": "ID of the cohort window the button is for. Held for the command, never shown.",
+          "source": "dataTable"
+        },
+        {
+          "name": "cohort_window_name",
+          "type": "string",
+          "description": "Display name of the cohort window.",
+          "source": "dataTable"
+        },
+        {
+          "name": "basic_price_in_kobo",
+          "type": "integer",
+          "description": "Basic MMDP license price in Kobo, from configuration.",
+          "source": "config"
+        },
+        {
+          "name": "payment_method",
+          "type": "atom",
+          "description": "Payment method the prospect picks: Paystack or Monnify.",
+          "source": "userInput"
+        },
+        {
+          "name": "user_id",
+          "type": "uuid",
+          "description": "User ID of the prospect. Sourced from the signed-in session, not shown or entered.",
+          "source": "session"
+        }
+      ],
+      "notes": "Issues Get Basic MMDP License for the cohort window, with the payment method the prospect picked."
+    },
+    {
+      "type": "external",
+      "id": "ext-get-basic-mmdp-license-button",
+      "name": "Prospect",
+      "kind": "person",
+      "streamId": "lane-external",
+      "contextId": "slice-billing"
+    },
+    {
+      "id": "ext-session-get-basic-mmdp-license-button",
+      "name": "Current Browser Session",
+      "streamId": "lane-external",
+      "contextId": "slice-billing",
+      "status": "new",
+      "notes": "This interface's own copy of the visitor's session: a signed cookie that lives in their browser and travels with every request. It lists only the keys this interface saves or reads.",
+      "type": "external",
+      "kind": "session",
+      "sessionKeys": [
+        {
+          "name": "user_id",
+          "type": "uuid",
+          "description": "The signed-in user's ID, saved by the Google sign-in routes (Register Google User Route or Sign In Google User Route)."
+        }
+      ]
+    },
+    {
+      "type": "event",
+      "id": "evt-premium-mmdp-license-purchase-initiated",
+      "name": "Premium MMDP License Purchase Initiated",
+      "streamId": "stream-licensing",
+      "contextId": "slice-billing",
+      "timelineIndex": 4,
+      "payload": [],
+      "fields": [
+        {
+          "name": "license_purchase_id",
+          "type": "uuid",
+          "description": "ID for this license purchase."
+        },
+        {
+          "name": "user_id",
+          "type": "uuid",
+          "description": "User ID of the prospect, from the signed-in session."
+        },
+        {
+          "name": "cohort_window_id",
+          "type": "uuid",
+          "description": "The MMDP cohort window the license is for."
+        },
+        {
+          "name": "payment_method",
+          "type": "atom",
+          "description": "Payment method the prospect picked: Paystack or Monnify."
+        }
+      ],
+      "notes": "Starts the payment for a premium MMDP license. The premium price comes from configuration.",
+      "status": "new"
+    },
+    {
       "type": "command",
-      "id": "cmd-activate-subscription",
-      "name": "Activate Subscription",
+      "id": "cmd-get-premium-mmdp-license",
+      "name": "Get Premium MMDP License",
       "streamId": "lane-writes",
       "contextId": "slice-billing",
-      "input": [],
+      "input": [
+        {
+          "name": "license_purchase_id",
+          "type": "uuid",
+          "optional": false,
+          "source": {
+            "kind": "generated"
+          }
+        },
+        {
+          "name": "user_id",
+          "type": "uuid",
+          "optional": false,
+          "source": {
+            "kind": "user"
+          }
+        },
+        {
+          "name": "cohort_window_id",
+          "type": "uuid",
+          "optional": false,
+          "source": {
+            "kind": "user"
+          }
+        },
+        {
+          "name": "payment_method",
+          "type": "atom",
+          "optional": false,
+          "source": {
+            "kind": "user"
+          }
+        }
+      ],
       "produces": [
-        "evt-subscription-activated"
+        "evt-premium-mmdp-license-purchase-initiated"
       ],
       "rejections": [],
-      "status": "exists"
+      "fields": [
+        {
+          "name": "license_purchase_id",
+          "type": "auto_generated_uuid",
+          "description": "Auto-generated ID for this license purchase."
+        },
+        {
+          "name": "user_id",
+          "type": "uuid",
+          "description": "User ID of the prospect, from the signed-in session."
+        },
+        {
+          "name": "cohort_window_id",
+          "type": "uuid",
+          "description": "The MMDP cohort window the license is for."
+        },
+        {
+          "name": "payment_method",
+          "type": "atom",
+          "description": "Payment method the prospect picked: Paystack or Monnify."
+        }
+      ],
+      "status": "new"
+    },
+    {
+      "type": "bridge",
+      "id": "bridge-get-premium-mmdp-license-button",
+      "name": "Get Premium MMDP License Button",
+      "streamId": "lane-prospect",
+      "contextId": "slice-billing",
+      "actor": "Prospect",
+      "parents": [
+        "License Purchase Page"
+      ],
+      "status": "new",
+      "faces": "person",
+      "fields": [
+        {
+          "name": "cohort_window_id",
+          "type": "uuid",
+          "description": "ID of the cohort window the button is for. Held for the command, never shown.",
+          "source": "dataTable"
+        },
+        {
+          "name": "cohort_window_name",
+          "type": "string",
+          "description": "Display name of the cohort window.",
+          "source": "dataTable"
+        },
+        {
+          "name": "premium_price_in_kobo",
+          "type": "integer",
+          "description": "Premium MMDP license price in Kobo, from configuration.",
+          "source": "config"
+        },
+        {
+          "name": "payment_method",
+          "type": "atom",
+          "description": "Payment method the prospect picks: Paystack or Monnify.",
+          "source": "userInput"
+        },
+        {
+          "name": "user_id",
+          "type": "uuid",
+          "description": "User ID of the prospect. Sourced from the signed-in session, not shown or entered.",
+          "source": "session"
+        }
+      ],
+      "notes": "Issues Get Premium MMDP License for the cohort window, with the payment method the prospect picked."
+    },
+    {
+      "type": "external",
+      "id": "ext-get-premium-mmdp-license-button",
+      "name": "Prospect",
+      "kind": "person",
+      "streamId": "lane-external",
+      "contextId": "slice-billing"
+    },
+    {
+      "id": "ext-session-get-premium-mmdp-license-button",
+      "name": "Current Browser Session",
+      "streamId": "lane-external",
+      "contextId": "slice-billing",
+      "status": "new",
+      "notes": "This interface's own copy of the visitor's session: a signed cookie that lives in their browser and travels with every request. It lists only the keys this interface saves or reads.",
+      "type": "external",
+      "kind": "session",
+      "sessionKeys": [
+        {
+          "name": "user_id",
+          "type": "uuid",
+          "description": "The signed-in user's ID, saved by the Google sign-in routes (Register Google User Route or Sign In Google User Route)."
+        }
+      ]
     },
     {
       "type": "command",
@@ -1685,6 +2033,40 @@
       "status": "exists"
     },
     {
+      "contextId": "slice-billing",
+      "status": "new",
+      "type": "dataTable",
+      "id": "data-table-which-encrypted-email-does-this-user-have",
+      "name": "Which Encrypted Email Does This User Have?",
+      "streamId": "lane-writes",
+      "fields": [
+        {
+          "name": "user_id",
+          "type": "uuid",
+          "optional": false,
+          "source": {
+            "kind": "fromEvent",
+            "eventId": "evt-user-registered",
+            "field": "user_id"
+          }
+        },
+        {
+          "name": "encrypted_email",
+          "type": "string",
+          "optional": false,
+          "source": {
+            "kind": "fromEvent",
+            "eventId": "evt-user-registered",
+            "field": "encrypted_email"
+          }
+        }
+      ],
+      "fedBy": [
+        "evt-user-registered"
+      ],
+      "notes": "One row per registered user: the user ID and their email, still encrypted with the user's privacy key, both from User Registered, the only event that fills it. Paystack Payment Initiator looks the user up in it and has the Personal Information Decryption Service decrypt the email before sending it to Paystack. Feeds Paystack Payment Initiator only."
+    },
+    {
       "type": "dataTable",
       "id": "data-table-initiated-license-purchases",
       "name": "Initiated License Purchases",
@@ -1696,9 +2078,8 @@
           "type": "uuid",
           "optional": false,
           "source": {
-            "kind": "fromEvent",
-            "eventId": "evt-license-purchase-initiated",
-            "field": "license_purchase_id"
+            "kind": "derived",
+            "note": "From Basic MMDP License Purchase Initiated or Premium MMDP License Purchase Initiated."
           }
         },
         {
@@ -1706,9 +2087,8 @@
           "type": "uuid",
           "optional": false,
           "source": {
-            "kind": "fromEvent",
-            "eventId": "evt-license-purchase-initiated",
-            "field": "user_id"
+            "kind": "derived",
+            "note": "From Basic MMDP License Purchase Initiated or Premium MMDP License Purchase Initiated."
           }
         },
         {
@@ -1716,9 +2096,8 @@
           "type": "uuid",
           "optional": false,
           "source": {
-            "kind": "fromEvent",
-            "eventId": "evt-license-purchase-initiated",
-            "field": "cohort_window_id"
+            "kind": "derived",
+            "note": "From Basic MMDP License Purchase Initiated or Premium MMDP License Purchase Initiated."
           }
         },
         {
@@ -1726,64 +2105,21 @@
           "type": "atom",
           "optional": false,
           "source": {
-            "kind": "fromEvent",
-            "eventId": "evt-license-purchase-initiated",
-            "field": "license_type"
+            "kind": "derived",
+            "note": "basic from Basic MMDP License Purchase Initiated, premium from Premium MMDP License Purchase Initiated."
           }
         }
       ],
       "fedBy": [
-        "evt-license-purchase-initiated"
-      ],
-      "status": "new"
-    },
-    {
-      "type": "dataTable",
-      "id": "data-table-cohort-window-prices",
-      "name": "Cohort Window Prices",
-      "streamId": "lane-writes",
-      "contextId": "slice-billing",
-      "fields": [
-        {
-          "name": "cohort_window_id",
-          "type": "uuid",
-          "optional": false,
-          "source": {
-            "kind": "fromEvent",
-            "eventId": "evt-mmdp-cohort-window-opened",
-            "field": "cohort_window_id"
-          }
-        },
-        {
-          "name": "basic_price_in_kobo",
-          "type": "integer",
-          "optional": false,
-          "source": {
-            "kind": "fromEvent",
-            "eventId": "evt-mmdp-cohort-window-opened",
-            "field": "basic_price_in_kobo"
-          }
-        },
-        {
-          "name": "premium_price_in_kobo",
-          "type": "integer",
-          "optional": false,
-          "source": {
-            "kind": "fromEvent",
-            "eventId": "evt-mmdp-cohort-window-opened",
-            "field": "premium_price_in_kobo"
-          }
-        }
-      ],
-      "fedBy": [
-        "evt-mmdp-cohort-window-opened"
+        "evt-basic-mmdp-license-purchase-initiated",
+        "evt-premium-mmdp-license-purchase-initiated"
       ],
       "status": "new"
     },
     {
       "type": "dataTable",
       "id": "data-table-open-windows",
-      "name": "Open Windows",
+      "name": "Which MMDP Cohort Windows Are Open?",
       "streamId": "lane-writes",
       "contextId": "slice-billing",
       "fields": [
@@ -1805,26 +2141,6 @@
             "kind": "fromEvent",
             "eventId": "evt-mmdp-cohort-window-opened",
             "field": "cohort_window_name"
-          }
-        },
-        {
-          "name": "basic_price_in_kobo",
-          "type": "integer",
-          "optional": false,
-          "source": {
-            "kind": "fromEvent",
-            "eventId": "evt-mmdp-cohort-window-opened",
-            "field": "basic_price_in_kobo"
-          }
-        },
-        {
-          "name": "premium_price_in_kobo",
-          "type": "integer",
-          "optional": false,
-          "source": {
-            "kind": "fromEvent",
-            "eventId": "evt-mmdp-cohort-window-opened",
-            "field": "premium_price_in_kobo"
           }
         }
       ],
@@ -1851,7 +2167,7 @@
     {
       "type": "dataTable",
       "id": "data-table-open-cohort-windows",
-      "name": "Open Cohort Windows",
+      "name": "Which MMDP Cohort Window Can I Get A License For?",
       "streamId": "lane-writes",
       "contextId": "slice-available-license-cards",
       "fields": [
@@ -1873,26 +2189,6 @@
             "kind": "fromEvent",
             "eventId": "evt-mmdp-cohort-window-opened",
             "field": "cohort_window_name"
-          }
-        },
-        {
-          "name": "basic_price_in_kobo",
-          "type": "integer",
-          "optional": false,
-          "source": {
-            "kind": "fromEvent",
-            "eventId": "evt-mmdp-cohort-window-opened",
-            "field": "basic_price_in_kobo"
-          }
-        },
-        {
-          "name": "premium_price_in_kobo",
-          "type": "integer",
-          "optional": false,
-          "source": {
-            "kind": "fromEvent",
-            "eventId": "evt-mmdp-cohort-window-opened",
-            "field": "premium_price_in_kobo"
           }
         }
       ],
@@ -2087,9 +2383,9 @@
       "type": "screen",
       "id": "scr-payment-page",
       "name": "License Purchase Page",
-      "streamId": "lane-authenticated-learner",
+      "streamId": "lane-prospect",
       "contextId": "slice-paystack-checkout",
-      "actor": "Authenticated Learner",
+      "actor": "Prospect",
       "bindings": [
         {
           "uiField": "transaction_id",
@@ -2108,16 +2404,16 @@
           }
         }
       ],
-      "notes": "In-app payment page that hands the customer off to hosted Paystack checkout. Reconnects the License Checkout Modal path.",
+      "notes": "In-app payment page that hands the customer off to hosted Paystack checkout. Reached after Get Basic MMDP License or Get Premium MMDP License.",
       "status": "new"
     },
     {
       "type": "screen",
       "id": "scr-transaction-status",
       "name": "Transaction Status Page",
-      "streamId": "lane-authenticated-learner",
+      "streamId": "lane-prospect",
       "contextId": "slice-paystack-checkout",
-      "actor": "Authenticated Learner",
+      "actor": "Prospect",
       "bindings": [],
       "notes": "In-app landing page after Paystack bridge-redirect URLs. Stands alone — does not issue a command.",
       "status": "new"
@@ -2270,18 +2566,6 @@
           "type": "string",
           "description": "Display name of the cohort window.",
           "source": "userInput"
-        },
-        {
-          "name": "basic_price_in_naira",
-          "type": "decimal",
-          "description": "Basic price in Naira for licenses in this MMDP cohort window. Converted to Kobo before it reaches the Open MMDP Cohort Window command.",
-          "source": "userInput"
-        },
-        {
-          "name": "premium_price_in_naira",
-          "type": "decimal",
-          "description": "Premium price in Naira for licenses in this MMDP cohort window. Converted to Kobo before it reaches the Open MMDP Cohort Window command.",
-          "source": "userInput"
         }
       ],
       "status": "new",
@@ -2305,85 +2589,16 @@
           "type": "string",
           "description": "Display name of the cohort window.",
           "source": "dataTable"
-        },
-        {
-          "name": "basic_price_in_kobo",
-          "type": "integer",
-          "description": "Basic price in Kobo for licenses in this MMDP cohort window. From Open Windows.",
-          "source": "dataTable"
-        },
-        {
-          "name": "premium_price_in_kobo",
-          "type": "integer",
-          "description": "Premium price in Kobo for licenses in this MMDP cohort window. From Open Windows.",
-          "source": "dataTable"
         }
       ]
     },
     {
       "type": "bridge",
-      "id": "bridge-license-checkout-modal",
-      "name": "License Checkout Modal",
-      "streamId": "lane-authenticated-learner",
-      "contextId": "slice-billing",
-      "actor": "Subscriber",
-      "parents": [
-        "License Purchase Page"
-      ],
-      "fields": [
-        {
-          "name": "cohort_window_id",
-          "type": "uuid",
-          "description": "ID of the cohort window being checked out. Held for the command, never shown to the learner.",
-          "source": "dataTable"
-        },
-        {
-          "name": "cohort_window_name",
-          "type": "string",
-          "description": "Display name of the cohort window.",
-          "source": "dataTable"
-        },
-        {
-          "name": "basic_price_in_kobo",
-          "type": "integer",
-          "description": "Basic price in Kobo for licenses in this MMDP cohort window. From Cohort Window Prices.",
-          "source": "dataTable"
-        },
-        {
-          "name": "premium_price_in_kobo",
-          "type": "integer",
-          "description": "Premium price in Kobo for licenses in this MMDP cohort window. From Cohort Window Prices.",
-          "source": "dataTable"
-        },
-        {
-          "name": "license_type",
-          "type": "atom",
-          "description": "Which license type the learner is buying: Basic or Premium.",
-          "source": "userInput"
-        },
-        {
-          "name": "payment_method",
-          "type": "atom",
-          "description": "Payment method collected from the learner at checkout. One of either Paystack or Monnify.",
-          "source": "userInput"
-        },
-        {
-          "name": "user_id",
-          "type": "uuid",
-          "description": "User ID of the learner checking out. Sourced from the signed-in session, not shown or entered on the modal.",
-          "source": "session"
-        }
-      ],
-      "status": "new",
-      "faces": "person"
-    },
-    {
-      "type": "bridge",
       "id": "bridge-available-license-cards",
       "name": "Available License Cards",
-      "streamId": "lane-authenticated-learner",
+      "streamId": "lane-prospect",
       "contextId": "slice-available-license-cards",
-      "actor": "Subscriber",
+      "actor": "Prospect",
       "parents": [
         "License Purchase Page"
       ],
@@ -2408,9 +2623,9 @@
       "type": "bridge",
       "id": "bridge-paystack-checkout",
       "name": "Paystack Checkout Page",
-      "streamId": "lane-authenticated-learner",
+      "streamId": "lane-prospect",
       "contextId": "slice-paystack-checkout",
-      "actor": "Authenticated Learner",
+      "actor": "Prospect",
       "notes": "EXTERNAL — Hosted Paystack checkout outside the product. Customer pays here, then hits a success or failure bridge-redirect URL.",
       "status": "new",
       "faces": "person",
@@ -2428,9 +2643,9 @@
       "type": "bridge",
       "id": "bridge-auto-redirect-success",
       "name": "Paystack Success Return Route",
-      "streamId": "lane-authenticated-learner",
+      "streamId": "lane-prospect",
       "contextId": "slice-paystack-checkout",
-      "actor": "Authenticated Learner",
+      "actor": "Prospect",
       "notes": "Paystack success return URL. Issues Record Customer Redirect From Checkout Page To Success URL, then redirects to the Transaction Status Page.",
       "status": "new",
       "faces": "person",
@@ -2440,9 +2655,9 @@
       "type": "bridge",
       "id": "bridge-auto-redirect-failure",
       "name": "Paystack Failure Return Route",
-      "streamId": "lane-authenticated-learner",
+      "streamId": "lane-prospect",
       "contextId": "slice-paystack-checkout",
-      "actor": "Authenticated Learner",
+      "actor": "Prospect",
       "notes": "Paystack failure/cancel return URL. Issues Record Customer Redirect From Checkout Page To Cancel URL, then redirects to the Transaction Status Page.",
       "status": "new",
       "faces": "person",
@@ -2465,19 +2680,30 @@
       "type": "bridge",
       "id": "bridge-subscription-charge",
       "name": "Paystack Payment Initiator",
-      "streamId": "lane-authenticated-learner",
+      "streamId": "lane-prospect",
       "contextId": "slice-billing",
       "observes": [
-        "data-table-initiated-license-purchases",
-        "data-table-cohort-window-prices"
+        "data-table-initiated-license-purchases"
       ],
-      "notes": "Watches Initiated License Purchases and Cohort Window Prices, and issues Record Single Charge Initiation once Paystack has created the checkout",
+      "notes": "Watches Initiated License Purchases, and issues Record Single Charge Initiation once Paystack has created the checkout",
       "fields": [
+        {
+          "name": "user_id",
+          "type": "uuid",
+          "description": "From Initiated License Purchases. The user buying the license: looked up in Which Encrypted Email Does This User Have?, and the subject the email is decrypted for.",
+          "source": "dataTable"
+        },
+        {
+          "name": "encrypted_email",
+          "type": "string",
+          "description": "From Which Encrypted Email Does This User Have? The user's email, encrypted with their privacy key; sent to the Personal Information Decryption Service.",
+          "source": "dataTable"
+        },
         {
           "name": "email",
           "type": "string",
-          "description": "Customer email for Paystack initialize. Required.",
-          "source": "dataTable"
+          "description": "The user's plain email, from what the Personal Information Decryption Service returned. Customer email for Paystack initialize. Required.",
+          "source": "internalServiceResponse"
         },
         {
           "name": "license_purchase_id",
@@ -2488,19 +2714,7 @@
         {
           "name": "license_type",
           "type": "atom",
-          "description": "From Initiated License Purchases. Basic or Premium: decides which price becomes the amount sent to Paystack.",
-          "source": "dataTable"
-        },
-        {
-          "name": "basic_price_in_kobo",
-          "type": "integer",
-          "description": "From Cohort Window Prices. Basic price in Kobo.",
-          "source": "dataTable"
-        },
-        {
-          "name": "premium_price_in_kobo",
-          "type": "integer",
-          "description": "From Cohort Window Prices. Premium price in Kobo.",
+          "description": "From Initiated License Purchases. Basic or Premium: picks which configured price becomes the amount sent to Paystack.",
           "source": "dataTable"
         },
         {
@@ -2619,16 +2833,8 @@
     },
     {
       "type": "external",
-      "id": "ext-license-checkout-modal",
-      "name": "Subscriber",
-      "kind": "person",
-      "streamId": "lane-external",
-      "contextId": "slice-billing"
-    },
-    {
-      "type": "external",
       "id": "ext-available-license-cards",
-      "name": "Subscriber",
+      "name": "Prospect",
       "kind": "person",
       "streamId": "lane-external",
       "contextId": "slice-available-license-cards"
@@ -2636,7 +2842,7 @@
     {
       "type": "external",
       "id": "ext-paystack-checkout",
-      "name": "Authenticated Learner",
+      "name": "Prospect",
       "kind": "person",
       "streamId": "lane-external",
       "contextId": "slice-paystack-checkout"
@@ -2644,7 +2850,7 @@
     {
       "type": "external",
       "id": "ext-auto-redirect-success",
-      "name": "Authenticated Learner",
+      "name": "Prospect",
       "kind": "person",
       "streamId": "lane-external",
       "contextId": "slice-paystack-checkout"
@@ -2652,7 +2858,7 @@
     {
       "type": "external",
       "id": "ext-auto-redirect-failure",
-      "name": "Authenticated Learner",
+      "name": "Prospect",
       "kind": "person",
       "streamId": "lane-external",
       "contextId": "slice-paystack-checkout"
@@ -2674,7 +2880,7 @@
         {
           "name": "amount",
           "type": "integer",
-          "description": "Amount in the smallest denomination of the currency (Kobo for Naira). Computed from the Basic or Premium price in Kobo, depending on the license type the learner chose.",
+          "description": "Amount in the smallest denomination of the currency (Kobo for Naira). The configured Basic or Premium MMDP price, picked by the license type the learner chose.",
           "required": true
         },
         {
@@ -4025,7 +4231,7 @@
           ]
         }
       ],
-      "notes": "Another operation of the Privacy Vault. It takes what the Personal Information Encryption Service returns, with the keys unchanged, and returns the plain values under the same keys. Always called from an interface, which includes automations. Not used by any interface yet."
+      "notes": "Another operation of the Privacy Vault. It takes what the Personal Information Encryption Service returns, with the keys unchanged, and returns the plain values under the same keys. Always called from an interface, which includes automations. Paystack Payment Initiator calls it to decrypt the user's email before sending it to Paystack."
     },
     {
       "contextId": "slice-google-onboarding",
@@ -4585,12 +4791,6 @@
       "rel": "issues"
     },
     {
-      "id": "em-issue-9",
-      "from": "bridge-license-checkout-modal",
-      "to": "cmd-initiate-license-purchase",
-      "rel": "issues"
-    },
-    {
       "id": "em-issue-10",
       "from": "bridge-subscription-charge",
       "to": "cmd-record-single-charge-initiation",
@@ -4933,12 +5133,6 @@
       "rel": "produces"
     },
     {
-      "id": "em-produce-cmd-initiate-license-purchase-evt-license-purchase-initiated",
-      "from": "cmd-initiate-license-purchase",
-      "to": "evt-license-purchase-initiated",
-      "rel": "produces"
-    },
-    {
       "id": "em-produce-cmd-activate-subscription-evt-subscription-activated",
       "from": "cmd-activate-subscription",
       "to": "evt-subscription-activated",
@@ -5167,12 +5361,6 @@
       "rel": "rendersOn"
     },
     {
-      "id": "em-update-data-table-initiated-license-purchases-evt-license-purchase-initiated",
-      "from": "evt-license-purchase-initiated",
-      "to": "data-table-initiated-license-purchases",
-      "rel": "updates"
-    },
-    {
       "id": "em-update-data-table-payments-evt-payment-initiated",
       "from": "evt-payment-initiated",
       "to": "data-table-payments",
@@ -5236,12 +5424,6 @@
       "id": "em-render-data-table-open-cohort-windows-bridge-available-license-cards",
       "from": "data-table-open-cohort-windows",
       "to": "bridge-available-license-cards",
-      "rel": "rendersOn"
-    },
-    {
-      "id": "em-render-data-table-open-cohort-windows-bridge-license-checkout-modal",
-      "from": "data-table-open-cohort-windows",
-      "to": "bridge-license-checkout-modal",
       "rel": "rendersOn"
     },
     {
@@ -5491,26 +5673,12 @@
       "rel": "observes"
     },
     {
-      "id": "em-update-data-table-cohort-window-prices-evt-mmdp-cohort-window-opened",
-      "from": "evt-mmdp-cohort-window-opened",
-      "to": "data-table-cohort-window-prices",
-      "rel": "updates"
-    },
-    {
-      "id": "em-observe-data-table-cohort-window-prices-auto-subscription-charge",
-      "from": "data-table-cohort-window-prices",
-      "to": "bridge-subscription-charge",
-      "rel": "observes"
-    },
-    {
       "id": "ex-bridge-mmdp-window-opening-form",
       "from": "bridge-mmdp-window-opening-form",
       "to": "ext-mmdp-window-opening-form",
       "rel": "exchangesWith",
       "collects": [
-        "cohort_window_name",
-        "basic_price_in_naira",
-        "premium_price_in_naira"
+        "cohort_window_name"
       ]
     },
     {
@@ -5519,49 +5687,8 @@
       "to": "ext-open-window-list",
       "rel": "exchangesWith",
       "presents": [
-        "cohort_window_name",
-        "basic_price_in_kobo",
-        "premium_price_in_kobo"
-      ],
-      "shownAs": {
-        "basic_price_in_kobo": {
-          "name": "basic_price_in_naira",
-          "type": "decimal",
-          "description": "Basic price in Naira for licenses in this MMDP cohort window, converted from Kobo for display."
-        },
-        "premium_price_in_kobo": {
-          "name": "premium_price_in_naira",
-          "type": "decimal",
-          "description": "Premium price in Naira for licenses in this MMDP cohort window, converted from Kobo for display."
-        }
-      }
-    },
-    {
-      "id": "ex-bridge-license-checkout-modal",
-      "from": "bridge-license-checkout-modal",
-      "to": "ext-license-checkout-modal",
-      "rel": "exchangesWith",
-      "presents": [
-        "cohort_window_name",
-        "basic_price_in_kobo",
-        "premium_price_in_kobo"
-      ],
-      "collects": [
-        "license_type",
-        "payment_method"
-      ],
-      "shownAs": {
-        "basic_price_in_kobo": {
-          "name": "basic_price_in_naira",
-          "type": "decimal",
-          "description": "Basic price in Naira for licenses in this MMDP cohort window, converted from Kobo for display."
-        },
-        "premium_price_in_kobo": {
-          "name": "premium_price_in_naira",
-          "type": "decimal",
-          "description": "Premium price in Naira for licenses in this MMDP cohort window, converted from Kobo for display."
-        }
-      }
+        "cohort_window_name"
+      ]
     },
     {
       "id": "ex-bridge-available-license-cards",
@@ -5988,6 +6115,185 @@
       "from": "bridge-sign-in-google-user-route",
       "to": "scr-google-sign-in-landing",
       "rel": "redirectsTo"
+    },
+    {
+      "id": "lp-updates-evt-user-registered-data-table-which-encrypted-email-does-this-user-have",
+      "from": "evt-user-registered",
+      "to": "data-table-which-encrypted-email-does-this-user-have",
+      "rel": "updates"
+    },
+    {
+      "id": "lp-observes-data-table-which-encrypted-email-does-this-user-have-bridge-subscription-charge",
+      "from": "data-table-which-encrypted-email-does-this-user-have",
+      "to": "bridge-subscription-charge",
+      "rel": "observes"
+    },
+    {
+      "id": "lp-exchangesWith-bridge-subscription-charge-ext-personal-information-decryption-service",
+      "from": "bridge-subscription-charge",
+      "to": "ext-personal-information-decryption-service",
+      "rel": "exchangesWith",
+      "presents": [
+        "user_id",
+        "encrypted_email"
+      ],
+      "shownAs": {
+        "user_id": {
+          "name": "subject_id",
+          "type": "string",
+          "description": "The user's ID: the subject whose privacy key encrypted the email."
+        },
+        "encrypted_email": {
+          "name": "encrypted_values",
+          "type": "map",
+          "description": "One entry, email, with the encrypted email from Which Encrypted Email Does This User Have?"
+        }
+      },
+      "collects": [
+        "email"
+      ]
+    },
+    {
+      "id": "lp-rendersOn-data-table-open-cohort-windows-bridge-get-trial-mmdp-license-button",
+      "from": "data-table-open-cohort-windows",
+      "to": "bridge-get-trial-mmdp-license-button",
+      "rel": "rendersOn"
+    },
+    {
+      "id": "lp-issues-bridge-get-trial-mmdp-license-button-cmd-get-trial-mmdp-license",
+      "from": "bridge-get-trial-mmdp-license-button",
+      "to": "cmd-get-trial-mmdp-license",
+      "rel": "issues"
+    },
+    {
+      "id": "lp-produces-cmd-get-trial-mmdp-license-evt-trial-mmdp-license-granted",
+      "from": "cmd-get-trial-mmdp-license",
+      "to": "evt-trial-mmdp-license-granted",
+      "rel": "produces"
+    },
+    {
+      "id": "lp-exchangesWith-bridge-get-trial-mmdp-license-button-ext-get-trial-mmdp-license-button",
+      "from": "bridge-get-trial-mmdp-license-button",
+      "to": "ext-get-trial-mmdp-license-button",
+      "rel": "exchangesWith",
+      "presents": [
+        "cohort_window_name"
+      ]
+    },
+    {
+      "id": "lp-exchangesWith-bridge-get-trial-mmdp-license-button-ext-session-get-trial-mmdp-license-button",
+      "from": "bridge-get-trial-mmdp-license-button",
+      "to": "ext-session-get-trial-mmdp-license-button",
+      "rel": "exchangesWith",
+      "collects": [
+        "user_id"
+      ]
+    },
+    {
+      "id": "lp-rendersOn-data-table-open-cohort-windows-bridge-get-basic-mmdp-license-button",
+      "from": "data-table-open-cohort-windows",
+      "to": "bridge-get-basic-mmdp-license-button",
+      "rel": "rendersOn"
+    },
+    {
+      "id": "lp-issues-bridge-get-basic-mmdp-license-button-cmd-get-basic-mmdp-license",
+      "from": "bridge-get-basic-mmdp-license-button",
+      "to": "cmd-get-basic-mmdp-license",
+      "rel": "issues"
+    },
+    {
+      "id": "lp-produces-cmd-get-basic-mmdp-license-evt-basic-mmdp-license-purchase-initiated",
+      "from": "cmd-get-basic-mmdp-license",
+      "to": "evt-basic-mmdp-license-purchase-initiated",
+      "rel": "produces"
+    },
+    {
+      "id": "lp-exchangesWith-bridge-get-basic-mmdp-license-button-ext-get-basic-mmdp-license-button",
+      "from": "bridge-get-basic-mmdp-license-button",
+      "to": "ext-get-basic-mmdp-license-button",
+      "rel": "exchangesWith",
+      "presents": [
+        "cohort_window_name",
+        "basic_price_in_kobo"
+      ],
+      "collects": [
+        "payment_method"
+      ],
+      "shownAs": {
+        "basic_price_in_kobo": {
+          "name": "basic_price_in_naira",
+          "type": "decimal",
+          "description": "Basic MMDP license price in Naira, converted from the configured Kobo price for display."
+        }
+      }
+    },
+    {
+      "id": "lp-exchangesWith-bridge-get-basic-mmdp-license-button-ext-session-get-basic-mmdp-license-button",
+      "from": "bridge-get-basic-mmdp-license-button",
+      "to": "ext-session-get-basic-mmdp-license-button",
+      "rel": "exchangesWith",
+      "collects": [
+        "user_id"
+      ]
+    },
+    {
+      "id": "lp-updates-evt-basic-mmdp-license-purchase-initiated-data-table-initiated-license-purchases",
+      "from": "evt-basic-mmdp-license-purchase-initiated",
+      "to": "data-table-initiated-license-purchases",
+      "rel": "updates"
+    },
+    {
+      "id": "lp-rendersOn-data-table-open-cohort-windows-bridge-get-premium-mmdp-license-button",
+      "from": "data-table-open-cohort-windows",
+      "to": "bridge-get-premium-mmdp-license-button",
+      "rel": "rendersOn"
+    },
+    {
+      "id": "lp-issues-bridge-get-premium-mmdp-license-button-cmd-get-premium-mmdp-license",
+      "from": "bridge-get-premium-mmdp-license-button",
+      "to": "cmd-get-premium-mmdp-license",
+      "rel": "issues"
+    },
+    {
+      "id": "lp-produces-cmd-get-premium-mmdp-license-evt-premium-mmdp-license-purchase-initiated",
+      "from": "cmd-get-premium-mmdp-license",
+      "to": "evt-premium-mmdp-license-purchase-initiated",
+      "rel": "produces"
+    },
+    {
+      "id": "lp-exchangesWith-bridge-get-premium-mmdp-license-button-ext-get-premium-mmdp-license-button",
+      "from": "bridge-get-premium-mmdp-license-button",
+      "to": "ext-get-premium-mmdp-license-button",
+      "rel": "exchangesWith",
+      "presents": [
+        "cohort_window_name",
+        "premium_price_in_kobo"
+      ],
+      "collects": [
+        "payment_method"
+      ],
+      "shownAs": {
+        "premium_price_in_kobo": {
+          "name": "premium_price_in_naira",
+          "type": "decimal",
+          "description": "Premium MMDP license price in Naira, converted from the configured Kobo price for display."
+        }
+      }
+    },
+    {
+      "id": "lp-exchangesWith-bridge-get-premium-mmdp-license-button-ext-session-get-premium-mmdp-license-button",
+      "from": "bridge-get-premium-mmdp-license-button",
+      "to": "ext-session-get-premium-mmdp-license-button",
+      "rel": "exchangesWith",
+      "collects": [
+        "user_id"
+      ]
+    },
+    {
+      "id": "lp-updates-evt-premium-mmdp-license-purchase-initiated-data-table-initiated-license-purchases",
+      "from": "evt-premium-mmdp-license-purchase-initiated",
+      "to": "data-table-initiated-license-purchases",
+      "rel": "updates"
     }
   ],
   "workflows": [
@@ -6016,16 +6322,23 @@
     {
       "id": "workflow-license-purchase",
       "name": "License purchase",
-      "description": "A registered user buys a license in an open cohort window, paying through Paystack. Presumes User Registered, which ApexBee does not emit yet.",
+      "description": "A registered user buys a license in an open cohort window, paying through Paystack. User Registered is shown on its own: it comes from the Google Auth workflow.",
       "steps": [
         {
-          "event": "evt-user-registered"
+          "event": "evt-user-registered",
+          "eventOnly": true
         },
         {
           "event": "evt-mmdp-cohort-window-opened"
         },
         {
-          "event": "evt-license-purchase-initiated"
+          "event": "evt-trial-mmdp-license-granted"
+        },
+        {
+          "event": "evt-basic-mmdp-license-purchase-initiated"
+        },
+        {
+          "event": "evt-premium-mmdp-license-purchase-initiated"
         },
         {
           "workflow": "workflow-paystack-checkout"

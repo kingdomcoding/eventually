@@ -73,7 +73,7 @@ const shownAs = () =>
 const list = node("bridge-open-window-list");
 list.fields = [
   { name: "name", type: "string", description: "Display name of the cohort window.", source: "dataTable" },
-  ...TIERS.map((t) => koboHeld(t, "Open Windows")),
+  ...TIERS.map((t) => koboHeld(t, "Which MMDP Cohort Windows Are Open?")),
 ];
 edge("ex-bridge-open-window-list").presents = list.fields.map((f) => f.name);
 edge("ex-bridge-open-window-list").shownAs = shownAs();

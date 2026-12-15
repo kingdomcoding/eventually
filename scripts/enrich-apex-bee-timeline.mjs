@@ -462,7 +462,7 @@ const DATA_TABLES = [
   },
   {
     id: "data-table-open-cohort-windows",
-    name: "Open Cohort Windows",
+    name: "Which MMDP Cohort Window Can I Get A License For?",
     slice: "slice-available-license-cards",
     fedBy: ["evt-mmdp-cohort-window-opened"],
     rendersOn: ["bridge-available-license-cards", "bridge-license-checkout-modal"],
@@ -501,7 +501,7 @@ const DATA_TABLES = [
   },
   {
     id: "data-table-open-windows",
-    name: "Open Windows",
+    name: "Which MMDP Cohort Windows Are Open?",
     slice: "slice-billing",
     fedBy: ["evt-mmdp-cohort-window-opened"],
     rendersOn: ["bridge-open-window-list"],
@@ -1031,7 +1031,7 @@ const personBridges = [
       {
         name: "price_in_naira",
         type: "decimal",
-        description: "Price in Naira for licenses in this cohort window. Converted from price_in_kobo in Open Windows.",
+        description: "Price in Naira for licenses in this cohort window. Converted from price_in_kobo in Which MMDP Cohort Windows Are Open?",
         category: "presented",
       },
     ],

@@ -2,7 +2,7 @@ import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import { test } from "node:test";
 import { BlueprintDocumentSchema, type BlueprintDocument } from "../src/document.js";
-import { workflowsCalling, workflowsContainingEvent, workflowEventIds } from "../src/workflows.js";
+import { workflowsCalling, workflowsContainingEvent, workflowEventIds, workflowEventOnlyIds } from "../src/workflows.js";
 import { validateBlueprint } from "../src/validate.js";
 import { scopeDocumentToWorkflow } from "./workflowScope.js";
 
@@ -23,7 +23,9 @@ test("a called workflow is expanded in place, in order", () => {
   assert.deepEqual(ids, [
     "evt-user-registered",
     "evt-mmdp-cohort-window-opened",
-    "evt-license-purchase-initiated",
+    "evt-trial-mmdp-license-granted",
+    "evt-basic-mmdp-license-purchase-initiated",
+    "evt-premium-mmdp-license-purchase-initiated",
     "evt-single-charge-initiated",
     "evt-customer-redirected-to-success",
     "evt-customer-redirected-to-cancel",
@@ -61,7 +63,7 @@ test("scoping narrows the model without copying it", () => {
     assert.ok(scoped.nodes.some((n) => n.id === e.from) && scoped.nodes.some((n) => n.id === e.to));
   }
   // The full model is untouched.
-  assert.equal(sample.nodes.filter((n) => n.type === "event").length, 48);
+  assert.equal(sample.nodes.filter((n) => n.type === "event").length, 50);
 });
 
 test("no workflow, or an unknown workflow, means the whole model", () => {
@@ -94,7 +96,7 @@ test("suggesting a workflow from one event follows causes across streams", async
   const { suggestWorkflowEvents } = await import("./workflowDraft.js");
   const ids = suggestWorkflowEvents(sample, "evt-single-charge-initiated");
   // Reaches back through the bridge's views to the events that feed it.
-  for (const id of ["evt-mmdp-cohort-window-opened", "evt-license-purchase-initiated"]) {
+  for (const id of ["evt-basic-mmdp-license-purchase-initiated", "evt-premium-mmdp-license-purchase-initiated"]) {
     assert.ok(ids.includes(id), `${id} should be suggested`);
   }
   // Stays out of unrelated areas.
@@ -259,10 +261,19 @@ test("the Personal Information Encryption Service takes a subject ID and a map o
 
 test("each interface has its own session card, and lists only what it reads", () => {
   const sessions = sample.nodes.filter((n) => n.type === "external" && n.kind === "session");
-  assert.equal(sessions.length, 5);
+  assert.equal(sessions.length, 8);
   for (const session of sessions) {
     const links = sample.edges.filter((e) => e.rel === "exchangesWith" && e.to === session.id);
     assert.equal(links.length, 1, `${session.id} has one interface`);
+  }
+  // Every interface that reads from the session shows its own session card.
+  const sessionIds = new Set(sessions.map((n) => n.id));
+  for (const n of sample.nodes) {
+    if (n.type !== "bridge" || !n.fields?.some((f) => f.source === "session")) continue;
+    assert.ok(
+      sample.edges.some((e) => e.rel === "exchangesWith" && e.from === n.id && sessionIds.has(e.to)),
+      `${n.name} reads the session, so it has its own session card`,
+    );
   }
   const initiate = sample.nodes.find((n) => n.id === "ext-session-initiate");
   assert.ok(initiate?.type === "external");
@@ -303,4 +314,41 @@ test("a file saved with a stories list (before the rename) still loads, as workf
   const old = BlueprintDocumentSchema.parse({ ...rest, stories: workflows });
   assert.equal(old.workflows.length, (workflows as unknown[]).length);
   assert.ok(old.workflows.length > 0);
+});
+
+test("an eventOnly step shows just its event, not what produces it", () => {
+  const scoped = scopeDocumentToWorkflow(sample, "workflow-license-purchase");
+  const ids = new Set(scoped.nodes.map((n) => n.id));
+  assert.ok(ids.has("evt-user-registered"), "User Registered is shown");
+  for (const id of ["cmd-register-user", "bridge-register-google-user-route", "ext-session-register"]) {
+    assert.ok(!ids.has(id), `${id} is not pulled in`);
+  }
+  assert.ok(ids.has("cmd-open-mmdp-cohort-window"), "the purchase flow from the window opening on is shown in full");
+});
+
+test("an event that is also a full step is shown in full", () => {
+  const doc = {
+    ...sample,
+    workflows: [
+      ...sample.workflows,
+      { id: "both", name: "Both", steps: [{ event: "evt-user-registered", eventOnly: true }, { workflow: "workflow-google-auth" }] },
+    ],
+  };
+  assert.ok(!workflowEventOnlyIds(doc, "both").has("evt-user-registered"));
+  assert.ok(scopeDocumentToWorkflow(doc, "both").nodes.some((n) => n.id === "cmd-register-user"));
+});
+
+test("a table an eventOnly event fills shows when an interface in the workflow reads it", () => {
+  const scoped = scopeDocumentToWorkflow(sample, "workflow-license-purchase");
+  const ids = new Set(scoped.nodes.map((n) => n.id));
+  assert.ok(ids.has("data-table-which-encrypted-email-does-this-user-have"));
+  assert.ok(scoped.edges.some((e) => e.rel === "updates" && e.from === "evt-user-registered"));
+  assert.ok(ids.has("ext-personal-information-decryption-service"));
+});
+
+test("a table only automations outside the workflow read stays out of it", () => {
+  const googleAuth = new Set(scopeDocumentToWorkflow(sample, "workflow-google-auth").nodes.map((n) => n.id));
+  assert.ok(googleAuth.has("evt-user-registered"), "Google Auth produces User Registered");
+  assert.ok(!googleAuth.has("data-table-which-encrypted-email-does-this-user-have"), "only License purchase reads it");
+  assert.ok(googleAuth.has("data-table-google-accounts"), "a table read by a route in the flow stays");
 });

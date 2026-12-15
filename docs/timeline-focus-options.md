@@ -51,9 +51,9 @@ choose, aim and change. The open questions are (a) what is the unit you select,
   `workflowPath.ts` only walked edges **within one stream**. (All of this has since been removed in favor of workflows.)
 - **The license-purchase workflow does not live on `ordersBefore`.** I traced the edges.
   The chain runs `Open Cohort Window` → `Cohort Window Opened` → tables → …, and
-  `License Checkout Modal` → `Initiate License Purchase` → `License Purchase Initiated`
-  → table `Initiated License Purchases` → **interface** `Paystack Payment Initiator`
-  (which also observes `Cohort Window Prices`) → `Record Single Charge Initiation` → `Single Charge Initiated`;
+  `Get Basic MMDP License Button` → `Get Basic MMDP License` → `Basic MMDP License Purchase Initiated`
+  (or the premium equivalents) → table `Initiated License Purchases` → **interface** `Paystack Payment Initiator`
+  (the price comes from configuration) → `Record Single Charge Initiation` → `Single Charge Initiated`;
   then `redirectsTo` edges through the external `Paystack Checkout Page` and the two
   return routes back to `Transaction Status Page`. Workflow order is carried by
   `produces`, `updates`, `observes`, `issues` and `redirectsTo`, crossing three
