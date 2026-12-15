@@ -26,7 +26,7 @@ export function externalExchangeFields(
   doc: BlueprintDocument,
   external: Extract<BlueprintNode, { type: "external" }>,
 ): StickyField[] {
-  if (external.sessionKeys !== undefined) return sessionKeyFields(doc, external);
+  if (external.kind === "session") return sessionKeyFields(doc, external);
   const out: StickyField[] = [];
   for (const e of doc.edges) {
     if (e.rel !== "exchangesWith" || e.to !== external.id) continue;
@@ -34,7 +34,7 @@ export function externalExchangeFields(
     if (bridge?.type !== "bridge") continue;
     for (const f of bridge.fields ?? []) {
       // A value saved into the session is a copy for a later route, not something exchanged with the outside.
-      if (f.source === "sentToInternalService") continue;
+      if (f.source === "sessionSaved") continue;
       const category: BridgeFieldCategory | undefined = e.presents?.includes(f.name)
         ? "presented"
         : e.collects?.includes(f.name)

@@ -64,17 +64,13 @@ const BlueprintDocumentObjectSchema = z.object({
   workflows: z.array(WorkflowSchema).default([]),
 });
 
-const OLD_EXTERNAL_KINDS: Record<string, string> = { session: "internalService", sharedService: "internalService" };
-const OLD_FIELD_SOURCES: Record<string, string> = {
-  session: "internalServiceResponse",
-  sessionSaved: "sentToInternalService",
-  sharedServiceResponse: "internalServiceResponse",
-};
+const OLD_EXTERNAL_KINDS: Record<string, string> = { sharedService: "internalService" };
+const OLD_FIELD_SOURCES: Record<string, string> = { sharedServiceResponse: "internalServiceResponse" };
 
 /**
- * Files saved before the session and shared services became internal services use the old external kinds
- * (`session`, `sharedService`) and field sources (`session`, `sessionSaved`, `sharedServiceResponse`). They
- * are read as the new ones, so an old file loads unchanged; saving writes the new names.
+ * Files saved before shared services were called internal services use the old external kind
+ * (`sharedService`) and field source (`sharedServiceResponse`). They are read as the new ones, so an old
+ * file loads unchanged; saving writes the new names.
  */
 function migrateInternalServices(doc: Record<string, unknown>): Record<string, unknown> {
   if (!Array.isArray(doc.nodes)) return doc;

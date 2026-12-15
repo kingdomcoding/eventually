@@ -237,7 +237,7 @@ test("apex timeline places external Paystack checkout with the payment page colu
   const crossing = bridgeFieldsBySource(payBridge);
   assert.deepEqual(
     crossing.map((f) => f.source),
-    ["dataTable", "dataTable", "dataTable", "dataTable", "userInput", "userInput", "internalServiceResponse"],
+    ["dataTable", "dataTable", "dataTable", "dataTable", "userInput", "userInput", "session"],
     "License Checkout Modal: four from data tables (prices stay in Kobo on the bridge), two typed by the user, one from the session",
   );
   assert.equal(
@@ -250,7 +250,7 @@ test("apex timeline places external Paystack checkout with the payment page colu
   );
   assert.deepEqual(
     groupBridgeFields(crossing).map((group) => group.label),
-    ["Gotten From Data Table", "Gotten From User Input", "Gotten From Internal Service Response"],
+    ["Gotten From Data Table", "Gotten From User Input", "Gotten From Session"],
   );
   const initiateLicense = apex.nodes.find((n) => n.id === "cmd-initiate-license-purchase");
   assert.ok(initiateLicense?.type === "command");
@@ -506,7 +506,7 @@ test("apex timeline places external Paystack checkout with the payment page colu
     "data-table-initiated-license-purchases",
     "data-table-cohort-window-prices",
   ]);
-  assert.equal(subChargeAuto.externalName, "Paystack's Initialize Transaction API Endpoint");
+  assert.equal(subChargeAuto.externalName, "Paystack's Initialize Transaction Endpoint");
   assert.deepEqual(
     bridgeFieldsBySource(subChargeAuto).map((field) => [field.name, field.type, field.source]),
     [
@@ -522,7 +522,7 @@ test("apex timeline places external Paystack checkout with the payment page colu
       ["reference", "string", "externalApiResponse"],
     ],
   );
-  assert.equal(formatExternalLabel(subChargeAuto.externalName), "External: Paystack's Initialize Transaction API Endpoint");
+  assert.equal(formatExternalLabel(subChargeAuto.externalName), "External: Paystack's Initialize Transaction Endpoint");
   const singleCharge = apex.nodes.find((n) => n.id === "cmd-record-single-charge-initiation");
   assert.ok(singleCharge?.type === "command");
   assert.equal(singleCharge.apiClientResponse, undefined);
@@ -1305,12 +1305,12 @@ test("externals sit in their own row above the bridges they face", () => {
   const bridgeRow = layout.streamRows.find((r) => r.band === "ui")!;
   assert.ok(externalRow.y < bridgeRow.y);
   const isShared = (id: string) =>
-    apex.nodes.some((n) => n.id === id && n.type === "external" && n.kind === "internalService");
+    apex.nodes.some((n) => n.id === id && n.type === "external" && (n.kind === "internalService" || n.kind === "session"));
   const externals = apex.nodes.filter((n) => n.type === "external");
   // An internal service is one card used by any interface, so it is not counted one per exchange.
   const exchanges = apex.edges.filter((e) => e.rel === "exchangesWith" && !isShared(e.to));
   assert.equal(
-    externals.filter((n) => n.type === "external" && n.kind !== "internalService").length,
+    externals.filter((n) => n.type === "external" && n.kind !== "internalService" && n.kind !== "session").length,
     exchanges.length,
     "one external per exchange: a bridge that speaks to two services has two",
   );
@@ -1323,7 +1323,7 @@ test("externals sit in their own row above the bridges they face", () => {
 test("every non-internal bridge faces an external, internal ones face none", () => {
   // Using one of the app's own internal services does not make an interface face the outside.
   const shared = new Set(
-    apex.nodes.filter((n) => n.type === "external" && n.kind === "internalService").map((n) => n.id),
+    apex.nodes.filter((n) => n.type === "external" && (n.kind === "internalService" || n.kind === "session")).map((n) => n.id),
   );
   const linked = new Set(apex.edges.filter((e) => e.rel === "exchangesWith" && !shared.has(e.to)).map((e) => e.from));
   for (const n of apex.nodes) {
@@ -1391,7 +1391,7 @@ test("bridge cards group by source only; outside cards keep crossing groups with
   const groups = groupBridgeFields([
     { name: "price", type: "integer", description: "x", category: "presented", source: "dataTable" },
     { name: "email", type: "string", description: "x", category: "collected", source: "userInput" },
-    { name: "user_id", type: "uuid", description: "x", source: "internalServiceResponse" },
+    { name: "user_id", type: "uuid", description: "x", source: "session" },
     { name: "window", type: "uuid", description: "x", source: "url" },
     { name: "note", type: "string", description: "x" },
   ]);
@@ -1400,7 +1400,7 @@ test("bridge cards group by source only; outside cards keep crossing groups with
     "Data Collected",
     "Gotten From URL",
     "Source Not Set",
-    "Gotten From Internal Service Response",
+    "Gotten From Session",
   ]);
   assert.deepEqual(groups.map((g) => g.showSource), [true, true, false, false, false]);
   assert.equal(sourceTag({ name: "p", type: "t", description: "d", source: "dataTable" }), "Gotten From Data Table");
@@ -1514,6 +1514,10 @@ test("kind labels: User, External API, External System; the checkout page is use
   assert.equal(resolveUiKindIconKey({ kind: "external", name: "x", externalKind: "internalService" }), "internalService");
   assert.equal(formatExternalGroupLabel("presented", "internalService"), "Data Sent To Internal Service");
   assert.equal(formatExternalGroupLabel("collected", "internalService"), "Data Returned From Internal Service");
+  assert.equal(formatUiCategoryLabel({ kind: "external", name: "x", externalKind: "session" }), "Session");
+  assert.equal(resolveUiKindIconKey({ kind: "external", name: "x", externalKind: "session" }), "session");
+  assert.equal(formatExternalGroupLabel("collected", "session"), "Data Retrieved From Session");
+  assert.equal(formatExternalGroupLabel("presented", "session"), "Data Stored In Session");
   for (const id of ["ext-paystack-webhook", "ext-monnify-webhook"]) {
     const hook = apex.nodes.find((n) => n.id === id);
     assert.ok(hook?.type === "external" && hook.kind === "webhook");

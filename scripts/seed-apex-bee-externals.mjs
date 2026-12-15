@@ -15,7 +15,7 @@ else doc.streams.unshift(LANE);
  * not just the company. Endpoints are the ones ApexBee calls (lib/apex_bee/paystack.ex, monnify.ex).
  */
 const SYSTEM_OF = {
-  "bridge-subscription-charge": "Paystack's Initialize Transaction API Endpoint",
+  "bridge-subscription-charge": "Paystack's Initialize Transaction Endpoint",
   "bridge-paystack-webhook": "Paystack Webhook Events",
   "bridge-monnify-webhook": "Monnify Webhook Notifications",
 };
@@ -32,7 +32,7 @@ const FIELD_SOURCE = {
   "bridge-license-checkout-modal:name": "dataTable",
   "bridge-open-window-list:*": "dataTable",
   "bridge-license-checkout-modal:payment_method": "userInput",
-  "bridge-license-checkout-modal:user_id": "internalServiceResponse",
+  "bridge-license-checkout-modal:user_id": "session",
   "bridge-available-license-cards:*": "dataTable",
   "bridge-subscription-charge:*": "dataTable",
 };

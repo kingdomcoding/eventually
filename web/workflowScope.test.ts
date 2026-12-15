@@ -258,7 +258,7 @@ test("the Personal Information Encryption Service takes a subject ID and a map o
 });
 
 test("each interface has its own session card, and lists only what it reads", () => {
-  const sessions = sample.nodes.filter((n) => n.type === "external" && n.kind === "internalService" && n.sessionKeys !== undefined);
+  const sessions = sample.nodes.filter((n) => n.type === "external" && n.kind === "session");
   assert.equal(sessions.length, 5);
   for (const session of sessions) {
     const links = sample.edges.filter((e) => e.rel === "exchangesWith" && e.to === session.id);
@@ -271,7 +271,7 @@ test("each interface has its own session card, and lists only what it reads", ()
   // Nothing is "saved to the session" on an interface card: that lives on its session card's link.
   for (const n of sample.nodes) {
     if (n.type !== "bridge") continue;
-    assert.ok(!n.fields?.some((f) => f.source === "sentToInternalService"), `${n.name} lists no field sent to an internal service`);
+    assert.ok(!n.fields?.some((f) => f.source === "sessionSaved"), `${n.name} lists no saved-to-session field`);
   }
   const link = sample.edges.find((e) => e.to === "ext-session-return");
   assert.deepEqual(link?.writes, ["authorization_code"]);

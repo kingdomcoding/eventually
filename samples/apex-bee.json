@@ -2371,7 +2371,7 @@
           "name": "user_id",
           "type": "uuid",
           "description": "User ID of the learner checking out. Sourced from the signed-in session, not shown or entered on the modal.",
-          "source": "internalServiceResponse"
+          "source": "session"
         }
       ],
       "status": "new",
@@ -2535,7 +2535,7 @@
         }
       ],
       "status": "new",
-      "externalName": "Paystack's Initialize Transaction API Endpoint",
+      "externalName": "Paystack's Initialize Transaction Endpoint",
       "faces": "external"
     },
     {
@@ -2660,7 +2660,7 @@
     {
       "type": "external",
       "id": "ext-subscription-charge",
-      "name": "Paystack's Initialize Transaction API Endpoint",
+      "name": "Paystack's Initialize Transaction Endpoint",
       "kind": "api",
       "streamId": "lane-external",
       "contextId": "slice-billing",
@@ -3563,7 +3563,7 @@
           "name": "google_sign_in_attempt_id",
           "type": "uuid",
           "description": "The attempt ID the Initiate route saved in the session. Compared with the state Google sent back.",
-          "source": "internalServiceResponse"
+          "source": "session"
         }
       ],
       "notes": "Where Google sends the visitor back, with a code on success or an error on refusal. Checks the state against the session, then issues Record Google Consent Response. A code redirects to Fetch User Google Profile Route, keeping the attempt ID and the code in the session (never in the URL). A refusal, or a missing or mismatched state, redirects to the Landing Page with a sign-in error."
@@ -3577,7 +3577,7 @@
       "name": "Fetch User Google Profile Route",
       "streamId": "lane-visitor",
       "appRoute": true,
-      "externalName": "Google's OAuth Token And UserInfo API",
+      "externalName": "Google's Exchange Authorization Code And Fetch User Info Endpoints",
       "observes": [
         "data-table-google-accounts"
       ],
@@ -3586,7 +3586,7 @@
           "name": "authorization_code",
           "type": "string",
           "description": "The one-time code saved in the session by Handle Google Consent Response Route. Removed from the session once used.",
-          "source": "internalServiceResponse"
+          "source": "session"
         },
         {
           "name": "client_id",
@@ -3604,7 +3604,7 @@
           "name": "redirect_uri",
           "type": "string",
           "description": "The same return address used to start the sign-in, saved in the session by Initiate Google Sign-In Route. Google checks that it matches.",
-          "source": "internalServiceResponse"
+          "source": "session"
         },
         {
           "name": "grant_type",
@@ -3695,67 +3695,67 @@
           "name": "google_user_account_id",
           "type": "string",
           "description": "The Google user account ID: Google's own stable ID for the person's Google account, saved by Fetch User Google Profile Route.",
-          "source": "internalServiceResponse"
+          "source": "session"
         },
         {
           "name": "email",
           "type": "string",
           "description": "The user's email address, saved by Fetch User Google Profile Route.",
-          "source": "internalServiceResponse"
+          "source": "session"
         },
         {
           "name": "verified_email",
           "type": "boolean",
           "description": "True when Google has verified the email, saved by Fetch User Google Profile Route.",
-          "source": "internalServiceResponse"
+          "source": "session"
         },
         {
           "name": "name",
           "type": "string",
           "description": "The user's full name, saved by Fetch User Google Profile Route.",
-          "source": "internalServiceResponse"
+          "source": "session"
         },
         {
           "name": "given_name",
           "type": "string",
           "description": "The user's first name, saved by Fetch User Google Profile Route.",
-          "source": "internalServiceResponse"
+          "source": "session"
         },
         {
           "name": "family_name",
           "type": "string",
           "description": "The user's last name, saved by Fetch User Google Profile Route.",
-          "source": "internalServiceResponse"
+          "source": "session"
         },
         {
           "name": "picture",
           "type": "string",
           "description": "Link to the user's profile picture, saved by Fetch User Google Profile Route.",
-          "source": "internalServiceResponse"
+          "source": "session"
         },
         {
           "name": "locale",
           "type": "string",
           "description": "The user's preferred language, saved by Fetch User Google Profile Route.",
-          "source": "internalServiceResponse"
+          "source": "session"
         },
         {
           "name": "hd",
           "type": "string",
           "description": "The user's Google Workspace domain, saved by Fetch User Google Profile Route.",
-          "source": "internalServiceResponse"
+          "source": "session"
         },
         {
           "name": "google_sign_in_attempt_id",
           "type": "uuid",
           "description": "The attempt ID saved in the session by Initiate Google Sign-In Route. Record Google Account Sign-In carries it.",
-          "source": "internalServiceResponse"
+          "source": "session"
         },
         {
           "name": "return_to",
           "type": "string",
           "description": "Where to send the visitor once signed in, saved in the session by Initiate Google Sign-In Route. The Landing Page when there is none.",
-          "source": "internalServiceResponse"
+          "source": "session"
         },
         {
           "name": "user_id",
@@ -3843,13 +3843,13 @@
           "name": "google_sign_in_attempt_id",
           "type": "uuid",
           "description": "The attempt ID saved in the session by Initiate Google Sign-In Route.",
-          "source": "internalServiceResponse"
+          "source": "session"
         },
         {
           "name": "google_user_account_id",
           "type": "string",
           "description": "The Google user account ID: Google's own stable ID for the person's Google account, saved by Fetch User Google Profile Route.",
-          "source": "internalServiceResponse"
+          "source": "session"
         },
         {
           "name": "user_id",
@@ -3861,7 +3861,7 @@
           "name": "return_to",
           "type": "string",
           "description": "Where to send the visitor once signed in, saved in the session by Initiate Google Sign-In Route.",
-          "source": "internalServiceResponse"
+          "source": "session"
         }
       ],
       "notes": "ApexBee's own route. Only reached by an existing user, straight from Fetch User Google Profile Route (a new user is signed in by Register Google User Route). Reads the user ID from the Which User Does This Google Account Belong To table by the Google user account ID, then issues two commands in order: Sign In User, then Record Google Account Sign-In, with its own copies of those commands and its own session write. Success: saves the user's ID in the session, signing the visitor in, and redirects to where they were going (the Landing Page) with a success flash. Failure: writes the failure to the app logs and redirects to the Landing Page with a sign-in error."
@@ -4051,7 +4051,7 @@
       "type": "external",
       "id": "ext-session-initiate",
       "name": "Current Browser Session",
-      "kind": "internalService",
+      "kind": "session",
       "streamId": "lane-external",
       "sessionKeys": [
         {
@@ -4078,7 +4078,7 @@
       "type": "external",
       "id": "ext-session-return",
       "name": "Current Browser Session",
-      "kind": "internalService",
+      "kind": "session",
       "streamId": "lane-external",
       "sessionKeys": [
         {
@@ -4100,7 +4100,7 @@
       "type": "external",
       "id": "ext-session-fetch",
       "name": "Current Browser Session",
-      "kind": "internalService",
+      "kind": "session",
       "streamId": "lane-external",
       "sessionKeys": [
         {
@@ -4174,7 +4174,7 @@
       "type": "external",
       "id": "ext-session-register",
       "name": "Current Browser Session",
-      "kind": "internalService",
+      "kind": "session",
       "streamId": "lane-external",
       "sessionKeys": [
         {
@@ -4253,7 +4253,7 @@
       "type": "external",
       "id": "ext-session-sign-in",
       "name": "Current Browser Session",
-      "kind": "internalService",
+      "kind": "session",
       "streamId": "lane-external",
       "sessionKeys": [
         {
@@ -4331,7 +4331,7 @@
       "status": "new",
       "type": "external",
       "id": "ext-google-token-api",
-      "name": "Google's OAuth Token API",
+      "name": "Google's Exchange Authorization Code Endpoint",
       "kind": "api",
       "streamId": "lane-external",
       "returnedFields": [
@@ -4368,7 +4368,7 @@
       "status": "new",
       "type": "external",
       "id": "ext-google-userinfo-api",
-      "name": "Google's UserInfo API",
+      "name": "Google's Fetch User Info Endpoint",
       "kind": "api",
       "streamId": "lane-external",
       "returnedFields": [

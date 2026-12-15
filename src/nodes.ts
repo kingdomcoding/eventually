@@ -34,21 +34,21 @@ export const EventFieldSchema = z.object({
  */
 /**
  * Where a bridge field's value comes from.
- * dataTable = read from a data table in the system;
+ * dataTable = read from a data table in the system; session = read from the session; sessionSaved = saved into the session by this bridge;
  * url = from the page URL (path or query); config = a configured constant;
  * userInput = typed or chosen by a person; externalApiResponse = picked from what an outside API returns;
- * internalServiceResponse = picked from what one of the app's own internal services returns (including the browser session);
- * sentToInternalService = sent by this bridge to an internal service (for example saved into the browser session for a later route);
+ * internalServiceResponse = picked from what one of the app's own internal services returns;
  * generated = made by this bridge itself (for example a new ID).
  */
 export const BridgeFieldSourceSchema = z.enum([
   "dataTable",
+  "session",
+  "sessionSaved",
   "url",
   "config",
   "userInput",
   "externalApiResponse",
   "internalServiceResponse",
-  "sentToInternalService",
   "generated",
 ]);
 
@@ -189,7 +189,7 @@ export const ShapeFieldSchema: z.ZodType<ShapeField> = z.lazy(() =>
 /** The person or outside system on the far side of one or more bridges. */
 export const ExternalNodeSchema = NodeBase.extend({
   type: z.literal("external"),
-  kind: z.enum(["person", "system", "api", "webhook", "internalService"]),
+  kind: z.enum(["person", "system", "api", "webhook", "internalService", "session"]),
   /** Systems: the exact shape of what the system expects to be sent (nested as the system defines it). */
   sentShape: z.array(ShapeFieldSchema).optional(),
   /** Systems: each response the system can return, with its exact nested shape. */

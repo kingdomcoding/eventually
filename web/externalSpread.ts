@@ -25,7 +25,7 @@ export function centerExternalGroups(
   const callers = new Map<string, number>();
   for (const ids of byBridge.values()) for (const id of ids) callers.set(id, (callers.get(id) ?? 0) + 1);
   const isLoneInternalService = (id: string) =>
-    callers.get(id) === 1 && doc.nodes.some((n) => n.id === id && n.type === "external" && n.kind === "internalService");
+    callers.get(id) === 1 && doc.nodes.some((n) => n.id === id && n.type === "external" && (n.kind === "internalService" || n.kind === "session"));
   const next = new Map(positions);
   for (const [bridgeId, ids] of byBridge) {
     if (ids.length < 2 && !(ids.length === 1 && isLoneInternalService(ids[0]!))) continue;
